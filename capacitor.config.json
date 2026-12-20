@@ -1,0 +1,6 @@
+{
+  "appId": "com.azaleasan.demirde",
+  "appName": "120 Days at Anchor",
+  "webDir": "www",
+  "ios": { "contentInset": "never" }
+}
