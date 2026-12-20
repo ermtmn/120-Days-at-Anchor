@@ -25,7 +25,7 @@ export function newGame({ captain, gender, ship, lang, seed }) {
     seed: (seed ?? Date.now()) >>> 0,
     day: 1, phase: 'morning',
     res: { f: 62, w: 52, u: 75, c: 40, h: 80 },
-    crew: {}, flags: {}, used: [], chains: [], queue: [], report: null, ending: null,
+    crew: {}, flags: {}, used: [], chains: [], queue: [], report: null, ending: null, log: [],
     stats: { cards: 0 }
   };
   for (const id of CREW) s.crew[id] = { trust: 55, morale: 60, health: 90, onboard: true };
@@ -112,6 +112,7 @@ export function choose(s, side) {
   const c = currentCard(s); if (!c) return;
   applyFx(s, c[side].fx);
   s.used.push(c.id); s.stats.cards++;
+  (s.log ||= []).push({ day: s.day, id: c.id, side });
   s.queue.shift();
   advance(s);
 }
@@ -127,6 +128,7 @@ export function evening(s, mode) {
   if (mode === 'half') applyFx(s, { m: -6, hp: { all: -3 } });
   if (mode === 'workers') applyFx(s, { t: { hamdi: 4, levan: 4, yasar: -4, deniz: -4 } });
   s.lastRation = mode;
+  (s.log ||= []).push({ day: s.day, ration: mode });
   s.queue.shift();
   advance(s);
 }

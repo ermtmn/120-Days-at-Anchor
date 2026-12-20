@@ -2,6 +2,11 @@
 
 Azaleasan mobil oyunu. Haciz konmuş 3.000 tonluk bir koster gemisi, Port Azaleasan demir yerinde bekletiliyor. Kaptan olarak altı kişilik mürettebatı 120 gün ayakta tutmaya çalışıyorsun.
 
+## Platform
+
+- Yalnızca mobil, yalnızca dikey ekran. Web sürümü yayınlanmayacak; tarayıcı yalnızca geliştirme sırasında hızlı deneme için.
+- İlk etap yalnızca iOS (iPhone). Android şimdilik yok.
+
 ## Durum: Faz 1 prototipi
 
 Bu sürüm 3D içermeyen bir kart motoru prototipi. Amacı oyunun kart döngüsünün eğlenceli olup olmadığını test etmek.
@@ -14,6 +19,9 @@ Bu sürüm 3D içermeyen bir kart motoru prototipi. Amacı oyunun kart döngüs�
 - Kart sürüklenince etkilenecek kaynak ve kişilerin üstünde nokta çıkar (miktar gösterilmez)
 - Sonlar: prototip sonu (10. gün), isyan, tahliye, yalnız kaptan, karaçarşı
 - Oyun her adımda cihaza otomatik kaydedilir
+- Dikey mobil arayüz: ikonlu kaynak göstergeleri, güven halkalı mürettebat, başparmak bölgesinde karar butonları
+- Alt sekme çubuğu: Güverte, Mürettebat (güven/moral/sağlık), Ambar (yük ve stoklar), Jurnal (kararlar), Ayarlar (dil, titreşim, yeni oyun)
+- Titreşim: iOS'ta `@capacitor/haptics` ile
 
 ## Dosyalar
 
@@ -23,6 +31,7 @@ Bu sürüm 3D içermeyen bir kart motoru prototipi. Amacı oyunun kart döngüs�
 | `www/js/engine.js` | Oyun kuralları, tüketim, sonlar, kayıt (arayüzden bağımsız) |
 | `www/js/ui.js` | Ekranlar ve kaydırma |
 | `www/js/i18n.js` | Arayüz metinleri |
+| `www/js/icons.js` | Arayüz ikonları (SVG) |
 | `tools/simulate.mjs` | Motoru binlerce kez rastgele oynatıp sonların dağılımını gösterir |
 
 ## Çalıştırma

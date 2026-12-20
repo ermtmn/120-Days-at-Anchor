@@ -36,7 +36,14 @@ export const STR = {
       blackmarket: ['Karaçarşı', 'Sahil güvenlik gece gemiye çıktı. Kaçak takaslar ortaya çıktı.']
     },
     journal: 'Kaptanın jurnali', survived: 'Dayanılan gün', avgTrust: 'Ortalama güven', crewLeft: 'Gemide kalan',
-    again: 'Tekrar oyna'
+    again: 'Tekrar oyna',
+    tabs: { deck: 'Güverte', crew: 'Mürettebat', hold: 'Ambar', log: 'Jurnal', settings: 'Ayarlar' },
+    trust: 'Güven', morale: 'Moral', health: 'Sağlık', leftTag: 'Gemide değil',
+    holdTitle: 'Ambar ve kiler', cargoLabel: 'Ambardaki yük', crewTitle: 'Mürettebat', aboard: 'gemide',
+    logTitle: 'Kaptanın jurnali', logEmpty: 'Henüz bir karar yok.', rationLog: 'Akşam payı',
+    settingsTitle: 'Ayarlar', language: 'Dil', haptics: 'Titreşim', on: 'Açık', off: 'Kapalı',
+    restart: 'Yeni oyuna başla', restartQ: 'Mevcut oyun silinecek. Emin misin?', privacy: 'Gizlilik ve destek',
+    version: 'Sürüm', night: 'Gece', dayTime: 'Gündüz', backToDeck: 'Güverteye dön'
   },
   en: {
     title: '120 Days at Anchor',
@@ -74,7 +81,14 @@ export const STR = {
       blackmarket: ['Black market', 'The coast guard boarded at night. The smuggling came to light.']
     },
     journal: 'Captain\'s log', survived: 'Days survived', avgTrust: 'Average trust', crewLeft: 'Crew aboard',
-    again: 'Play again'
+    again: 'Play again',
+    tabs: { deck: 'Deck', crew: 'Crew', hold: 'Hold', log: 'Log', settings: 'Settings' },
+    trust: 'Trust', morale: 'Morale', health: 'Health', leftTag: 'Not aboard',
+    holdTitle: 'Hold and stores', cargoLabel: 'Cargo in the hold', crewTitle: 'Crew', aboard: 'aboard',
+    logTitle: 'Captain\'s log', logEmpty: 'No decisions yet.', rationLog: 'Evening rations',
+    settingsTitle: 'Settings', language: 'Language', haptics: 'Haptics', on: 'On', off: 'Off',
+    restart: 'Start a new game', restartQ: 'The current game will be deleted. Are you sure?', privacy: 'Privacy and support',
+    version: 'Version', night: 'Night', dayTime: 'Day', backToDeck: 'Back to deck'
   }
 };
 
