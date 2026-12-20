@@ -2,5 +2,10 @@
   "appId": "com.azaleasan.demirde",
   "appName": "120 Days at Anchor",
   "webDir": "www",
-  "ios": { "contentInset": "never" }
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "backgroundColor": "#0a1420"
+  },
+  "backgroundColor": "#0a1420"
 }

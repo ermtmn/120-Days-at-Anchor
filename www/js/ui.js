@@ -22,8 +22,11 @@ function savePrefs() { try { localStorage.setItem('anchor120.prefs', JSON.string
 function haptic(kind = 'light') {
   if (!prefs.haptics) return;
   try {
-    const H = window.Capacitor?.Plugins?.Haptics;
-    if (H) return H.impact({ style: kind === 'medium' ? 'MEDIUM' : 'LIGHT' });
+    const C = window.Capacitor;
+    if (C?.isNativePlatform?.()) {
+      haptic.p ||= C.registerPlugin('Haptics');
+      return haptic.p.impact({ style: kind === 'medium' ? 'MEDIUM' : 'LIGHT' });
+    }
     navigator.vibrate?.(kind === 'medium' ? 20 : 10);
   } catch (e) {}
 }

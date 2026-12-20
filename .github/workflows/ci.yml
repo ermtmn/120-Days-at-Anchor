@@ -1,0 +1,15 @@
+# Her gönderimde kart verisi ve motor kontrolü (5.000 rastgele oyun)
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: node tools/simulate.mjs 5000

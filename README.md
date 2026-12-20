@@ -43,6 +43,6 @@ npm run simulate     # denge testi (Node gerekir)
 
 ## Sıradaki adımlar
 
-1. iOS derlemesi: ShipMaze'deki GitHub Actions iş akışını ve secret'ları bu depoya kopyalayıp TestFlight'a göndermek
+1. iOS derlemesi hazır: kurulum için `docs/ios-derleme.md` (Bundle ID, App Store Connect kaydı, GitHub secret'ları)
 2. Faz 1 testinden sonra: 3D koster sahnesi (Faz 2), karakter modelleri (Faz 3)
 3. Uygulama kimliği şimdilik `com.azaleasan.demirde`; App Store kaydı açılmadan değiştirilebilir
