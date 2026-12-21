@@ -724,6 +724,55 @@ export function createScene(canvas) {
     } catch (e) { diagLog('selftest error ' + e.message); }
   })();
 
+  // Yüzey testi: her malzemeyi kendi geometrisiyle küçük bir hedefe güçlü ışık altında çizer. Sonuç simsiyahsa
+  // (bazı iPhone GPU'larında görülen hata) o malzeme sade bir eşdeğeriyle değiştirilir. Dokular yüklendikten sonra çalışır.
+  function surfaceCheck(roots, tag) {
+    try {
+      const rt = new THREE.WebGLRenderTarget(16, 16), buf = new Uint8Array(16 * 16 * 4);
+      const tsc = new THREE.Scene(); tsc.environment = scene.environment; tsc.fog = scene.fog;
+      const hl = new THREE.HemisphereLight(0xffffff, 0x808080, 1.5), dl = new THREE.DirectionalLight(0xffffff, 4);
+      dl.castShadow = true; dl.shadow.mapSize.set(64, 64); tsc.add(hl, dl, dl.target);
+      const tc = new THREE.PerspectiveCamera(50, 1, 0.1, 5000), sph = new THREE.Sphere();
+      const lum = (mesh, material) => {
+        const tm = new THREE.Mesh(mesh.geometry, material); tm.matrixAutoUpdate = false; tm.matrix.copy(mesh.matrixWorld); tm.receiveShadow = true;
+        tsc.add(tm); tm.updateMatrixWorld(true);
+        if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+        sph.copy(mesh.geometry.boundingSphere).applyMatrix4(mesh.matrixWorld);
+        const r = Math.max(0.3, sph.radius), dir = new THREE.Vector3(0.6, 0.75, 0.8).normalize();
+        tc.position.copy(sph.center).addScaledVector(dir, r * 2.2); tc.near = r * 0.05; tc.far = r * 10; tc.lookAt(sph.center); tc.updateProjectionMatrix();
+        dl.position.copy(sph.center).addScaledVector(dir, r * 3); dl.target.position.copy(sph.center);
+        Object.assign(dl.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 0.1, far: r * 8 }); dl.shadow.camera.updateProjectionMatrix();
+        renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(tsc, tc);
+        renderer.readRenderTargetPixels(rt, 0, 0, 16, 16, buf); renderer.setRenderTarget(null);
+        tsc.remove(tm);
+        let mx = 0, cov = 0; for (let i = 0; i < buf.length; i += 4) { if (buf[i + 3] > 0) cov++; mx = Math.max(mx, (buf[i] + buf[i + 1] + buf[i + 2]) / 3); }
+        return { mx, cov };
+      };
+      const seen = new Map();
+      for (const root of roots) root.traverse(o => { if (o.isMesh && o.visible && o.material && o.material.isMeshStandardMaterial && !seen.has(o.material)) seen.set(o.material, o); });
+      const fixedL = [];
+      for (const [m, mesh] of seen) {
+        const r0 = lum(mesh, m);
+        if (r0.cov === 0 || r0.mx >= 4) continue;
+        const name = (mesh.name || mesh.geometry.type) + '#' + m.color.getHexString();
+        const cands = [
+          new THREE.MeshStandardMaterial({ color: m.color, map: m.map, roughness: Math.max(0.45, m.roughness), metalness: m.metalness, side: m.side }),
+          new THREE.MeshLambertMaterial({ color: m.color, map: m.map, side: m.side }),
+          new THREE.MeshBasicMaterial({ color: m.color, map: m.map, side: m.side })
+        ];
+        let rep = cands[2];
+        for (const c of cands) { if (lum(mesh, c).mx >= 4) { rep = c; break; } }
+        for (const root of roots) root.traverse(o => { if (o.isMesh && o.material === m) o.material = rep; });
+        fixedL.push(name + '→' + rep.type.replace('Mesh', '').replace('Material', ''));
+      }
+      renderer.setClearColor(0x000000, 1);
+      rt.dispose();
+      diagLog(`surface ${tag}: ${seen.size} malzeme, düzeltilen ${fixedL.length}` + (fixedL.length ? ' ' + fixedL.join(', ') : ''));
+    } catch (e) { diagLog('surface error ' + e.message); }
+  }
+  setTimeout(() => surfaceCheck([ship, sea, farSea], 'deck'), 3500);
+  setTimeout(() => surfaceCheck([ship, sea, farSea], 'deck2'), 12000);
+
   // ---------- Bölümler: güverte (dış sahne) + gemi içi odalar ----------
   const deckLoc = {
     scene, root: ship, cam: { target, dist: 30, yaw: Math.PI + 0.55, pitch: 0.24, yawR: null, pitchR: [0.03, 1.45] },

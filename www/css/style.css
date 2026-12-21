@@ -303,3 +303,13 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .rph { position: relative; width: 40px; height: 40px; flex: none; } .rph b { position: absolute; inset: 0; border-radius: 50%; background: #dccfb4; display: grid; place-items: center; }
 .rph img.ph { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; z-index: 1; }
 .reply .fx.pos { color: #217a4a; } .reply .fx.neg { color: #b23a2a; }
+
+/* Güverte: üst bilgi 3D sahnenin üstünde yüzer, sahne ekranın tepesine kadar uzanır */
+#app.deckmode { grid-template-rows: 1fr auto; position: relative; }
+.hdr.over { position: absolute; left: 0; right: 0; top: 0; z-index: 6; pointer-events: none;
+  padding: calc(6px + var(--st)) 16px 18px; background: linear-gradient(rgba(8, 15, 24, .78), rgba(8, 15, 24, .45) 60%, rgba(8, 15, 24, 0)); }
+.hdr.over .daypill { pointer-events: auto; }
+.hdr.over .ship { text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+#app.deckmode .locbar { top: calc(var(--st) + 50px); }
+.hdr.over { background: linear-gradient(rgba(8, 15, 24, .88), rgba(8, 15, 24, .6) 65%, rgba(8, 15, 24, 0)); }
+.hdr.over .ship small { color: #c3d2de; text-shadow: 0 1px 3px rgba(0,0,0,.7); }

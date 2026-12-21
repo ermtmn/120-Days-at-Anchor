@@ -7,7 +7,7 @@ import { icon } from './icons.js';
 import { createScene, diagRead, diagClear } from './scene.js';
 import * as Audio from './audio.js';
 
-const VERSION = '0.13.0 (3D prototip)';
+const VERSION = '0.14.0 (3D prototip)';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -71,7 +71,8 @@ function render() {
   if (S.phase === 'end') return endView();
   if (!built) build();
   $('#hdr').innerHTML = tab === 'deck' ? headerHtml() : `<div class="ttl">${tabTitle()}</div>`;
-  $('#hdr').className = 'hdr' + (tab === 'deck' ? '' : ' plain');
+  $('#hdr').className = 'hdr' + (tab === 'deck' ? ' over' : ' plain');
+  app.classList.toggle('deckmode', tab === 'deck');
   $('#tabbar').innerHTML = tabbarHtml();
   const onDeck = tab === 'deck';
   $('#world').style.display = onDeck ? '' : 'none';
@@ -325,7 +326,7 @@ function headerHtml() {
   }).join('');
   return `<div class="hrow"><div class="ship">${esc(S.ship)}<small>${t.anchorage}</small></div>
       <div class="daypill">${icon(S.weather === 'rain' ? 'rain' : S.weather === 'cloudy' ? 'cloud' : night ? 'moon' : 'sun')}${S.day}<span>/120</span></div></div>
-    <div class="res">${res}</div>`;
+`;
 }
 function tabTitle() { const t = T(); return { crew: t.crewTitle, hold: t.holdTitle, log: t.logTitle, settings: t.settingsTitle }[tab]; }
 function tabbarHtml() {
