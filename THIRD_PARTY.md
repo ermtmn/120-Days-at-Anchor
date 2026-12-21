@@ -19,3 +19,12 @@ Karakter dosyaları `tools/extract_crew.mjs` ile Catch & Capital deposundan çı
 ## Gökyüzü ve okyanus
 
 `www/js/cc_env.js` — bulut kubbesi, ay, yıldızlar, güneş halesi ve Gerstner okyanusu, proje sahibinin kendi oyunu Catch & Capital kaynak kodundan uyarlanmıştır.
+
+## Olta takımı ve balık kovası
+
+`www/models/props/tackle.glb`, `www/models/props/bucket_fish.glb` — "Fishing Supplies Set", FrodoUndead (https://sketchfab.com/FrodoUndead), https://sketchfab.com/3d-models/fishing-supplies-set-8742c7af23584443a42c24e52d25b60c — **CC BY 4.0** (ticari kullanım serbest, ad anılmalı). Catch & Capital'deki dosyalardan alındı. Ad, oyun içinde Ayarlar > Emeği geçenler bölümünde anılır.
+Oltacı düzeni (kamış, misina, balık çekme döngüsü) Catch & Capital kaynak kodundan uyarlanmıştır.
+
+## Bayraklar
+
+`www/img/flags/*.svg` — flag-icons 7.9.0, Panayiotis Lipiridis, https://github.com/lipis/flag-icons — MIT (`www/img/flags/LICENSE`).

@@ -346,3 +346,4 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .mems p { margin: 0 0 4px; font-size: 13.5px; padding-left: 10px; border-left: 3px solid var(--ok); }
 .mems p.bad { border-left-color: var(--bad); }
 .mems p span { opacity: .55; margin-right: 6px; font-size: 12px; }
+.credits { margin: 18px 4px 8px; font-size: 11.5px; line-height: 1.5; color: var(--mute); } .credits b { color: inherit; font-weight: 600; }

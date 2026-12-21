@@ -9,7 +9,7 @@ import { createScene, diagRead, diagClear } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.24.0';
+const VERSION = '0.24.1';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -493,6 +493,7 @@ function settingsView() {
       <div class="set"><span>${t.gfx}<small class="sethelp">${t.gfxHelp}</small></span><div class="seg">${['high', 'mid', 'low'].map(q => `<button data-gfx="${q}" class="${(prefs.gfx || 'high') === q ? 'on' : ''}">${t.gfxOpt[q]}</button>`).join('')}</div></div>
       <div class="set"><a class="linkrow" href="https://azaleasan.com" target="_blank" rel="noopener">${t.privacy}</a></div>
       <div class="set"><span>${t.version}</span><span style="color:var(--mute)">${VERSION}</span></div>
+      <p class="credits"><b>${t.creditsT}</b><br>${t.credits}</p>
     </div>
     <div class="pane diag"><div class="set"><span>${t.diag}</span><button class="mini" id="diagclr">${t.diagClear}</button></div>
       ${(() => { const d = diagRead(); return d.length ? d.map(x => `<code>${esc(x)}</code>`).join('') : `<small>${t.diagEmpty} · ${esc(glInfo())}</small>`; })()}</div>

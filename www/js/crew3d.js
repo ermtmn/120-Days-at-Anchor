@@ -99,7 +99,7 @@ function buildPerson(id, src, anim) {
 
   let clip = 'stand', t0 = Math.random() * 10, speed = 1;
   return {
-    root,
+    root, bones,
     setClip(name, spd = 1) { if (anim.clips[name] && name !== clip) { clip = name; } speed = spd; },
     update(t) { const cl = anim.clips[clip]; if (cl) applyClip(cl, (t + t0) * speed); }
   };

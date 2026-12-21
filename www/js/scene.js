@@ -2,6 +2,7 @@
 // Gemi z ekseni boyunca uzanır: pruva -z (ekranın üstü), kıç +z (kameraya yakın).
 import * as THREE from 'three';
 import { createCrew } from './crew3d.js';
+import { GLTFLoader } from '../vendor/addons/GLTFLoader.js';
 import { CARDS } from './cards.js';
 import { buildInteriors, initRoomEnv, VIEWS } from './interiors.js';
 import { RoomEnvironment } from '../vendor/addons/RoomEnvironment.js';
@@ -474,7 +475,7 @@ export function createScene(canvas) {
   }
   // Kıç köşk (yaşam mahalli + köprüüstü)
   const white = rusty(0xf2f4f5, 0.32, false, 'paint', 2, 1, 0, 'super');
-  let nameBoard = null, flagMesh = null;
+  let nameBoard = null, flagMesh = null, flagBase = null;
   const imoPlate = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.26), new THREE.MeshBasicMaterial({ color: 0xffffff }));
   imoPlate.position.set(0, DECK + 1.92, 11.975); imoPlate.rotation.y = Math.PI; ship.add(imoPlate);
   const steelM = texMat('metal', 0x9aa5ad, 3, 2);
@@ -639,8 +640,11 @@ export function createScene(canvas) {
     const hal = new THREE.LineBasicMaterial({ color: 0x333333 });
     for (const sx of [-1, 1]) ship.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(sx * 1.35, DECK + 8.1, 14.4), new THREE.Vector3(sx * 2.2, DECK + 6.0, 13.0)]), hal));
     ship.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, DECK + 8.9, 14.4), new THREE.Vector3(0, DECK + 2.8, 19.5)]), hal));
-    const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.5), new THREE.MeshBasicMaterial({ color: 0xd21f2b, side: THREE.DoubleSide })); flagMesh = flag;
-    flag.position.set(0, DECK + 3.0, 19.8); flag.rotation.y = Math.PI / 2; ship.add(flag);
+    // Bayrak: gönderden kıça doğru uzanan, rüzgârda dalgalanan bez (gerçek bayrak çizimi, flag-icons MIT)
+    const fg = new THREE.PlaneGeometry(1.05, 0.7, 24, 12); fg.translate(0.525, 0, 0);
+    flagBase = fg.attributes.position.array.slice();
+    const flag = new THREE.Mesh(fg, liteMat({ color: new THREE.Color(0xffffff), side: THREE.DoubleSide })); flagMesh = flag;
+    flag.position.set(0, DECK + 2.95, 19.62); flag.rotation.y = -Math.PI / 2; ship.add(flag);
     bar(new THREE.Vector3(0, topY(19.6), 19.6), new THREE.Vector3(0, DECK + 3.3, 19.6), 0.025, antM);
   }
   // iPhone'da nokta ışık, gölge alan yüzeyleri karartıyor: güverte lambası ışık değil, parlayan bir hale
@@ -713,10 +717,18 @@ export function createScene(canvas) {
     const t2 = new THREE.CanvasTexture(c2); t2.colorSpace = THREE.SRGBColorSpace;
     if (sternMat.map) sternMat.map.dispose(); sternMat.map = t2; sternMat.needsUpdate = true;
     // bayrak (seçilen ülke) ve köşk önündeki IMO levhası
-    { const fc = document.createElement('canvas'); fc.width = 192; fc.height = 128; const fx = fc.getContext('2d');
-      fx.fillStyle = '#8a8a8a'; fx.fillRect(0, 0, 192, 128); fx.textAlign = 'center'; fx.textBaseline = 'middle'; fx.font = '150px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-      fx.save(); fx.translate(96, 70); fx.scale(1.35, 1.0); fx.fillText(flagEmoji(flag), 0, 0); fx.restore();
-      const ft = new THREE.CanvasTexture(fc); ft.colorSpace = THREE.SRGBColorSpace; flagMesh.material.map = ft; flagMesh.material.color.set(0xffffff); flagMesh.material.needsUpdate = true; }
+    { const code = String(flag || 'TR').toLowerCase(), img = new Image();
+      img.onload = () => {
+        const fc = document.createElement('canvas'); fc.width = 384; fc.height = 256; const fx = fc.getContext('2d');
+        fx.drawImage(img, 0, 0, 384, 256);
+        // kumaş dokusu: ince yatay iplik izi ve kenarda hafif kir
+        fx.globalAlpha = 0.06; fx.fillStyle = '#000'; for (let y = 0; y < 256; y += 3) fx.fillRect(0, y, 384, 1);
+        fx.globalAlpha = 1; const gr = fx.createLinearGradient(0, 0, 384, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.85, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(40,30,20,0.18)'); fx.fillStyle = gr; fx.fillRect(0, 0, 384, 256);
+        const ft = new THREE.CanvasTexture(fc); ft.colorSpace = THREE.SRGBColorSpace; ft.anisotropy = 4;
+        if (flagMesh.material.map) flagMesh.material.map.dispose();
+        flagMesh.material.map = ft; flagMesh.material.needsUpdate = true;
+      };
+      img.src = `img/flags/${code}.svg`; }
     { const ic = document.createElement('canvas'); ic.width = 256; ic.height = 48; const ix = ic.getContext('2d'); ix.fillStyle = '#f2f4f5'; ix.fillRect(0, 0, 256, 48); ix.fillStyle = '#1b2a3a';
       ix.font = '700 30px -apple-system, Inter, sans-serif'; ix.textAlign = 'center'; ix.textBaseline = 'middle'; ix.fillText(imo ? 'IMO ' + imo : '', 128, 26);
       const it = new THREE.CanvasTexture(ic); it.colorSpace = THREE.SRGBColorSpace; imoPlate.material.map = it; imoPlate.material.needsUpdate = true; }
@@ -754,13 +766,29 @@ export function createScene(canvas) {
   props.rain.visible = false; ship.add(props.rain);
   // Olta + kova
   props.fish = new THREE.Group();
-  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 3.2), mat(0x4a3420));
-  rod.position.set(-3.4, DECK + 1.9, 5.6); rod.rotation.z = 0.9; props.fish.add(rod);
-  props.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-4.7, DECK + 2.9, 5.6), new THREE.Vector3(-6.2, 0, 5.6)]), new THREE.LineBasicMaterial({ color: 0xeeeeee }));
-  props.fish.add(props.line);
+  // Catch & Capital oltacısı: karbon kamış (mantar sap, makara), misina suya iner; ara ara balık çeker, kovaya atar
+  const rodG = new THREE.Group();
+  const along = (r0, r1, z0, z1, color, seg = 6) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, z1 - z0, seg), mat(color)); m.rotation.x = Math.PI / 2; m.position.z = (z0 + z1) / 2; rodG.add(m); return m; };
+  along(0.016, 0.004, -0.35, 3.1, 0x1a1c1e);           // kamış
+  along(0.024, 0.024, -0.33, 0.1, 0x5a3b1e, 8);         // mantar sap
+  { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.12, 10), mat(0x9aa2a8)); r.rotation.z = Math.PI / 2; r.position.set(0, -0.05, 0.02); rodG.add(r); } // makara
+  for (const z of [0.6, 1.3, 2.0, 2.6]) { const k = new THREE.Mesh(new THREE.TorusGeometry(0.014 - z * 0.002, 0.003, 4, 8), mat(0x9aa2a8)); k.position.set(0, -0.016, z); rodG.add(k); } // halkalar
+  props.rod = rodG; props.fish.add(rodG);
+  props.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xe6eef2, transparent: true, opacity: 0.7 }));
+  props.line.frustumCulled = false; props.fish.add(props.line);
+  { const fg2 = new THREE.Group(); const b = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), mat(0xb9c6ce)); b.scale.set(0.6, 0.8, 1.6); fg2.add(b);
+    const tl = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.08, 4), mat(0x8e9ca6)); tl.rotation.x = -Math.PI / 2; tl.position.z = -0.12; fg2.add(tl);
+    fg2.visible = false; props.catchFish = fg2; props.fish.add(fg2); }
+  props.fishT = { st: 'fish', next: 25, ct: 0 };
   props.fish.visible = false; ship.add(props.fish);
-  props.bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.3, 12), mat(0xc0c6ca));
-  props.bucket.position.set(-2.2, DECK + 0.15, 6.4); props.bucket.visible = false; ship.add(props.bucket);
+  props.bucket = new THREE.Group(); props.bucket.position.set(-2.15, DECK, 6.35); props.bucket.visible = false; ship.add(props.bucket);
+  // Catch & Capital olta takımı ve balık kovası (Sketchfab, FrodoUndead, CC BY 4.0)
+  {
+    const gl = new GLTFLoader(), fit = (o, h) => { const bb = new THREE.Box3().setFromObject(o), sz = bb.getSize(new THREE.Vector3()); const k = h / Math.max(sz.x, sz.y, sz.z); o.scale.setScalar(k); const b2 = new THREE.Box3().setFromObject(o); o.position.y -= b2.min.y; const c = b2.getCenter(new THREE.Vector3()); o.position.x -= c.x; o.position.z -= c.z; };
+    const prep = o => o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+    gl.load('models/props/bucket_fish.glb', g => { const o = g.scene; fit(o, 0.36); prep(o); const w = new THREE.Group(); w.add(o); props.bucket.add(w); applyGfx(props.bucket); }, undefined, () => {});
+    gl.load('models/props/tackle.glb', g => { const o = g.scene; fit(o, 0.5); prep(o); const w = new THREE.Group(); w.add(o); w.position.set(-2.15, DECK, 4.75); w.rotation.y = 0.6; props.fish.add(w); applyGfx(props.fish); }, undefined, () => {});
+  }
   // Makine dairesinde iş: kapı önünde alet çantası + kıvılcım ışığı
   props.gen = new THREE.Group();
   const box = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.35, 0.4), mat(0xc8643b)); box.position.set(2.4, DECK + 0.18, 11.2); props.gen.add(box);
@@ -1001,7 +1029,7 @@ export function createScene(canvas) {
     props.rain.visible = running.has('rain') || s.jobsToday.includes('rain');
     weather = DBG_WX || s.weather || 'clear';
     wetTarget = weather === 'rain' || running.has('rain') ? 1 : mood === 'night' ? 0.6 : mood === 'dusk' ? 0.35 : s.jobsToday.includes('rain') ? 0.45 : 0.12;
-    props.bucket.visible = s.jobsToday.includes('fish');
+    props.bucket.visible = s.jobsToday.includes('fish') || running.has('fish');
     const busyWho = {};
     for (const id of running) busyWho[JOB_AT[id][0]] = id;
     const waving = new Set(opts.wave || []);
@@ -1135,7 +1163,13 @@ export function createScene(canvas) {
         p.position.set(Math.sin(k * 5 + t) * 0.3 + k * 1.5, DECK + 6.8 + k * 5, 17.4 + k * 2);
         p.scale.setScalar(0.5 + k * 1.6); p.material.opacity = lightK * 0.35 * (1 - k);
       }
-      if (props.fish.visible) props.line.rotation.z = Math.sin(t * 1.3) * 0.02;
+      if (flagMesh && flagBase) {   // bayrak dalgası: gönderde sabit, uca doğru büyüyen dalga
+        const pa = flagMesh.geometry.attributes.position, A = pa.array;
+        for (let i = 0; i < A.length; i += 3) { const x = flagBase[i], y = flagBase[i + 1], k = x / 1.05;
+          A[i + 2] = k * (Math.sin(x * 5.2 - t * 6.5 + y * 1.4) * 0.09 + Math.sin(x * 9 - t * 9.1) * 0.025);
+          A[i] = x - k * k * 0.06; A[i + 1] = y - k * k * 0.05; }
+        pa.needsUpdate = true; flagMesh.geometry.computeVertexNormals();
+      }
       for (const l of navLights) l.visible = mood !== 'day' || lightK > 0.5;
     } else if (L.update) {
       if (t - viewT > 1.2 && ['bridge', 'captain', 'cabins', 'mess'].includes(active)) {
@@ -1167,8 +1201,38 @@ export function createScene(canvas) {
       }
       if (u.person && g.visible) { u.person.setClip(clip, clip === 'walk' ? 1.25 : 1); u.person.update(t); }
     }
+    if (active === 'deck' && props.fish.visible) fishStep(t, dt);
     if (ready || active !== 'deck') { renderer.render(L.scene, camera); if (!firstFrame) { firstFrame = true; try { canvas.dispatchEvent(new Event('sceneready')); } catch (e) {} } }
     if (++frameNo % 30 === 0 && frameNo < 3000) guardShaders(L.scene);
+  }
+
+  // Olta: kamış Levan'ın sağ elinde, denize doğru kalkık. Misina suya iner; 40–80 sn'de bir balık çeker,
+  // kamışı kaldırır, balık misinayla yukarı gelir ve kovaya gider (Catch & Capital oltacı döngüsü).
+  const _h = new THREE.Vector3(), _tip = new THREE.Vector3(), _w = new THREE.Vector3(), _fw = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _bk = new THREE.Vector3();
+  function fishStep(t, dt) {
+    const g = crew.levan, P = g && g.userData.person, F = props.fishT;
+    if (!P || !P.bones || !g.visible || g.userData.job !== 'fish' || g.userData.path.length || g.position.distanceTo(g.userData.target) > 0.1) { props.rod.visible = props.line.visible = props.catchFish.visible = false; return; }
+    props.rod.visible = props.line.visible = true;
+    // durum: bekle → çek (kamış kalkar, balık gelir) → kovaya at
+    if (F.st === 'fish') { F.next -= dt; if (F.next <= 0) { F.st = 'catch'; F.ct = 0; } }
+    else { F.ct += dt; if (F.ct > 9) { F.st = 'fish'; F.next = 40 + Math.random() * 40; props.catchFish.visible = false; } }
+    let lift = 0.62 + (((t % 38) < 1.2) ? Math.sin((t % 38) / 1.2 * Math.PI) * 0.15 : 0);
+    if (F.st === 'catch') { const c = F.ct; lift = c < 1.2 ? 0.62 + c / 1.2 * 0.5 : c < 6 ? 1.12 : Math.max(0.62, 1.12 - (c - 6) / 3 * 0.5); }
+    P.bones.hand_r.getWorldPosition(_h);
+    _fw.set(Math.sign(g.position.x) || -1, 0, 0).transformDirection(ship.matrixWorld); _fw.y = 0; _fw.normalize();   // küpeşteden dışarı, denize
+    _tip.copy(_h).addScaledVector(_fw, Math.cos(lift)).addScaledVector(_up, Math.sin(lift));
+    const r = props.rod; r.parent.worldToLocal(r.position.copy(_h)); r.lookAt(_tip);
+    r.updateMatrixWorld(true); _tip.set(0, 0, 3.1).applyMatrix4(r.matrixWorld);
+    // su noktası: Levan'ın 8 m önünde, dalganın yüzeyinde
+    _w.copy(_h).addScaledVector(_fw, 8); _w.y = ocean.surf(_w.x, _w.z, t);
+    let e = _w.clone();
+    const fishV = props.catchFish;
+    if (F.st === 'catch') { const c = F.ct;
+      if (c > 1.2 && c < 6) { const u = Math.min(1, (c - 1.2) / 3); e.lerp(_bk.copy(_tip).add(new THREE.Vector3(0, -0.6, 0)), u); fishV.visible = true; fishV.parent.worldToLocal(fishV.position.copy(e).add(new THREE.Vector3(0, -0.08, 0))); fishV.rotation.set(Math.PI / 2 + Math.sin(t * 14) * 0.5, 0, Math.sin(t * 11) * 0.6); }
+      else if (c >= 6 && c < 8.5) { const u = (c - 6) / 2.5; props.bucket.getWorldPosition(_bk); _bk.y += 0.45; e.copy(_tip).add(new THREE.Vector3(0, -0.6, 0)).lerp(_bk, u); fishV.visible = true; fishV.parent.worldToLocal(fishV.position.copy(e).add(new THREE.Vector3(0, -0.08, 0))); }
+      else fishV.visible = false; }
+    const pa = props.line.geometry.attributes.position, l0 = props.line.worldToLocal(_tip.clone()), l1 = props.line.worldToLocal(e);
+    pa.setXYZ(0, l0.x, l0.y, l0.z); pa.setXYZ(1, l1.x, l1.y, l1.z); pa.needsUpdate = true;
   }
 
   // Koruma: bir cihazda derlenemeyen özel shader olursa o malzemeyi sade hâline çevir
