@@ -489,7 +489,7 @@ export function createScene(canvas) {
   // Köprüüstü kanatları: iki yana taşan açık platform, alt destekleri ve kumanda pultları
   for (const sx of [-1, 1]) {
     const wing = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.12, 2.0), white); wing.position.set(sx * 3.05, DECK + 4.15, 13.9); ship.add(wing);
-    const wingWall = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.9, 0.08), white); wingWall.position.set(sx * 3.05, DECK + 4.6, 12.92); ship.add(wingWall);
+    const wingWall = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.9, 0.08), white); wingWall.position.set(sx * 3.05, DECK + 4.6, 12.13); ship.add(wingWall);
     const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 2.0), white); sideWall.position.set(sx * 3.68, DECK + 4.6, 13.9); ship.add(sideWall);
     const brace = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.7, 0.08), white); brace.position.set(sx * 3.3, DECK + 3.8, 13.2); brace.rotation.z = sx * 0.6; ship.add(brace);
     const pult = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.9, 0.35), mat(0x5a6670)); pult.position.set(sx * 3.2, DECK + 4.66, 13.3); ship.add(pult);
@@ -498,7 +498,12 @@ export function createScene(canvas) {
   const brRoof = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.12, 3.8), steelM); brRoof.position.set(0, DECK + 5.95, 14.5); ship.add(brRoof);
   // Eğik köprüüstü camları ve üstünde güneşlik
   {
-    const glass = roomWindowMat(0.43, 0.36, 2.6);
+    // Not: buradaki camlar iPhone'da siyah görünüyordu (oda gölgelendiricisi eğik camda bozuluyor);
+    // gökyüzünü yansıtan basit cam: yukarısı açık mavi, aşağısı koyu
+    const gc = document.createElement('canvas'); gc.width = 8; gc.height = 64; const gx = gc.getContext('2d');
+    const gg = gx.createLinearGradient(0, 0, 0, 64); gg.addColorStop(0, '#b9cfde'); gg.addColorStop(0.55, '#7f9db2'); gg.addColorStop(1, '#3f5a6c'); gx.fillStyle = gg; gx.fillRect(0, 0, 8, 64);
+    const gt = new THREE.CanvasTexture(gc); gt.colorSpace = THREE.SRGBColorSpace;
+    const glass = new THREE.MeshBasicMaterial({ map: gt, side: THREE.DoubleSide });
     const front = new THREE.Mesh(new THREE.BoxGeometry(4.9, 1.0, 0.1), white); front.position.set(0, DECK + 4.55, 12.95); ship.add(front);
     for (let i = 0; i < 5; i++) {
       const pane = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.72), glass); pane.position.set(-1.92 + i * 0.96, DECK + 5.32, 12.9); pane.rotation.set(0.22, Math.PI, 0, 'YXZ'); ship.add(pane);
@@ -539,9 +544,10 @@ export function createScene(canvas) {
   { const fp = []; for (let i = 0; i <= 12; i++) { const z = -13.4 + (Z_BOW + 0.6 + 13.4) * (i / 12); fp.push([halfBreadth(z, DECK + 1.2) - 0.12, z]); } for (let i = 12; i >= 0; i--) { const z = -13.4 + (Z_BOW + 0.6 + 13.4) * (i / 12); fp.push([-(halfBreadth(z, DECK + 1.2) - 0.12), z]); } rail(fp, DECK + 1.22); }
   // Köşk katları ve kıç trabzanları
   rail([[-2.75, 11.85], [-2.75, 18.95], [2.75, 18.95], [2.75, 11.85]], DECK + 2.17);
+  rail([[-2.0, 11.85], [2.0, 11.85]], DECK + 2.17);   // 1. kat ön kenarı (merdiven ağızları açık)
   rail([[-2.55, 12.85], [-2.55, 18.35], [2.55, 18.35], [2.55, 12.85]], DECK + 4.17);
-  rail([[-3.66, 12.95], [-3.66, 14.85], [-2.45, 14.85]], DECK + 4.21, 0.0001);
-  rail([[3.66, 12.95], [3.66, 14.85], [2.45, 14.85]], DECK + 4.21, 0.0001);
+  rail([[-3.66, 12.15], [-3.66, 14.85], [-2.45, 14.85]], DECK + 4.21, 0.0001);
+  rail([[3.66, 12.15], [3.66, 14.85], [2.45, 14.85]], DECK + 4.21, 0.0001);
   { const w = halfBreadth(19.7, topY(19.7)) - 0.1; rail([[-w, 19.7], [w, 19.7]], topY(19.7) + 0.7, 0.45); }
   // Ortadaki yükseltilmiş kırmızı mezarna ve üstündeki trabzan (referanstaki gibi)
   const coam = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.55, 3.0), texMat('paint', 0x9a2a22, 2, 1)); coam.position.set(0, DECK + 1.07, -2.2); ship.add(coam);
@@ -601,7 +607,19 @@ export function createScene(canvas) {
       for (const dx of [-0.32, 0.32]) bar(new THREE.Vector3(x + dx, y0, z0), new THREE.Vector3(x + dx, y1, z1), 0.03, railM);
       for (const dx of [-0.32, 0.32]) bar(new THREE.Vector3(x + dx, y0 + 0.8, z0), new THREE.Vector3(x + dx, y1 + 0.8, z1), 0.02, railM);
     };
-    for (const sx of [-1, 1]) { stair(sx * 2.4, DECK, DECK + 2.17, 10.2, 11.9); stair(sx * 2.25, DECK + 2.17, DECK + 4.17, 12.05, 12.9); }
+    // Üst kat: 1. katın önündeki şeritten yana doğru çıkıp köprüüstü kanadının önündeki sahanlığa varır
+    // (eski merdiven köprüüstünün ön duvarına dayanıyordu)
+    const stairX = (z, x0, x1, y0, y1) => {
+      const n = Math.round((y1 - y0) / 0.25);
+      for (let i = 1; i < n; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.6), stairM); st.position.set(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, z); ship.add(st); }
+      for (const dz of [-0.32, 0.32]) bar(new THREE.Vector3(x0, y0, z + dz), new THREE.Vector3(x1, y1, z + dz), 0.03, railM);
+      for (const dz of [-0.32, 0.32]) bar(new THREE.Vector3(x0, y0 + 0.8, z + dz), new THREE.Vector3(x1, y1 + 0.8, z + dz), 0.02, railM);
+    };
+    for (const sx of [-1, 1]) {
+      stair(sx * 2.4, DECK, DECK + 2.17, 10.2, 11.9);
+      stairX(12.45, sx * 0.45, sx * 2.9, DECK + 2.17, DECK + 4.17);
+      const land = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.12, 0.85), mat(0xe9ecee)); land.position.set(sx * 3.05, DECK + 4.15, 12.55); ship.add(land);
+    }
   }
   // Can simitleri (turuncu) trabzanlarda
   {
@@ -666,11 +684,10 @@ export function createScene(canvas) {
   }
   // Köprüüstü kanatları, ön camlar, seyir fenerleri (iskele kırmızı, sancak yeşil)
   {
-    const glass = new THREE.MeshStandardMaterial({ color: 0x0d1620, roughness: 0.15, metalness: 0.6 });
-    const front = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.55, 0.05), glass); front.position.set(0, DECK + 5.25, 12.88); front.rotation.x = -0.12; ship.add(front);
-    const wing = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.12, 1.6), white); wing.position.set(0, DECK + 4.15, 13.6); ship.add(wing);
+    // (eski koyu cam bandı kaldırıldı: köprüüstü camlarının önünde siyah şerit gibi görünüyordu)
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(7.3, 0.12, 1.6), white); wing.position.set(0, DECK + 4.15, 13.6); ship.add(wing);
     const lamp = (x, c) => { const l = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), new THREE.MeshBasicMaterial({ color: c })); l.position.set(x, DECK + 4.4, 13.3); ship.add(l); return l; };
-    navLights.push(lamp(-4.55, 0xff3b30), lamp(4.55, 0x34c759));
+    navLights.push(lamp(-3.55, 0xff3b30), lamp(3.55, 0x34c759));
     // Trabzanlar: köprü kanadı ve üst güverte kenarı
     const railM = new THREE.LineBasicMaterial({ color: 0xdfe6ea });
     const railBox = (w, d, y, z) => {
@@ -678,9 +695,8 @@ export function createScene(canvas) {
       ship.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), railM));
       const pts2 = pts.map(v => v.clone().setY(y - 0.3)); ship.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts2), railM));
     };
-    railBox(4.7, 0.8, DECK + 4.85, 13.6);
+    // (kanadın ön kenarındaki eski ince korkuluk çizgileri kaldırıldı: merdiven sahanlığını kapatıyordu)
     // Dış merdiven (iskele tarafı)
-    const ladder = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.08, 2.6), mat(0x8e9aa3)); ladder.position.set(-3.2, DECK + 1.1, 12.2); ladder.rotation.x = 0.75; ship.add(ladder);
     // Filika (kapalı, turuncu) ve mataforalar — sancak tarafı
     const boat = new THREE.Mesh(new THREE.CapsuleGeometry(0.55, 2.4, 4, 12), new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.6 }));
     boat.rotation.x = Math.PI / 2; boat.scale.set(1, 1, 0.75); boat.position.set(3.6, DECK + 2.9, 16.2); ship.add(boat);
@@ -733,8 +749,9 @@ export function createScene(canvas) {
       ix.font = '700 30px -apple-system, Inter, sans-serif'; ix.textAlign = 'center'; ix.textBaseline = 'middle'; ix.fillText(imo ? 'IMO ' + imo : '', 128, 26);
       const it = new THREE.CanvasTexture(ic); it.colorSpace = THREE.SRGBColorSpace; imoPlate.material.map = it; imoPlate.material.needsUpdate = true; }
     if (nameBoard) {
-      const g = nameBoard.ctx; g.clearRect(0, 0, 512, 64); g.fillStyle = '#1b2a3a'; g.fillRect(0, 0, 512, 64);
-      g.fillStyle = '#f2f4f5'; g.font = '700 40px -apple-system, Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const g = nameBoard.ctx; g.clearRect(0, 0, 512, 64); g.fillStyle = '#f2f4f5'; g.fillRect(0, 0, 512, 64);
+      g.strokeStyle = '#9aa6ae'; g.lineWidth = 3; g.strokeRect(2, 2, 508, 60);
+      g.fillStyle = '#1b2a3a'; g.font = '700 40px -apple-system, Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText(String(name).toLocaleUpperCase('tr-TR'), 256, 34);
       const t3 = new THREE.CanvasTexture(nameBoard.canvas); t3.colorSpace = THREE.SRGBColorSpace;
       if (nameBoard.mat.map) nameBoard.mat.map.dispose(); nameBoard.mat.map = t3; nameBoard.mat.needsUpdate = true;
@@ -823,12 +840,15 @@ export function createScene(canvas) {
   // yerleşik ışık hesabı belirli yüzeyleri karartıyor). Işık değerleri her karede ruh hâline göre güncellenir.
   const liteU = { uSunDir: { value: new THREE.Vector3(-0.5, 0.62, 0.42).normalize() }, uSun: { value: new THREE.Color(0.45, 0.43, 0.4) },
     uAmb: { value: new THREE.Color(0.5, 0.52, 0.55) }, uSky: { value: new THREE.Color(0.12, 0.13, 0.15) } };
-  function liteMat(base, flat, orig = null) {
+  // Odalar için ayrı ışık: tavan lambaları (jeneratör açıkken) + pencerelerden gün ışığı; kapalıyken kırmızı acil ışığı
+  const roomU = { uSunDir: { value: new THREE.Vector3(0.25, 0.9, 0.35).normalize() }, uSun: { value: new THREE.Color(0.5, 0.48, 0.44) },
+    uAmb: { value: new THREE.Color(0.55, 0.55, 0.56) }, uSky: { value: new THREE.Color(0.1, 0.1, 0.11) } };
+  function liteMat(base, flat, orig = null, U = null) {
     const m = new THREE.MeshBasicMaterial({ ...base, toneMapped: false, color: flat ? new THREE.Color(0x0f3a57) : base.color });
     const ob = orig && orig.onBeforeCompile, ok = orig && orig.customProgramCacheKey ? orig.customProgramCacheKey() : '';
     m.onBeforeCompile = sh => {
       if (ob) ob(sh);
-      Object.assign(sh.uniforms, liteU);
+      Object.assign(sh.uniforms, U || liteU);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWN;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_SKINNING\nvWN = normalize(mat3(modelMatrix) * objectNormal);\n#else\nvWN = normalize(mat3(modelMatrix) * normal);\n#endif');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWN; uniform vec3 uSunDir, uSun, uAmb, uSky;')
@@ -836,19 +856,20 @@ export function createScene(canvas) {
         outgoingLight *= uAmb + uSun * max(dot(wn, uSunDir), 0.0) + uSky * (0.5 + 0.5 * wn.y);
         #include <opaque_fragment>`);
     };
-    m.customProgramCacheKey = () => 'lite' + (flat ? 'f' : '') + ok;
+    m.customProgramCacheKey = () => 'lite' + (flat ? 'f' : '') + (U === roomU ? 'r' : '') + ok;
     return m;
   }
-  function convMat(m, q, flat = false) {
-    const key = m.uuid + q + (flat ? 'f' : ''); if (convCache.has(key)) return convCache.get(key);
+  function convMat(m, q, flat = false, room = false) {
+    const key = m.uuid + q + (flat ? 'f' : '') + (room ? 'r' : ''); if (convCache.has(key)) return convCache.get(key);
     const base = { color: m.color, map: m.map, side: m.side, transparent: m.transparent, opacity: m.opacity, vertexColors: m.vertexColors };
     // high: kendi ışık hesabı + pas/kir/ıslaklık gölgelendiricisi; mid: kendi ışık hesabı, sade; low: önceden hesaplanmış ışık
-    const c = q === 'high' ? liteMat(base, flat, flat ? null : m)
+    const c = room && q !== 'low' ? liteMat(base, false, null, roomU)
+      : q === 'high' ? liteMat(base, flat, flat ? null : m)
       : q === 'mid' ? liteMat(base, flat)
       : new THREE.MeshBasicMaterial({ ...base, vertexColors: !flat, toneMapped: false, color: flat ? new THREE.Color(0x0d3550) : m.color });
     convCache.set(key, c); return c;
   }
-  function applyGfx(root) {
+  function applyGfx(root, room = false) {
     root.traverse(o => {
       if (!o.isMesh || o.isSkinnedMesh) return;
       if (!o.userData.mat0) {
@@ -857,7 +878,7 @@ export function createScene(canvas) {
         o.userData.mat0 = m;
       }
       const flat = o === sea || o === farSea;
-      o.material = convMat(o.userData.mat0, gfx, flat);
+      o.material = convMat(o.userData.mat0, gfx, flat, room);
       if (flat && gfx === 'low') return;
       if (flat) return;
       // Basit: ışık GPU'da hesaplanmaz; güneş yönüne göre gölgelendirme köşe renklerine önceden işlenir
@@ -905,7 +926,7 @@ export function createScene(canvas) {
   function setGfx(q) {
     gfx = ['high', 'mid', 'low'].includes(q) ? q : 'high';
     applyGfx(ship); applyGfx(sea); applyGfx(farSea); applyGfx(port);
-    for (const [k, L] of Object.entries(LOC)) if (k !== 'deck') applyGfx(L.scene);
+    for (const [k, L] of Object.entries(LOC)) if (k !== 'deck') applyGfx(L.scene, true);
     diagLog('gfx ' + gfx);
   }
 
@@ -935,7 +956,7 @@ export function createScene(canvas) {
     if (interiorsBuilt) return; interiorsBuilt = true;
     initRoomEnv(renderer, RoomEnvironment, NOENV);
     const ins = buildInteriors(cargo);
-    for (const [k, v] of Object.entries(ins)) { v.root = v.scene.children.find(c => c.isGroup) || v.scene; v.cam.yaw0 = v.cam.yaw; LOC[k] = v; if (gfx !== 'high') applyGfx(v.scene); }
+    for (const [k, v] of Object.entries(ins)) { v.root = v.scene.children.find(c => c.isGroup) || v.scene; v.cam.yaw0 = v.cam.yaw; LOC[k] = v; applyGfx(v.scene, true); }
   }
   let active = 'deck';
   let cam = deckLoc.cam;
@@ -1088,7 +1109,8 @@ export function createScene(canvas) {
     if (!LOC[k]) return;
     active = k; cam = LOC[k].cam; camFit(cam);
     if (!cam.base) cam.base = { target: cam.target.clone(), pitch: cam.pitch, yaw: cam.yaw };
-    if (k !== 'deck') { cam.yaw = cam.yaw0 ?? 0; cam.target.copy(cam.base.target); cam.pitch = cam.base.pitch; cam.zoom = 1; cam.yawFree = k === 'cabins' ? 0.55 : 1.4; cam.pitchR = [0.08, 1.45]; }
+    if (k !== 'deck') { cam.yaw = cam.yaw0 ?? 0; cam.target.copy(cam.base.target); cam.pitch = cam.base.pitch; cam.zoom = 1; cam.yawFree = Math.PI; cam.pitchR = [0.05, 1.45]; }
+    syncGoal(cam); vel.yaw = vel.pitch = 0;
     camera.fov = k === 'deck' ? 38 : 46; camera.updateProjectionMatrix();
   }
 
@@ -1099,12 +1121,27 @@ export function createScene(canvas) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.05, clock.getDelta()); const t = clock.elapsedTime;
     const L = LOC[active];
-    // Kamera
+    // Kamera: dokunuşlar hedef değerleri değiştirir, kamera oraya yumuşakça gider; parmak bırakılınca savrulma sönerek sürer
+    if (!drag && !pinch && (Math.abs(vel.yaw) > 0.002 || Math.abs(vel.pitch) > 0.002)) {
+      cam.gYaw = clampYaw(cam.gYaw + vel.yaw * dt); cam.gPitch = Math.max(cam.pitchR[0], Math.min(cam.pitchR[1], cam.gPitch + vel.pitch * dt));
+      const dec = Math.exp(-dt * 3.2); vel.yaw *= dec; vel.pitch *= dec;
+    }
+    if (cam.gYaw != null) {
+      const k = 1 - Math.exp(-dt * 13);
+      cam.yaw += (cam.gYaw - cam.yaw) * k; cam.pitch += (cam.gPitch - cam.pitch) * k; cam.zoom = zoomOf(cam) + (cam.gZoom - zoomOf(cam)) * k;
+      cam.target.lerp(cam.gTarget, k);
+    }
     const d = (cam.distNow || cam.dist) * zoomOf(cam);
     const cx = Math.sin(cam.yaw) * Math.cos(cam.pitch), cy = Math.sin(cam.pitch), cz = Math.cos(cam.yaw) * Math.cos(cam.pitch);
     camera.position.set(cam.target.x + cx * d, cam.target.y + cy * d, cam.target.z + cz * d);
     camera.lookAt(cam.target);
     lightK += ((lightsOn ? 1 : 0) - lightK) * Math.min(1, dt * 2.5);
+    if (active !== 'deck') {   // oda ışığı: lambalar (lightK) + pencereden gün ışığı (gece azalır)
+      const day = mood === 'night' ? 0.15 : mood === 'dusk' ? 0.55 : 1, on = lightK;
+      roomU.uAmb.value.setRGB(0.24 + 0.34 * on + 0.14 * day + (1 - on) * 0.04, 0.2 + 0.36 * on + 0.14 * day, 0.2 + 0.36 * on + 0.15 * day);
+      roomU.uSun.value.setRGB(0.18 + 0.42 * on + 0.1 * day, 0.15 + 0.4 * on + 0.1 * day, 0.15 + 0.36 * on + 0.1 * day);
+      roomU.uSky.value.setRGB(0.1 * day, 0.11 * day, 0.13 * day);
+    }
     if (active === 'deck') {
       // Dalgalar
       // Okyanus ve gökyüzü (Catch & Capital): hedef ışık durumuna yumuşak geçiş
@@ -1214,8 +1251,9 @@ export function createScene(canvas) {
     if (!P || !P.bones || !g.visible || g.userData.job !== 'fish' || g.userData.path.length || g.position.distanceTo(g.userData.target) > 0.1) { props.rod.visible = props.line.visible = props.catchFish.visible = false; return; }
     props.rod.visible = props.line.visible = true;
     // durum: bekle → çek (kamış kalkar, balık gelir) → kovaya at
-    if (F.st === 'fish') { F.next -= dt; if (F.next <= 0) { F.st = 'catch'; F.ct = 0; } }
-    else { F.ct += dt; if (F.ct > 9) { F.st = 'fish'; F.next = 40 + Math.random() * 40; props.catchFish.visible = false; } }
+    if (F.st === 'fish') { F.next -= dt; if (F.next <= 0) { F.st = 'catch'; F.ct = 0; try { canvas.dispatchEvent(new CustomEvent('fishcatch', { detail: 'reel' })); } catch (e) {} } }
+    else { if (F.ct < 1.25 && F.ct + dt >= 1.25) { try { canvas.dispatchEvent(new CustomEvent('fishcatch', { detail: 'splash' })); } catch (e) {} }
+      F.ct += dt; if (F.ct > 9) { F.st = 'fish'; F.next = 40 + Math.random() * 40; props.catchFish.visible = false; } }
     let lift = 0.62 + (((t % 38) < 1.2) ? Math.sin((t % 38) / 1.2 * Math.PI) * 0.15 : 0);
     if (F.st === 'catch') { const c = F.ct; lift = c < 1.2 ? 0.62 + c / 1.2 * 0.5 : c < 6 ? 1.12 : Math.max(0.62, 1.12 - (c - 6) / 3 * 0.5); }
     P.bones.hand_r.getWorldPosition(_h);
@@ -1272,8 +1310,12 @@ export function createScene(canvas) {
   // Dokunma: güvertede tek parmak döndürür; odalarda tek parmak odada gezdirir (sağa-sola kaydırma, yukarı-aşağı eğim).
   // İki parmak: parmakların arasındaki noktaya doğru yakınlaştırır ve kaydırır. Çift dokunuş görünümü sıfırlar.
   let drag = null; const touches = new Map(); let pinch = null, lastTap = 0;
+  const vel = { yaw: 0, pitch: 0 };
   const zoomOf = c => c.zoom || 1;
-  const ZR = () => active === 'deck' ? [0.12, 3.5] : [0.3, 1.0];   // odalarda uzaklaşma oda görüntüsüyle sınırlı
+  // Güverte: geniş uzaklaşma; odalar: içeri yaklaşma ve odanın tamamını görecek kadar uzaklaşma
+  const ZR = () => active === 'deck' ? [0.12, 3.5] : [0.32, 1.75];
+  function syncGoal(c) { c.gYaw = c.yaw; c.gPitch = c.pitch; c.gZoom = zoomOf(c); c.gTarget = (c.gTarget || new THREE.Vector3()).copy(c.target); }
+  function clampYaw(y) { if (active === 'deck' || !cam.yawFree || cam.yawFree >= Math.PI) return y; const y0 = cam.yaw0 ?? 0; return Math.max(y0 - cam.yawFree, Math.min(y0 + cam.yawFree, y)); }
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
   function groundAt(px, py) {           // ekran noktasının, hedef yüksekliğindeki yatay düzlemle kesiştiği yer
     const r = canvas.getBoundingClientRect();
@@ -1282,52 +1324,63 @@ export function createScene(canvas) {
     return ray.ray.intersectPlane(plane, hit) ? hit.clone() : null;
   }
   function clampTarget() {
-    const b = cam.base ? cam.base.target : cam.target;
-    if (active === 'deck') {
-      cam.target.x = Math.max(-9, Math.min(9, cam.target.x)); cam.target.z = Math.max(-24, Math.min(24, cam.target.z));
-    } else {
-      cam.target.x = Math.max(b.x - cam.fitW / 2, Math.min(b.x + cam.fitW / 2, cam.target.x));
-      cam.target.z = Math.max(b.z - 1.2, Math.min(b.z + 1.2, cam.target.z));
-    }
+    const b = cam.base ? cam.base.target : cam.target, g = cam.gTarget;
+    if (active === 'deck') { g.x = Math.max(-9, Math.min(9, g.x)); g.z = Math.max(-24, Math.min(24, g.z)); }
+    else { g.x = Math.max(b.x - cam.fitW / 2, Math.min(b.x + cam.fitW / 2, g.x)); g.z = Math.max(b.z - 1.5, Math.min(b.z + 1.5, g.z)); }
+    g.y = b.y;
   }
   function setZoom(z, px, py) {
-    const [lo, hi] = ZR(), old = zoomOf(cam), nz = Math.max(lo, Math.min(hi, z));
-    if (px != null) {
-      const p = groundAt(px, py);
-      if (p) cam.target.lerp(p, Math.max(-1, Math.min(1, 1 - nz / old)));
-    }
-    cam.zoom = nz; clampTarget();
+    if (cam.gYaw == null) syncGoal(cam);
+    const [lo, hi] = ZR(), old = cam.gZoom, nz = Math.max(lo, Math.min(hi, z));
+    // yalnız yakınlaşırken parmakların altındaki noktaya doğru kay (uzaklaşırken görüntü yerinde kalsın)
+    if (px != null && nz < old) { const p = groundAt(px, py); if (p) cam.gTarget.lerp(p, Math.min(1, (1 - nz / old) * 0.9)); }
+    cam.gZoom = nz; clampTarget();
   }
+  const W = () => Math.max(320, canvas.clientWidth);
   canvas.addEventListener('pointerdown', e => {
     if (!cam.base) cam.base = { target: cam.target.clone(), pitch: cam.pitch, yaw: cam.yaw };
+    if (cam.gYaw == null) syncGoal(cam);
+    vel.yaw = vel.pitch = 0;
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (touches.size === 2) {
       const [a, b] = [...touches.values()];
-      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: zoomOf(cam), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; drag = null; return;
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: cam.gZoom, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, ang: Math.atan2(b.y - a.y, b.x - a.x), yaw: cam.gYaw }; drag = null; return;
     }
     const now = performance.now();
-    if (now - lastTap < 280 && cam.base) { cam.target.copy(cam.base.target); cam.zoom = 1; cam.pitch = cam.base.pitch; if (active === 'deck') cam.yaw = cam.base.yaw; }
+    if (now - lastTap < 280 && cam.base) { cam.gTarget.copy(cam.base.target); cam.gZoom = 1; cam.gPitch = cam.base.pitch; cam.gYaw = active === 'deck' ? cam.base.yaw : (cam.yaw0 ?? 0); }
     lastTap = now;
-    drag = { x: e.clientX, y: e.clientY, yaw: cam.yaw, pitch: cam.pitch, tx: cam.target.x };
+    drag = { x: e.clientX, y: e.clientY, yaw: cam.gYaw, pitch: cam.gPitch, lx: e.clientX, ly: e.clientY, lt: now };
   });
-  canvas.addEventListener('wheel', e => { e.preventDefault(); setZoom(zoomOf(cam) * (1 + e.deltaY * 0.001), e.clientX, e.clientY); }, { passive: false });
+  canvas.addEventListener('wheel', e => { e.preventDefault(); setZoom((cam.gZoom ?? zoomOf(cam)) * (1 + e.deltaY * 0.001), e.clientX, e.clientY); }, { passive: false });
   window.addEventListener('pointermove', e => {
     if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch && touches.size === 2) {
       const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
       setZoom(pinch.z * pinch.d / Math.max(20, d), mx, my);
-      // iki parmağı birlikte kaydırınca görüntü de kayar
+      // iki parmakla çevirme (bükme) de döndürür
+      const ang = Math.atan2(b.y - a.y, b.x - a.x); let da = ang - pinch.ang; da = Math.atan2(Math.sin(da), Math.cos(da));
+      if (Math.abs(da) > 0.04) cam.gYaw = clampYaw(pinch.yaw - da);
+      // iki parmağı birlikte kaydırınca görüntü kayar
       const p0 = groundAt(pinch.mx, pinch.my), p1 = groundAt(mx, my);
-      if (p0 && p1) { cam.target.add(p0.sub(p1)); clampTarget(); }
+      if (p0 && p1) { cam.gTarget.add(p0.sub(p1).multiplyScalar(0.9)); clampTarget(); }
       pinch.mx = mx; pinch.my = my;
       return;
     }
     if (!drag) return;
-    if (active === 'deck') cam.yaw = drag.yaw - (e.clientX - drag.x) * 0.006;                 // güverte: 360° serbest
-    else { const y0 = cam.yaw0 ?? 0; cam.yaw = Math.max(y0 - cam.yawFree, Math.min(y0 + cam.yawFree, drag.yaw - (e.clientX - drag.x) * 0.006)); }
-    cam.pitch = Math.max(cam.pitchR[0], Math.min(cam.pitchR[1], drag.pitch + (e.clientY - drag.y) * 0.004));
+    // tek parmak: bir ekran genişliği ≈ 200° dönüş; dikey sürükleme eğim
+    const ky = 3.5 / W(), kp = 2.2 / W();
+    cam.gYaw = clampYaw(drag.yaw - (e.clientX - drag.x) * ky);
+    cam.gPitch = Math.max(cam.pitchR[0], Math.min(cam.pitchR[1], drag.pitch + (e.clientY - drag.y) * kp));
+    const now = performance.now(), dtm = Math.max(1, now - drag.lt) / 1000;
+    vel.yaw = vel.yaw * 0.6 + (-(e.clientX - drag.lx) * ky / dtm) * 0.4; vel.pitch = vel.pitch * 0.6 + ((e.clientY - drag.ly) * kp / dtm) * 0.4;
+    drag.lx = e.clientX; drag.ly = e.clientY; drag.lt = now;
   });
-  const up = e => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; drag = null; };
+  const up = e => {
+    touches.delete(e.pointerId);
+    if (drag && performance.now() - drag.lt > 90) vel.yaw = vel.pitch = 0;   // parmak durup bırakıldıysa savrulma yok
+    vel.yaw = Math.max(-4, Math.min(4, vel.yaw)); vel.pitch = Math.max(-2, Math.min(2, vel.pitch));
+    if (touches.size < 2) pinch = null; drag = null;
+  };
   window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
 
   // Odaları açılışta arka planda bir kez küçük bir hedefe çiz: shader derlemesi ve doku yüklemesi

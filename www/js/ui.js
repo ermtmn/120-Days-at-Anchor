@@ -9,7 +9,7 @@ import { createScene, diagRead, diagClear } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.25.0';
+const VERSION = '0.26.0';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -65,6 +65,58 @@ function fmt(ms) {
 }
 function fmtDur(sec) { const m = Math.round(sec / 60); return lang === 'tr' ? `${m} dk` : `${m} min`; }
 
+// ---------- Rehber (ilk 3 gün) ----------
+// Her adım bir hedef öğeyi parlatır ve yanına balon koyar. Ekranı kilitlemez: oyuncu gösterilen şeye dokunabilir.
+// auto: koşul ortadan kalkınca (oyuncu istenen şeyi yaptığında) adım kendiliğinden tamamlanır.
+const COACH = [
+  { id: 'look', day: 1, auto: false, when: () => tab === 'deck' && S.phase === 'day' && S.report.seen && !sheet, at: () => '#cv', pos: 'mid' },
+  { id: 'event', day: 1, auto: true, when: () => tab === 'deck' && S.phase === 'day' && S.report.seen && !sheet && S.events.length > 0, at: () => $('#marks .mk.ev') ? '#marks .mk.ev' : '#endday' },
+  { id: 'card', day: 1, auto: true, when: () => tab === 'deck' && sheet?.type === 'event' && S.phase === 'day', at: () => '#sheet .acts', pos: 'above' },
+  { id: 'job', day: 1, auto: false, when: () => tab === 'deck' && !sheet && S.report.seen && S.jobs.length > 0, at: () => '#timers' },
+  { id: 'endday', day: 1, auto: true, when: () => tab === 'deck' && !sheet && E.canEndDay(S), at: () => '#endday', pos: 'above' },
+  { id: 'evening', day: 1, auto: true, when: () => tab === 'deck' && S.phase === 'evening', at: () => '#sheet', pos: 'above' },
+  { id: 'crew', day: 2, auto: true, when: () => tab === 'deck' && S.day >= 2 && S.phase === 'day' && S.report.seen && !sheet, at: () => '[data-tab="crew"]', pos: 'above' },
+  { id: 'crewtab', day: 2, auto: false, when: () => tab === 'crew', at: () => '.ccard', pos: 'below' },
+  { id: 'hold', day: 2, auto: true, when: () => tab === 'deck' && S.day >= 2 && S.phase === 'day' && S.report.seen && !sheet, at: () => '[data-tab="hold"]', pos: 'above' },
+  { id: 'quests', day: 3, auto: true, when: () => tab === 'deck' && S.day >= 3 && S.phase === 'day' && S.report.seen && !sheet, at: () => '[data-tab="log"]', pos: 'above' },
+  { id: 'rooms', day: 3, auto: false, when: () => tab === 'deck' && S.day >= 3 && S.phase === 'day' && S.report.seen && !sheet, at: () => '#locbar', pos: 'below' }
+];
+let coachCur = null;
+function coachSeen(id) { prefs.tut = prefs.tut || []; if (!prefs.tut.includes(id)) { prefs.tut.push(id); savePrefs(); } }
+function coachCheck() {
+  if (!S || S.phase === 'end' || prefs.tutOff) return coachHide();
+  const seen = prefs.tut || [];
+  // gösterilen adım: oyuncu istenen şeyi yaptıysa tamam say
+  if (coachCur) { const st = COACH.find(c => c.id === coachCur); if (st && !st.when()) { if (st.auto) coachSeen(st.id); coachHide(); } }
+  const next = COACH.find(c => !seen.includes(c.id) && S.day <= c.day + 2 && c.when());
+  if (!next) return coachHide();
+  coachShow(next);
+}
+function coachHide() { coachCur = null; const o = document.getElementById('coach'); if (o) o.remove(); }
+function coachShow(st) {
+  const sel = st.at(), el = sel && document.querySelector(sel); if (!el) return;
+  const r = el.getBoundingClientRect(); if (!r.width || !r.height) return;
+  const t = T(), [title, body] = t.coach[st.id];
+  let o = document.getElementById('coach');
+  if (!o || o.dataset.id !== st.id) {
+    if (o) o.remove();
+    document.body.insertAdjacentHTML('beforeend', `<div id="coach" data-id="${st.id}"><div class="cring"></div><div class="cbub"><b>${title}</b><p>${body}</p>
+      <div class="cbtn"><button class="cskip">${t.coachSkip}</button><button class="cok">${t.ok}</button></div></div></div>`);
+    o = document.getElementById('coach');
+    o.querySelector('.cok').onclick = () => { haptic(); coachSeen(st.id); coachHide(); setTimeout(coachCheck, 50); };
+    o.querySelector('.cskip').onclick = () => { haptic(); prefs.tutOff = true; savePrefs(); coachHide(); };
+  }
+  coachCur = st.id;
+  const pad = st.pos === 'mid' ? -40 : 6, ring = o.querySelector('.cring'), bub = o.querySelector('.cbub');
+  const ry = st.pos === 'mid' ? r.top + r.height * 0.3 : r.top, rh = st.pos === 'mid' ? r.height * 0.35 : r.height;
+  Object.assign(ring.style, { left: r.left - pad + 'px', top: ry - pad + 'px', width: r.width + pad * 2 + 'px', height: rh + pad * 2 + 'px' });
+  const vh = window.innerHeight, bh = bub.offsetHeight || 140;
+  let top = st.pos === 'above' ? ry - pad - bh - 12 : st.pos === 'mid' ? ry + rh + 20 : ry + rh + pad + 12;
+  if (st.pos !== 'above' && top + bh > vh - 90) top = ry - pad - bh - 12;
+  top = Math.max(60, Math.min(vh - bh - 20, top));
+  bub.style.top = top + 'px';
+}
+
 // ---------- Ana çizim ----------
 function render() {
   document.documentElement.lang = lang;
@@ -81,10 +133,11 @@ function render() {
   $('#world').style.display = onDeck ? '' : 'none';
   $('#tabc').style.display = onDeck ? 'none' : '';
   const low = Math.min(...E.RES.map(k => S.res[k])), trust = E.avgTrust(S);
-  Audio.setMood({ rain: S.weather === 'rain' ? 1 : 0, night: S.phase === 'night' ? 1 : S.phase === 'evening' ? 0.6 : 0, tension: Math.max(0.15, Math.min(1, (40 - low) / 30 + (50 - trust) / 40)) });
+  Audio.setMood({ gen: S.gen === 'on' ? 1 : 0, loc: onDeck && scene ? scene.location : 'deck', rain: S.weather === 'rain' ? 1 : 0, night: S.phase === 'night' ? 1 : S.phase === 'evening' ? 0.6 : 0, tension: Math.max(0.15, Math.min(1, (40 - low) / 30 + (50 - trust) / 40)) });
   if (onDeck) { scene.resume(); scene.resize(); scene.setState(S, { wave: S.events.map(id => CARD_BY_ID[id].speaker) }); renderLocbar(); renderSheet(); }
   else { scene.pause(); $('#tabc').innerHTML = { crew: crewView, hold: holdView, log: logView, settings: settingsView }[tab](); bindTab(); }
   bindTabbar();
+  setTimeout(coachCheck, 60);
 }
 
 function build() {
@@ -97,6 +150,7 @@ function build() {
     </section><nav id="tabbar" class="tabbar"></nav>`;
   $('#cv').addEventListener('sceneready', () => { const l = $('#loading'); if (l) { l.classList.add('gone'); setTimeout(() => l.remove(), 500); } }, { once: true });
   scene = createScene($('#cv'));
+  $('#cv').addEventListener('fishcatch', e => Audio.sfx(e.detail));
   // 0.17: siyah ekranın asıl nedeni (sis) giderildi; eski geçici seçimi bir kez Yüksek'e döndür
   // 0.20: Yüksek artık kendi ışık hesabımızla (her cihazda çalışır); eski seçim bir kez Yüksek'e döner
   if (prefs.gfxV !== 3) { prefs.gfx = 'high'; prefs.gfxV = 3; savePrefs(); }
@@ -108,7 +162,7 @@ function build() {
       // Bekleyen ilk olayın bölümüne git ve kartı aç
       haptic(); const id = S.events[0]; goLoc(eventLoc(CARD_BY_ID[id])); sheet = { type: 'event', id }; renderSheet(); return;
     }
-    haptic('medium'); sheet = null; E.endDay(S); render();
+    haptic('medium'); Audio.sfx('bell'); sheet = null; E.endDay(S); render();
   };
   requestAnimationFrame(loop);
 }
@@ -128,7 +182,7 @@ function eventLoc(c) {
 }
 function glInfo() { try { return scene ? scene.gpu : ''; } catch (e) { return ''; } }
 function goLoc(k) {
-  if (scene.location === k) return; scene.setLocation(k); $('#marks').innerHTML = ''; renderLocbar();
+  if (scene.location === k) return; scene.setLocation(k); Audio.setMood({ loc: k }); $('#marks').innerHTML = ''; renderLocbar();
   const before = E.claimable(S); E.visit(S, k); E.save(S);
   if (E.claimable(S) > before) { $('#tabbar').innerHTML = tabbarHtml(); bindTabbar(); const qn = T().quests[[...S.quests.daily].find(q => q.prog && E.QUESTS[q.id].metric === 'v_' + k)?.id]; if (qn) toast('✓ ' + qn); }
 }
@@ -150,10 +204,11 @@ function loop() {
   if (!S || S.phase === 'end' || tab !== 'deck') return;
   const t = now();
   if (t - lastTick > 500) {
-    lastTick = t;
+    lastTick = t; coachCheck();
     const done = E.tick(S, t);
     if (done.length) {
       for (const d of done) toast(T().jobDone[d.id]);
+      Audio.sfx(done.some(d => d.id === 'gen') ? 'genStart' : 'ding');
       haptic('medium'); render();
     }
   }
@@ -206,7 +261,7 @@ function drawMarks(t) {
 }
 
 function onMark(el) {
-  haptic();
+  haptic(); if (el.dataset.ev) Audio.sfx('card');
   if (el.dataset.ev) sheet = { type: 'event', id: el.dataset.ev };
   else if (el.dataset.job) sheet = { type: 'job', id: el.dataset.job };
   renderSheet();
@@ -232,6 +287,7 @@ function renderSheet() {
   else sheet = null;
   box.innerHTML = html;
   box.className = html ? 'on' : '';
+  setTimeout(coachCheck, 60);
   // Günü bitir butonu
   const ed = $('#endday');
   const show = S.phase === 'day' && !html;
@@ -318,6 +374,7 @@ function bindSheet() {
   });
   box.querySelectorAll('[data-side]').forEach(b => b.onclick = () => {
     haptic('medium');
+    Audio.sfx('decide');
     if (S.phase === 'night') E.chooseNight(S, b.dataset.side);
     else { E.resolveEvent(S, sheet.id, b.dataset.side, now()); for (const j of S.jobs) scheduleJobNotif(j); sheet = null; }
     render();
@@ -497,6 +554,7 @@ function settingsView() {
     </div>
     <div class="pane diag"><div class="set"><span>${t.diag}</span><button class="mini" id="diagclr">${t.diagClear}</button></div>
       ${(() => { const d = diagRead(); return d.length ? d.map(x => `<code>${esc(x)}</code>`).join('') : `<small>${t.diagEmpty} · ${esc(glInfo())}</small>`; })()}</div>
+    <button class="cta ghost" id="tutagain">${t.coachAgain}</button>
     <button class="cta ghost danger" id="restart">${confirmRestart ? t.restartQ : t.restart}</button>`;
 }
 function bindTab() {
@@ -509,8 +567,9 @@ function bindTab() {
     const id = b.dataset.who, r = E.talk(S, id, b.dataset.topic); if (!r) return;
     talkRes = { id, topic: b.dataset.topic, ...r }; talkOpen = null; E.save(S); haptic(); render();
   });
-  app.querySelectorAll('[data-claim]').forEach(b => b.onclick = () => { const fx = E.claimQuest(S, b.dataset.claim); if (fx) { E.save(S); haptic('medium'); render(); toast('+ ' + rewardText(fx).replace(/<[^>]+>/g, '')); } });
+  app.querySelectorAll('[data-claim]').forEach(b => b.onclick = () => { const fx = E.claimQuest(S, b.dataset.claim); if (fx) { E.save(S); haptic('medium'); Audio.sfx('coin'); render(); toast('+ ' + rewardText(fx).replace(/<[^>]+>/g, '')); } });
   if (tab !== 'settings') return;
+  const ta = $('#tutagain'); if (ta) ta.onclick = () => { prefs.tut = []; prefs.tutOff = false; savePrefs(); haptic(); toast(T().coachReset); };
   app.querySelectorAll('[data-gfx]').forEach(b => b.onclick = () => { prefs.gfx = b.dataset.gfx; savePrefs(); if (scene) scene.setGfx(prefs.gfx); haptic(); render(); });
   const dc = $('#diagclr'); if (dc) dc.onclick = () => { diagClear(); render(); };
   app.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { lang = b.dataset.l; haptic(); render(); });
@@ -566,7 +625,7 @@ function introView() {
 
 // ---------- Son ----------
 function endView() {
-  destroy(); cancelAllNotifs();
+  destroy(); cancelAllNotifs(); coachHide();
   const t = T(), e = S.ending, [title, text] = t.end[e.kind], J = E.journal(S);
   app.className = 'full';
   const crewRows = J.crew.map(c => {

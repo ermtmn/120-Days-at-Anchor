@@ -7,7 +7,15 @@ Azaleasan mobil oyunu. Haciz konmuş 3.000 tonluk bir koster gemisi, Port Azalea
 - Yalnızca mobil, yalnızca dikey ekran. Web sürümü yayınlanmayacak; tarayıcı yalnızca geliştirme sırasında hızlı deneme için.
 - İlk etap yalnızca iOS (iPhone). Android şimdilik yok.
 
-## Durum: 0.25.0 — 200 kart, kaptanın jurnali
+## Durum: 0.26.0 — rehber, ses, kamera
+
+- **Rehber (ilk 3 gün):** hedef öğeyi parlatan ipucu balonları (gemiyi gezme, olay, kart, gerçek zamanlı iş, günü bitirme, akşam payı, mürettebat, kumanya, görevler, bölümler). Ekranı kilitlemez; istenen yapılınca kendiliğinden kapanır. Ayarlar'dan "Rehberi yeniden göster".
+- **Ses:** jeneratör uğultusu (makine dairesinde yüksek, başka yerde boğuk), martılar, demir zinciri, olta makarası ve balığın sudan çıkışı, gün sonunda gemi çanı, iş bitince çan, kart/karar/ödül sesleri. Hepsi Web Audio ile üretilir.
+- **Kamera:** dokunuşlar hedef değeri değiştirir, kamera yumuşakça gider; bırakınca savrulma. İki parmakla yakınlaştırma, kaydırma ve bükerek döndürme. Odalarda 360° dönüş ve uzaklaşma.
+- **Odalar** her kalite ayarında kendi ışık hesabımızla çizilir (iPhone'da karanlık/siyah görünmesin).
+- **Köşk:** üst merdivenler köprüüstü kanadındaki sahanlığa çıkar (eskiden ön duvara dayanıyordu); köprüüstü camları gökyüzünü yansıtır; eski siyah cam bandı ve kanat çizgileri kaldırıldı.
+
+## 0.25.0 — 200 kart, kaptanın jurnali
 
 - **200 kart** (TR + EN): her evrenin kendi kartları (`www/js/cards_s1.js` düzen kurma, `cards_s2.js` kıtlık ve gruplaşma, `cards_s3.js` kış ve kriz), oyun boyunca aralıkla dönen gündelik kartlar (`cards_daily.js`: hava, jeneratör, kişilerin dertleri) ve 16 haftalık haber. Kart yazmak için `K(id, konuşan, seçenekler, [tr, en], [sol...], [sağ...])` yardımcısı.
 - **Kaptanın jurnali (oyun sonu):** sonuç, dayanılan gün, ortalama güven; kişi kişi son güven ve kimin hangi gün gittiği; en zor kararın ve onları sana en çok bağlayan kararın; istatistikler. "Jurnali paylaş" 1080×1350 bir görsel üretir ve iOS paylaşım menüsünü açar (`@capacitor/share`, `@capacitor/filesystem`).
@@ -85,4 +93,4 @@ npm run simulate     # denge testi (Node gerekir)
 
 ## Sıradaki adımlar
 
-1. Faz 5: ilk 3 gün rehberli eğitim, ses cilası · Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
+1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın

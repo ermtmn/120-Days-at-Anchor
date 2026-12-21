@@ -3,7 +3,7 @@
 // Hafif gerilim: derinden nabız ve alçak bir uğultu; gece ve kıtlıkta artar. Arkada dalga sesi ve gemi gıcırtısı.
 let ctx = null, master, musicBus, ambBus, verbIn, started = false;
 let prefs = { music: true, ambience: true };
-let mood = { night: 0, tension: 0.2, rain: 0 };
+let mood = { night: 0, tension: 0.2, rain: 0, gen: 0, loc: 'deck' };
 let timers = [];
 
 // Akorlar: Am(add9) – Fmaj7 – Dm7 – E7sus4 → Am …  (MIDI)
@@ -35,7 +35,7 @@ function init() {
   musicBus = ctx.createGain(); musicBus.gain.value = prefs.music ? 1 : 0; musicBus.connect(master); musicBus.connect(verbIn);
   ambBus = ctx.createGain(); ambBus.gain.value = prefs.ambience ? 1 : 0; ambBus.connect(master);
   master.gain.setTargetAtTime(0.55, ctx.currentTime, 2.5);
-  startSea(); startRain(); scheduleChords(); schedulePiano(); schedulePulse(); scheduleCreak();
+  startSea(); startRain(); startGen(); scheduleChords(); schedulePiano(); schedulePulse(); scheduleCreak(); scheduleGulls(); scheduleChain();
 }
 
 // ---------- Akor yüzeyi ----------
@@ -135,6 +135,97 @@ function scheduleCreak() {
   timers.push(setTimeout(step, 6000));
 }
 
+// ---------- Jeneratör uğultusu ----------
+// 50 Hz temel + harmonikler, hafif dalgalanan yük; makine dairesinde yüksek, diğer bölümlerde boğuk ve kısık
+let genGain = null, genLP = null;
+function startGen() {
+  genGain = ctx.createGain(); genGain.gain.value = 0;
+  genLP = ctx.createBiquadFilter(); genLP.type = 'lowpass'; genLP.frequency.value = 400;
+  for (const [f, a] of [[50, 0.5], [100, 0.35], [150, 0.18], [200, 0.1], [25, 0.25]]) {
+    const o = ctx.createOscillator(); o.type = f === 25 ? 'sine' : 'sawtooth'; o.frequency.value = f;
+    const g = ctx.createGain(); g.gain.value = a * 0.12; o.connect(g).connect(genLP); o.start();
+  }
+  const rumble = ctx.createBufferSource(); rumble.buffer = noiseBuf(2); rumble.loop = true;
+  const rb = ctx.createBiquadFilter(); rb.type = 'bandpass'; rb.frequency.value = 90; rb.Q.value = 1.5;
+  const rg = ctx.createGain(); rg.gain.value = 0.25; rumble.connect(rb).connect(rg).connect(genLP); rumble.start();
+  const lfo = ctx.createOscillator(); lfo.frequency.value = 0.7; const lg = ctx.createGain(); lg.gain.value = 0.015; lfo.connect(lg).connect(genGain.gain); lfo.start();
+  genLP.connect(genGain).connect(ambBus);
+  setGen();
+}
+function setGen() {
+  if (!genGain) return;
+  const inEngine = mood.loc === 'engine', inside = mood.loc !== 'deck';
+  const v = !mood.gen ? 0 : inEngine ? 0.55 : inside ? 0.12 : 0.07;
+  genGain.gain.setTargetAtTime(v, ctx.currentTime, 0.6);
+  genLP.frequency.setTargetAtTime(inEngine ? 1400 : 320, ctx.currentTime, 0.4);
+}
+// ---------- Martılar (gündüz, yağmursuz) ----------
+function gull(t, vol = 0.12) {
+  const n = 2 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < n; i++) {
+    const t0 = t + i * (0.22 + Math.random() * 0.08), o = ctx.createOscillator(); o.type = 'sawtooth';
+    const f0 = 1500 + Math.random() * 500;
+    o.frequency.setValueAtTime(f0 * 0.8, t0); o.frequency.linearRampToValueAtTime(f0 * 1.15, t0 + 0.05); o.frequency.exponentialRampToValueAtTime(f0 * 0.55, t0 + 0.2);
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2200; bp.Q.value = 2;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.03); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.2);
+    o.connect(bp).connect(g).connect(ambBus); g.connect(verbIn); o.start(t0); o.stop(t0 + 0.22);
+  }
+}
+function scheduleGulls() {
+  const step = () => {
+    if (ctx.state === 'running' && mood.night < 0.5 && mood.rain < 0.5 && mood.loc === 'deck') gull(ctx.currentTime + 0.1, 0.05 + Math.random() * 0.06);
+    timers.push(setTimeout(step, 12000 + Math.random() * 25000));
+  };
+  timers.push(setTimeout(step, 8000));
+}
+// ---------- Demir zinciri: seyrek metal tıngırtısı (güvertede) ----------
+function clank(t, vol = 0.08) {
+  for (const [f, d] of [[620, 0.5], [1310, 0.35], [2240, 0.25]]) {
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f * (0.97 + Math.random() * 0.06);
+    const g = ctx.createGain(); g.gain.setValueAtTime(vol * d, t); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.6 + d);
+    o.connect(g).connect(ambBus); g.connect(verbIn); o.start(t); o.stop(t + 1.2);
+  }
+}
+function scheduleChain() {
+  const step = () => {
+    if (ctx.state === 'running' && mood.loc === 'deck') { const t = ctx.currentTime + 0.1; clank(t, 0.05 + mood.rain * 0.04); if (Math.random() < 0.5) clank(t + 0.18, 0.035); }
+    timers.push(setTimeout(step, 15000 + Math.random() * 20000 - mood.rain * 8000));
+  };
+  timers.push(setTimeout(step, 11000));
+}
+// ---------- Tek seferlik efektler ----------
+// bell: gemi çanı (gün bitince iki vuruş) · ding: iş bitti · reel: olta makarası · splash: balık sudan çıkar
+// card: kâğıt hışırtısı · decide: karar · coin: ödül · genStart: jeneratör çalışır
+function bell(t, vol = 0.18) {
+  for (const [f, d] of [[880, 1], [1760, 0.5], [2640, 0.3], [1318, 0.25]]) {
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f;
+    const g = ctx.createGain(); g.gain.setValueAtTime(vol * d, t); g.gain.exponentialRampToValueAtTime(0.0005, t + 2.4 * d + 0.4);
+    o.connect(g).connect(master); g.connect(verbIn); o.start(t); o.stop(t + 3);
+  }
+}
+function noiseHit(t, dur, f, q, vol, type = 'bandpass') {
+  const src = ctx.createBufferSource(), n = ctx.sampleRate * dur, b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  src.buffer = b; const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+  const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+  src.connect(fl).connect(g).connect(master); src.start(t); return src;
+}
+export function sfx(name) {
+  if (!ctx || ctx.state !== 'running') return;
+  const t = ctx.currentTime + 0.02, fx = prefs.ambience;
+  if (name === 'bell') { bell(t); bell(t + 0.55); return; }
+  if (name === 'ding') { bell(t, 0.1); return; }
+  if (!fx) return;
+  if (name === 'reel') { for (let i = 0; i < 18; i++) noiseHit(t + i * 0.055, 0.02, 3800, 6, 0.08); return; }
+  if (name === 'splash') { noiseHit(t, 0.5, 900, 0.7, 0.2, 'lowpass'); noiseHit(t + 0.05, 0.3, 2500, 1, 0.08); return; }
+  if (name === 'card') { noiseHit(t, 0.14, 3000, 0.8, 0.06, 'highpass'); return; }
+  if (name === 'decide') { const o = ctx.createOscillator(); o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(110, t + 0.15); const g = ctx.createGain(); g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2); o.connect(g).connect(master); o.start(t); o.stop(t + 0.25); return; }
+  if (name === 'coin') { for (const [f, dt] of [[1320, 0], [1760, 0.08]]) { const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = f; const g = ctx.createGain(); g.gain.setValueAtTime(0.08, t + dt); g.gain.exponentialRampToValueAtTime(0.001, t + dt + 0.35); o.connect(g).connect(master); o.start(t + dt); o.stop(t + dt + 0.4); } return; }
+  if (name === 'genStart') { // marş: hırıltı, öksürme, oturma
+    for (let i = 0; i < 3; i++) noiseHit(t + i * 0.35, 0.28, 120, 1.2, 0.25, 'lowpass');
+    noiseHit(t + 1.1, 0.6, 180, 1, 0.3, 'lowpass'); return; }
+}
+
 // ---------- Dışa açık ----------
 // iOS ses çalmak için kullanıcı dokunuşu ister: ilk dokunuşta başlat
 export function arm(p) {
@@ -154,6 +245,7 @@ export function setMood(m) {
   mood = { ...mood, ...m };
   if (seaGain && ctx) seaGain.gain.setTargetAtTime(0.14 + mood.night * 0.06 + mood.rain * 0.04, ctx.currentTime, 2);
   if (rainGain && ctx) rainGain.gain.setTargetAtTime(mood.rain * 0.22, ctx.currentTime, 3);
+  if (ctx) setGen();
 }
 export function pause() { if (ctx && ctx.state === 'running') ctx.suspend(); }
 export function resume() { if (ctx && started && ctx.state !== 'running') ctx.resume(); }
