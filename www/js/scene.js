@@ -2,6 +2,7 @@
 // Gemi z ekseni boyunca uzanır: pruva -z (ekranın üstü), kıç +z (kameraya yakın).
 import * as THREE from 'three';
 import { createCrew } from './crew3d.js';
+import { CARDS } from './cards.js';
 import { buildInteriors, initRoomEnv, VIEWS } from './interiors.js';
 import { RoomEnvironment } from '../vendor/addons/RoomEnvironment.js';
 import { texMat, enableShadows } from './tex.js';
@@ -943,14 +944,46 @@ export function createScene(canvas) {
     }
     if (s.phase === 'night' && LOC.cabins) return { loc: 'cabins', pos: LOC.cabins.beds[id], face: 0, mode: 'sleep' };
     if (s.phase === 'evening' && LOC.mess) return { loc: 'mess', pos: LOC.mess.seats[id], face: LOC.mess.seats[id].z > 0 ? Math.PI : 0, mode: 'sit' };
+    const w = crew[id]?.userData.wander;
+    if (w && s.phase === 'day') return { loc: w.loc, pos: w.pos, face: w.face, mode: 'idle' };
     const loc = DAY_LOC[id](s);
     if (loc === 'deck' || !LOC[loc]) return { loc: 'deck', pos: IDLE[id], face: FACE_CAM, mode: 'idle' };
     const L = LOC[loc]; return { loc, pos: L.idle[id] || new THREE.Vector3(0, 0, 0.5), face: L.face?.[id] ?? Math.PI, mode: 'idle' };
   }
   function locOfCrew(id) { return crew[id]?.userData.loc || 'deck'; }
+  // Boştaki mürettebat gün içinde gemide dolaşır: güvertede küpeşte boyunca ve köşk önünde, ya da salona,
+  // köprüüstüne, makineye, ambara iner. Olayı bekleyen kişi yerinde durur (oyuncu onu bulsun).
+  const WANDER_LOCS = ['deck', 'deck', 'deck', 'mess', 'bridge', 'engine', 'hold'];
+  function deckPoint() {
+    if (Math.random() < 0.6) return new THREE.Vector3((Math.random() < 0.5 ? -1 : 1) * 2.65, DECK, -11 + Math.random() * 19.5);
+    return new THREE.Vector3(-2.3 + Math.random() * 4.6, DECK, 9.3 + Math.random() * 2.0);
+  }
+  function pickWander(id) {
+    const g = crew[id], u = g.userData;
+    let loc = Math.random() < 0.55 ? u.loc : WANDER_LOCS[Math.floor(Math.random() * WANDER_LOCS.length)];
+    if (!LOC[loc] || (loc !== 'deck' && !LOC[loc].walk)) loc = 'deck';
+    const pos = loc === 'deck' ? deckPoint() : LOC[loc].walk[Math.floor(Math.random() * LOC[loc].walk.length)].clone();
+    u.wander = { loc, pos, face: Math.random() * Math.PI * 2 - Math.PI };
+    u.nextWander = clock.elapsedTime + 18 + Math.random() * 35;
+  }
+  function wanderTick() {
+    const s = lastState; if (!s || s.phase !== 'day') return;
+    const waiting = new Set(s.events.map(e => (CREW_SPEAKER[e] || null)).filter(Boolean));
+    let changed = false;
+    for (const [id, g] of Object.entries(crew)) {
+      const u = g.userData; if (u.job || !g.visible || waiting.has(id)) continue;
+      if (!u.nextWander) { u.nextWander = clock.elapsedTime + 4 + Math.random() * 20; continue; }
+      if (clock.elapsedTime < u.nextWander) continue;
+      // başka bölüme geçecekse ve şu an ekrandaysa önce kapıya yürür, sonra geçer
+      pickWander(id); changed = true;
+    }
+    if (changed) setState(s);
+  }
 
   // ---------- Durum ----------
   let wetTarget = 0.12, weather = 'clear';
+  const CREW_SPEAKER = Object.fromEntries(CARDS.map(c => [c.id, ['riza', 'hamdi', 'yasar', 'levan', 'deniz'].includes(c.speaker) ? c.speaker : null]));
+  let wanderT = 0;
   const DBG_WX = (() => { try { return new URLSearchParams(location.search).get('wx'); } catch { return null; } })();
   const DBG_WET = (() => { try { const v = new URLSearchParams(location.search).get('wet'); return v == null ? null : +v; } catch { return null; } })();
   let mood = 'day', lightsOn = false, lightK = 0, moodK = 0, lastState = null;
@@ -976,9 +1009,16 @@ export function createScene(canvas) {
       const u = g.userData, p = s.crew[id];
       g.visible = !!p?.onboard;
       const job = busyWho[id] || null, pl = placeFor(id, s, job);
+      if (job) u.wander = null;
       u.job = job; u.mode = pl.mode; u.face = pl.face;
       u.wave = pl.mode === 'idle' && waving.has(id) && s.phase === 'day';
       if (u.loc !== pl.loc) {                       // başka bölüme geçti: oraya ışınla
+        if (u.loc === active && pl.mode === 'idle' && !u.exiting && !u.exitDone) {     // ekrandan çıkıyorsa önce kapıya yürüsün
+          u.exiting = true; const ex = u.loc === 'deck' ? new THREE.Vector3(1.6, DECK, 11.6) : (LOC[u.loc].walk ? LOC[u.loc].walk[0] : g.position);
+          u.path = []; u.target.copy(ex); u.dest = null; setTimeout(() => { u.exiting = false; u.exitDone = true; if (lastState) setState(lastState); }, 3500); continue;
+        }
+        if (u.exiting) continue;
+        u.exitDone = false;
         LOC[pl.loc].root.add(g); u.loc = pl.loc; crewLite(g, pl.loc === 'deck');
         g.position.copy(pl.pos); u.target.copy(pl.pos); u.dest = pl.pos.clone(); u.path = []; g.rotation.y = pl.face;
         continue;
@@ -988,8 +1028,10 @@ export function createScene(canvas) {
         const path = [];
         if (pl.loc === 'deck') {
           const onSide = q => Math.abs(q.x) > 2.3 && q.z < 8.7;
-          const side = onSide(pl.pos) ? Math.sign(pl.pos.x) : Math.sign(g.position.x);
-          if (onSide(g.position) || onSide(pl.pos)) path.push(new THREE.Vector3(side * 2.65, DECK, 9.0));
+          // ambar kapaklarının üstünden geçmesinler: iki yan arasında köşk önünden dolaş
+          const gs = Math.sign(g.position.x) || 1, ds = Math.sign(pl.pos.x) || 1;
+          if (onSide(g.position)) path.push(new THREE.Vector3(gs * 2.65, DECK, 9.0));
+          if (onSide(pl.pos)) { if (!onSide(g.position) || gs !== ds) path.push(new THREE.Vector3(ds * 2.65, DECK, 9.0)); }
         }
         path.push(pl.pos.clone());
         u.path = path; u.target.copy(path.shift());
@@ -1003,7 +1045,8 @@ export function createScene(canvas) {
     if (c === deckLoc.cam) { c.distNow = 16 / k; return; }
     // Oda ekranı doldursun: genişliğin ~%60'ı görünür, kalanına parmakla kaydırarak bakılır
     const hf = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(46) / 2) * (w / h));
-    c.distNow = Math.max(1.4, (c.fitW * 0.3 + 0.1) / Math.tan(hf / 2) + 0.4);
+    const vf = THREE.MathUtils.degToRad(46) / 2, need = (c.fitH || 1.8) * Math.cos(c.pitch) + (c.fitD || 2.8) * Math.sin(c.pitch);
+    c.distNow = Math.max(1.4, need * 0.5 / Math.tan(vf) * 0.86);
     c.halfView = Math.tan(hf / 2) * c.distNow;
   }
   function resize() {
@@ -1105,6 +1148,7 @@ export function createScene(canvas) {
       L.update(t, lastState, lightK, dt, busy);
       for (const wl of (L.scene.userData.walls || [])) wl.g.visible = !(camera.position[wl.axis] * wl.sign > Math.abs(wl.lim) + 0.05);
     }
+    if (t - wanderT > 1) { wanderT = t; wanderTick(); }
     // Mürettebat (yalnız bu bölümdekiler)
     for (const [id, g] of Object.entries(crew)) {
       const u = g.userData; if (u.loc !== active) continue;

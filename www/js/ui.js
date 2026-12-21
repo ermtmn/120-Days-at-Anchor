@@ -8,7 +8,7 @@ import { createScene, diagRead, diagClear } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.22.0 (3D prototip)';
+const VERSION = '0.23.0 (3D prototip)';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -113,7 +113,7 @@ function build() {
 function destroy() { if (scene) scene.dispose(); scene = null; built = false; lastPhase = null; }
 
 // Konuşmacı → sahnedeki yer ve bölüm
-const LOCS = ['deck', 'bridge', 'captain', 'cabins', 'mess', 'engine', 'hold'];
+const LOCS = ['deck', 'bridge', 'captain', 'mess', 'engine', 'hold'];   // kamaralar kaldırıldı (mürettebat geceleri orada uyur)
 const LOC_ICON = { deck: 'deck', bridge: 'wheel', captain: 'cap', cabins: 'bed', mess: 'bowl', engine: 'gear', hold: 'hold' };
 const JOB_LOC = { gen: ['engine', 'gen'], fish: ['deck', 'stern'], rain: ['deck', 'hatch'], clean: ['hold', 'floor'] };
 function anchorKey(speaker) {
@@ -221,7 +221,7 @@ function renderSheet() {
   const box = $('#sheet'), t = T();
   let html = '';
   // Evre değişince ilgili bölüme geç: akşam salon, gece kamaralar, sabah güverte
-  if (S.phase !== lastPhase) { lastPhase = S.phase; goLoc({ evening: 'mess', night: 'cabins', day: 'deck' }[S.phase] || 'deck'); }
+  if (S.phase !== lastPhase) { lastPhase = S.phase; goLoc({ evening: 'mess', night: 'deck', day: 'deck' }[S.phase] || 'deck'); }
   if (S.phase === 'evening') html = eveningSheet();
   else if (S.phase === 'night') html = cardSheet(CARD_BY_ID[S.nightCard], true);
   else if (!S.report.seen) html = reportSheet();

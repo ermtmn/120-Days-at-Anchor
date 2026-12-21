@@ -312,6 +312,7 @@ function bridge() {
   const blip = new THREE.Mesh(new THREE.CircleGeometry(0.015, 8), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0 })); blip.position.set(0.09, 0.11, 0.006); radar.add(blip);
   return {
     scene, cam: rig(V(0, 0.8, 0), 6.4, 0.62, 0.28, 5.2),
+    walk: [V(-0.5, 0, 0.6), V(0.9, 0, 0.5), V(1.6, 0, 0.1), V(-1.5, 0, 0.5), V(0.05, 0, 0.05)], fitH: H, fitD: D,
     spots: { radio: V(-W / 2 + 0.3, 1.4, -0.2), wheel: V(0, 1.3, -0.4) },
     idle: { deniz: V(0.05, 0, -0.05), riza: V(0.9, 0, 0.5), hamdi: V(1.2, 0, 0.3), levan: V(-1.2, 0, 0.4), yasar: V(-0.8, 0, 0.6) },
     face: { deniz: Math.PI },
@@ -372,6 +373,7 @@ function captain() {
   const cap = label('CAPTAIN', 0.3, 0.06, '#cfc4b0', '#9a2a22'); cap.rotation.x = -Math.PI / 2; cap.position.set(-0.4, 0.142, 0.0); g.add(cap);
   return {
     scene, cam: rig(V(0, 0.75, 0), 5.0, 0.62, 0.28, 3.6),
+    fitH: H, fitD: D,
     spots: { desk: V(1.1, 1.3, -0.9), safe: V(1.45, 0.9, 0.55) },
     idle: {}, face: {},
     update(t, s, k) { R.lights(k, t); lampL.intensity = 1.2 + 1.5 * k; }
@@ -461,6 +463,7 @@ function mess() {
   const tv = box(0.6, 0.36, 0.04, new THREE.MeshStandardMaterial({ color: 0x0b0f14, emissive: 0x6fa7cc, emissiveIntensity: 0 }), 1.5, 1.2, -D / 2 + 0.06); g.add(tv);
   return {
     scene, cam: rig(V(0, 0.75, 0), 6.2, 0.62, 0.28, 5.0),
+    walk: [V(0.3, 0, 0.3), V(-0.8, 0, 0.7), V(-1.6, 0, -0.35), V(0.3, 0, -0.55), V(2.3, 0, 0.25)], fitH: H, fitD: D,
     spots: { stove: V(-1.6, 1.25, -0.9), table: V(1.5, 1.2, 0.2) },
     idle: { yasar: V(-1.5, 0, -0.55) },
     seats: { riza: V(1.0, 0, -0.45), hamdi: V(1.6, 0, -0.45), levan: V(2.1, 0, -0.45), deniz: V(1.2, 0, 0.85), yasar: V(1.9, 0, 0.85) },
@@ -539,6 +542,7 @@ function engine() {
   const torch = new THREE.SpotLight(0xfff2cc, 0, 6, 0.5, 0.6, 1.5); torch.position.set(1.6, 1.5, 0.6); torch.target.position.set(1.4, 0.3, -0.6); scene.add(torch, torch.target);
   return {
     scene, cam: rig(V(0, 0.9, 0), 7.0, 0.62, 0.28, 5.4),
+    walk: [V(0.6, 0, 0.55), V(-1.5, 0, 0.6), V(-0.4, 0, 0.6), V(1.6, 0, 0.3), V(0.7, 0, -0.4)], fitH: H, fitD: D,
     spots: { gen: V(1.4, 1.0, -0.2), tank: V(2.25, 2.0, -1.05) },
     idle: { riza: V(0.6, 0, 0.55) },
     work: { gen: V(1.3, 0, 0.15) },
@@ -585,6 +589,7 @@ function hold(cargo) {
   for (const x of [-4, 0.5, 5]) { const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.8, H, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xdfe9f2, transparent: true, opacity: 0.04, depthWrite: false, side: THREE.DoubleSide })); shaft.position.set(x, H / 2, -0.2); g.add(shaft); }
   return {
     scene, cam: Object.assign(rig(V(-1.5, 0.6, 0), 9.0, 0.42, 0.28, 4.4), { yaw: Math.PI / 2 }),   // ambarın ucundan boylamasına bakış
+    walk: [V(-4.5, 0, 1.2), V(0, 0, 0.8), V(4, 0, -0.5), V(-2, 0, -1), V(5.5, 0, 1.2)], fitH: H, fitD: 3.0,
     spots: { floor: V(2.4, 1.6, 0.2) },
     idle: { hamdi: V(-4.5, 0, 1.2) },
     work: { clean: V(2.0, 0, 0.1) },
