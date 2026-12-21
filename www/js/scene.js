@@ -59,6 +59,8 @@ export function createScene(canvas) {
   sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
   sun.target.position.set(0, 0, 4);
   scene.add(hemi, sun, sun.target);
+  // Denizden yansıyan soğuk dolgu ışığı: gölgede kalan bordaya renk verir
+  const bounce = new THREE.DirectionalLight(0x86aec4, 0.4); bounce.position.set(40, 6, -30); scene.add(bounce);
   const SKY = {
     day: { dir: new THREE.Vector3(-0.5, 0.62, 0.42), fog: 0x9fb6c6, sun: 3.0, hemi: 0.45, sunCol: 0xfff1dc, exp: 0.42, env: 0.45 },
     dusk: { dir: new THREE.Vector3(-0.92, 0.07, 0.38), fog: 0xa86e52, sun: 1.6, hemi: 0.3, sunCol: 0xffb27a, exp: 0.5, env: 0.5 },
@@ -149,46 +151,127 @@ export function createScene(canvas) {
   const ship = new THREE.Group(); scene.add(ship);
   const mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.75, metalness: 0.15 });
   // Pas: nesne uzayında dikey akıntılar (bordada) ve lekeler (güvertede). Doku dosyası gerektirmez.
-  function rusty(hex, amount, patches = false, tex = null, rx = 1, ry = 1, yTop = 0) {
+  // Yıpranmış boya: pas akıntıları, sac levha dikişleri, kir, su hattı yosunu ve ıslaklık (birikinti) — tek shader
+  const wetU = { value: 0.15 };
+  function rusty(hex, amount, patches = false, tex = null, rx = 1, ry = 1, yTop = 0, kind = 'hull') {
     const m = tex ? texMat(tex, hex, rx, ry, { metalness: 0.15, envMapIntensity: 0.6 }) : mat(hex);
     m.onBeforeCompile = sh => {
+      sh.uniforms.uWet = wetU;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vL;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvL = position;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vL;
+        varying vec3 vL; uniform float uWet;
         float h1(float x){ return fract(sin(x*127.1)*43758.5453); }
         float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
         float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
-          return mix(mix(h2(i),h2(i+vec2(1,0)),f.x), mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x), f.y); }`)
+          return mix(mix(h2(i),h2(i+vec2(1,0)),f.x), mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x), f.y); }
+        float fbm(vec2 p){ return vn(p)*0.5 + vn(p*2.03)*0.25 + vn(p*4.1)*0.15 + vn(p*8.3)*0.1; }`)
         .replace('#include <map_fragment>', `#include <map_fragment>
+        float rK = 0.0, gK = 0.0, pud = 0.0;
         {
-          vec3 rust = vec3(0.30,0.15,0.07);
-          float r = 0.0;
-          ${patches ? `
-          float n = vn(vL.xz*0.9) * 0.6 + vn(vL.xz*3.1) * 0.4;
-          r = smoothstep(0.62, 0.82, n) * ${amount.toFixed(2)};` : `
+          vec3 rust = vec3(0.21,0.085,0.035), grime = vec3(0.16,0.15,0.13);
+          ${kind === 'deck' ? `
+          float n = fbm(vL.xz*0.8);
+          rK = smoothstep(0.55, 0.78, n) * ${amount.toFixed(2)} + smoothstep(0.7, 0.9, fbm(vL.xz*4.0)) * 0.25;
+          gK = smoothstep(2.0, 3.0, abs(vL.x)) * 0.55 + smoothstep(0.5, 0.8, fbm(vL.xz*1.7 + 9.0)) * 0.3;
+          float seam = 1.0 - smoothstep(0.0, 0.035, abs(fract(vL.z / 1.8) - 0.5) * 1.8);
+          gK += seam * 0.35;
+          pud = smoothstep(0.52, 0.6, fbm(vL.xz*0.45 + 3.0)) * (1.0 - smoothstep(2.6, 3.0, abs(vL.x)));` : kind === 'super' ? `
+          float along = vL.x * 2.2 + vL.z * 2.2;
+          float col = floor(along);
+          float pick = step(0.6, h1(col));
+          float w = 1.0 - abs(fract(along) - 0.5) * 2.0;
+          float start = h1(col + 3.0);
+          float drip = pick * smoothstep(0.6, 0.98, w) * smoothstep(0.35, 0.75, fbm(vec2(col*0.37, vL.y*0.5 + start*5.0)));
+          rK = drip * ${amount.toFixed(2)};
+          gK = smoothstep(0.55, 0.85, fbm(vL.xy*1.3 + vL.zz*0.7)) * 0.35;` : `
           float along = vL.z * 1.6 + vL.x * 0.4;
           float col = floor(along);
-          float pick = step(0.72, h1(col));
+          float pick = step(0.66, h1(col));
           float w = 1.0 - abs(fract(along) - 0.5) * 2.0;
-          float len = 0.6 + h1(col + 7.0) * 1.6;
+          float len = 0.6 + h1(col + 7.0) * 2.2;
           float fromTop = clamp((${yTop.toFixed(2)} - vL.y) / len, 0.0, 1.0);
-          float drip = pick * smoothstep(0.55, 0.95, w) * (1.0 - fromTop);
-          float stain = smoothstep(0.7, 0.9, vn(vL.zy*vec2(0.8,2.0))) * 0.5;
-          r = clamp(drip + stain, 0.0, 1.0) * ${amount.toFixed(2)};`}
-          diffuseColor.rgb = mix(diffuseColor.rgb, rust * (0.7 + 0.6 * vn(vL.xz*7.0)), r);
-        }`);
+          float drip = pick * smoothstep(0.78, 0.99, w) * pow(1.0 - fromTop, 1.6) * (0.6 + 0.4 * vn(vec2(col, vL.y * 3.0)));
+          float stain = smoothstep(0.62, 0.85, fbm(vL.zy*vec2(0.6,1.6))) * 0.7;
+          float seamV = 1.0 - smoothstep(0.0, 0.03, abs(fract(vL.z / 2.4) - 0.5) * 2.4);
+          float seamH = 1.0 - smoothstep(0.0, 0.025, abs(fract((vL.y - 0.5) / 1.0) - 0.5));
+          rK = clamp(drip + stain + (seamV + seamH) * 0.25 * smoothstep(0.4, 0.7, fbm(vL.zy*2.0)), 0.0, 1.0) * ${amount.toFixed(2)};
+          float scum = (1.0 - smoothstep(0.5, 1.15, vL.y)) * (0.55 + 0.45 * fbm(vL.zy*vec2(1.5,6.0)));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13,0.16,0.09), scum * 0.75);
+          gK = smoothstep(0.6, 0.9, fbm(vL.zy*vec2(0.3,1.2) + 5.0)) * 0.35;`}
+          diffuseColor.rgb = mix(diffuseColor.rgb, rust * (0.6 + 0.8 * fbm(vL.xz*7.0 + vL.yy*3.0)), clamp(rK, 0.0, 1.0));
+          diffuseColor.rgb = mix(diffuseColor.rgb, grime, clamp(gK, 0.0, 0.8));
+          float wetAll = uWet * ${kind === 'deck' ? '1.0' : '0.35'};
+          diffuseColor.rgb *= 1.0 - wetAll * 0.28 - pud * uWet * 0.25;
+        }`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = clamp(roughnessFactor + rK * 0.35 + gK * 0.15, 0.0, 1.0);
+        roughnessFactor = mix(roughnessFactor, 0.05, clamp(pud * uWet * 1.4, 0.0, 1.0));
+        roughnessFactor = mix(roughnessFactor, roughnessFactor * 0.55, uWet * ${kind === 'deck' ? '0.9' : '0.4'});`);
     };
-    m.customProgramCacheKey = () => 'rust' + hex + amount + patches + yTop;
+    m.customProgramCacheKey = () => 'rust2' + hex + amount + kind + yTop;
     return m;
   }
   const outline = deckShape();
+  // Su hattında köpük: gövdeyi saran şerit; dalgayla aynı formülle yükselir, gövdeye çarpan suyu taklit eder
+  const foamU = { uT: { value: 0 }, uLight: { value: 1 } };
+  {
+    const N = 160, pts = [];
+    for (let i = 0; i < N; i++) {
+      const a = i / N, side = a < 0.5 ? 1 : -1, f = a < 0.5 ? a * 2 : (1 - a) * 2;
+      const z = Z_STERN + 0.6 - (Z_STERN + 0.6 - (Z_BOW + 0.35)) * f;
+      const hb = z > Z_STERN ? halfBreadth(Z_STERN, 0.0) * (1 - (z - Z_STERN) / 0.6) : halfBreadth(z, 0.0);
+      pts.push(new THREE.Vector2(side * hb, z));
+    }
+    const pos = [], uv = [], idx = [], W = [];
+    let arc = 0;
+    for (let i = 0; i <= N; i++) {
+      const p = pts[i % N], pn = pts[(i + 1) % N], pp = pts[(i - 1 + N) % N];
+      if (i) arc += p.distanceTo(pp);
+      const tx = pn.x - pp.x, tz = pn.y - pp.y, l = Math.hypot(tx, tz) || 1;
+      let nx = tz / l, nz = -tx / l; if (nx * p.x + nz * (p.y - 0) < 0 && Math.abs(p.x) > 0.3) { nx = -nx; nz = -nz; }
+      const bow = Math.max(0, (-p.y - 12) / 9), w = 1.6 + bow * 1.6;
+      pos.push(p.x - nx * 0.05, 0, p.y - nz * 0.05, p.x + nx * w, 0, p.y + nz * w);
+      uv.push(arc, 0, arc, 1);
+      if (i) { const k = (i - 1) * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    const fm = new THREE.ShaderMaterial({
+      uniforms: foamU, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      vertexShader: `uniform float uT; varying vec2 vUv; varying vec2 vW;
+        float wv(vec2 q){ return sin(q.x*0.07 + uT*0.9)*0.35 + cos(q.y*0.09 + uT*0.7)*0.3 + sin((q.x+q.y)*0.15 + uT*1.6)*0.12; }
+        void main(){ vUv = uv; vec3 p = position; vW = p.xz;
+          // deniz ağı kaba (7,2 m): köpük, ağın doğrusal ara değerini izlesin
+          float C = ${(520 / 72).toFixed(4)}; vec2 g = (p.xz + 260.0) / C; vec2 i = floor(g), f = fract(g);
+          vec2 o = i * C - 260.0;
+          float h = mix(mix(wv(o), wv(o + vec2(C, 0.0)), f.x), mix(wv(o + vec2(0.0, C)), wv(o + vec2(C, C)), f.x), f.y);
+          p.y = h + 0.1;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
+      fragmentShader: `uniform float uT, uLight; varying vec2 vUv; varying vec2 vW;
+        float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+        float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+          return mix(mix(h2(i),h2(i+vec2(1,0)),f.x), mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x), f.y); }
+        void main(){
+          float v = vUv.y;
+          vec2 q = vec2(vUv.x*1.6, v*3.0 - uT*0.35);
+          float n = vn(q*2.0 + vec2(0.0, uT*0.2))*0.55 + vn(q*5.3 - uT*0.3)*0.3 + vn(q*11.0)*0.15;
+          float pulse = 0.5 + 0.5*sin(uT*1.3 + vUv.x*0.4);
+          float edge = 1.0 - smoothstep(0.0, 0.35 + 0.3*pulse, v);
+          float lace = smoothstep(0.45, 0.75, n) * (1.0 - smoothstep(0.3, 1.0, v));
+          float a = clamp(edge * (0.55 + 0.45*n) + lace*0.6, 0.0, 1.0) * smoothstep(0.42, 0.6, n + edge*0.4);
+          gl_FragColor = vec4(vec3(1.0) * uLight, min(1.0, a * 1.25));
+        }`
+    });
+    const foam = new THREE.Mesh(g, fm); foam.renderOrder = 2; foam.frustumCulled = false; scene.add(foam);
+  }
   // Gövde: su altı (kırmızı, dip ve ayna dahil), su hattı şeridi (kırmızı), borda (yeşil, pas akıntılı)
   const redPaint = texMat('paint', 0x9a2a22, 1, 1, { metalness: 0.25 });
   const hullM = (m) => { m.side = THREE.DoubleSide; return m; };
   ship.add(new THREE.Mesh(hullBand(KEEL, 0.0, { bottom: true }), hullM(redPaint)));
   ship.add(new THREE.Mesh(hullBand(0.0, 0.5, { ny: 2 }), hullM(redPaint)));
-  ship.add(new THREE.Mesh(hullBand(0.5, z => topY(z), { ny: 12 }), hullM(rusty(0x2c5b45, 0.28, false, 'paint', 1, 1, DECK))));
+  ship.add(new THREE.Mesh(hullBand(0.5, z => topY(z), { ny: 12 }), hullM(rusty(0x2c5b45, 0.42, false, 'paint', 1, 1, DECK))));
   // Dümen ve pervane
   {
     const dark = new THREE.MeshStandardMaterial({ color: 0x7a2a22, roughness: 0.7, metalness: 0.3 });
@@ -197,7 +280,7 @@ export function createScene(canvas) {
     const hub = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), bronze); hub.position.set(0, -0.8, Z_STERN - 0.35); ship.add(hub);
     for (let i = 0; i < 4; i++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.62, 0.22), bronze); bl.position.set(0, -0.8, Z_STERN - 0.35); bl.rotation.z = i * Math.PI / 2; bl.rotation.y = 0.35; bl.geometry.translate(0, 0.31, 0); ship.add(bl); }
   }
-  const deckMat = rusty(0x8a2c24, 0.35, true, 'metal', 0.7, 0.7); deckMat.side = THREE.DoubleSide;
+  const deckMat = rusty(0x8a2c24, 0.5, true, 'metal', 0.7, 0.7, 0, 'deck'); deckMat.side = THREE.DoubleSide;
   const deck = new THREE.Mesh(new THREE.ShapeGeometry(outline), deckMat);
   deck.geometry.rotateX(Math.PI / 2); deck.position.y = DECK + 0.02; ship.add(deck);
   // Küpeşte duvarı (bordanın devamı) + üst trabzan
@@ -240,7 +323,7 @@ export function createScene(canvas) {
     const winch = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 0.6), mat(0x3c5a48)); winch.position.set(0, DECK + 1.5, -16); ship.add(winch);
   }
   // Kıç köşk (yaşam mahalli + köprüüstü)
-  const white = texMat('paint', 0xf2f4f5, 2, 1, { metalness: 0.2 });
+  const white = rusty(0xf2f4f5, 0.32, false, 'paint', 2, 1, 0, 'super');
   let nameBoard = null;
   const steelM = texMat('metal', 0x9aa5ad, 3, 2);
   const lv1 = new THREE.Mesh(new THREE.BoxGeometry(5.2, 2.1, 6.8), white); lv1.position.set(0, DECK + 1.05, 15.4); ship.add(lv1);
@@ -582,6 +665,8 @@ export function createScene(canvas) {
   function locOfCrew(id) { return crew[id]?.userData.loc || 'deck'; }
 
   // ---------- Durum ----------
+  let wetTarget = 0.12;
+  const DBG_WET = (() => { try { const v = new URLSearchParams(location.search).get('wet'); return v == null ? null : +v; } catch { return null; } })();
   let mood = 'day', lightsOn = false, lightK = 0, moodK = 0, lastState = null;
   const tmp = { bot: new THREE.Color() };
 
@@ -595,6 +680,7 @@ export function createScene(canvas) {
     props.gen.visible = false;
     props.fish.visible = running.has('fish');
     props.rain.visible = running.has('rain') || s.jobsToday.includes('rain');
+    wetTarget = running.has('rain') ? 1 : mood === 'night' ? 0.6 : mood === 'dusk' ? 0.35 : s.jobsToday.includes('rain') ? 0.45 : 0.12;
     props.bucket.visible = s.jobsToday.includes('fish');
     const busyWho = {};
     for (const id of running) busyWho[JOB_AT[id][0]] = id;
@@ -668,12 +754,16 @@ export function createScene(canvas) {
       }
       seaGeo.attributes.position.needsUpdate = true;
       seaGeo.computeVertexNormals();
+      foamU.uT.value = t;
+      foamU.uLight.value += ((mood === 'night' ? 0.16 : mood === 'dusk' ? 0.62 : 1) - foamU.uLight.value) * Math.min(1, dt * 2);
+      wetU.value += ((DBG_WET ?? wetTarget) - wetU.value) * Math.min(1, dt * 0.6);
       ship.rotation.z = Math.sin(t * 0.5) * 0.012; ship.rotation.x = Math.sin(t * 0.37) * 0.006; ship.position.y = Math.sin(t * 0.6) * 0.08;
       const sk = SKY[mood === 'dusk' ? 'dusk' : mood === 'night' ? 'night' : 'day'];
       applySky(mood === 'dusk' ? 'dusk' : mood === 'night' ? 'night' : 'day');
       tmp.bot.setHex(sk.fog); scene.fog.color.lerp(tmp.bot, Math.min(1, dt * 2));
       hemi.intensity += (sk.hemi - hemi.intensity) * dt * 2; sun.intensity += (sk.sun - sun.intensity) * dt * 2;
       moon.intensity += ((mood === 'night' ? 0.35 : 0) - moon.intensity) * dt * 2;
+      bounce.intensity += ((mood === 'night' ? 0.05 : mood === 'dusk' ? 0.25 : 0.45) - bounce.intensity) * dt * 2;
       renderer.toneMappingExposure += (sk.exp - renderer.toneMappingExposure) * dt * 2;
       const dark = mood === 'night' ? 1 : mood === 'dusk' ? 0.55 : 0;
       stars.material.opacity += ((mood === 'night' ? 0.9 : 0) - stars.material.opacity) * dt * 1.5;
