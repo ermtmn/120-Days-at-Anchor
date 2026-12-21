@@ -908,7 +908,7 @@ export function createScene(canvas) {
     if (c === deckLoc.cam) { c.distNow = 16 / k; return; }
     // Oda ekranı doldursun: genişliğin ~%60'ı görünür, kalanına parmakla kaydırarak bakılır
     const hf = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(46) / 2) * (w / h));
-    c.distNow = Math.max(1.4, (c.fitW * 0.2 + 0.1) / Math.tan(hf / 2) + 0.4);
+    c.distNow = Math.max(1.4, (c.fitW * 0.3 + 0.1) / Math.tan(hf / 2) + 0.4);
     c.halfView = Math.tan(hf / 2) * c.distNow;
   }
   function resize() {
@@ -1055,7 +1055,7 @@ export function createScene(canvas) {
   // İki parmak: parmakların arasındaki noktaya doğru yakınlaştırır ve kaydırır. Çift dokunuş görünümü sıfırlar.
   let drag = null; const touches = new Map(); let pinch = null, lastTap = 0;
   const zoomOf = c => c.zoom || 1;
-  const ZR = () => active === 'deck' ? [0.12, 3.5] : [0.3, 2.2];
+  const ZR = () => active === 'deck' ? [0.12, 3.5] : [0.3, 1.0];   // odalarda uzaklaşma oda görüntüsüyle sınırlı
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
   function groundAt(px, py) {           // ekran noktasının, hedef yüksekliğindeki yatay düzlemle kesiştiği yer
     const r = canvas.getBoundingClientRect();

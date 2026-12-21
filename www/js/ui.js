@@ -7,7 +7,7 @@ import { icon } from './icons.js';
 import { createScene, diagRead, diagClear } from './scene.js';
 import * as Audio from './audio.js';
 
-const VERSION = '0.18.0 (3D prototip)';
+const VERSION = '0.19.0 (3D prototip)';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -88,7 +88,7 @@ function build() {
   app.className = '';
   app.innerHTML = `<header id="hdr" class="hdr"></header>
     <section class="main game">
-      <div id="world"><canvas id="cv"></canvas><div id="loading" class="loading"><div class="spin"></div><span>${T().loading}</span></div><div id="marks"></div><nav id="locbar" class="locbar"></nav>
+      <div id="world"><canvas id="cv"></canvas><div id="loading" class="loading"><div class="spin"></div><span>${T().loading}</span></div><div id="marks"></div><div id="timers" class="timers"></div><nav id="locbar" class="locbar"></nav>
         <button id="endday" class="endday"></button><div id="sheet"></div><div id="toast" class="toast"></div></div>
       <div id="tabc" class="tabc scroll"></div>
     </section><nav id="tabbar" class="tabbar"></nav>`;
@@ -169,10 +169,16 @@ function drawMarks(t) {
       const st = E.jobState(S, id);
       if (st === 'unavailable' || st === 'nocrew' || JOB_LOC[id][0] !== scene.location) continue;
       const run = S.jobs.find(j => j.id === id);
-      const label = run ? fmt(E.remaining(run, t)) : st === 'doneToday' ? '✓' : '';
+      const label = run ? '' : st === 'doneToday' ? '✓' : '';
       items.push({ key: 'job-' + id, html: `${icon(JOBS[id].icon)}${label ? `<span>${label}</span>` : ''}`,
         cls: `mk job ${st}`, at: JOB_LOC[id][1], data: `data-job="${id}"` });
     }
+  }
+  // Süren işler: sağ üstte küçük sayaçlar (kişinin üstünü kapatmasın); dokununca işin kartı açılır
+  const tb = $('#timers');
+  if (tb) {
+    const html = S.jobs.map(j => `<button class="tmr" data-job="${j.id}">${icon(JOBS[j.id].icon)}<b>${fmt(E.remaining(j, t))}</b><small>${T().crew[JOBS[j.id].who][0]}</small></button>`).join('');
+    if (tb.dataset.h !== html) { tb.dataset.h = html; tb.innerHTML = html; tb.querySelectorAll('[data-job]').forEach(b => b.onclick = () => onMark(b)); }
   }
   // Var olan düğümleri koru, yalnızca konum ve metni güncelle (dokunma kaybolmasın)
   const seen = new Set();

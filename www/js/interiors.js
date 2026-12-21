@@ -74,6 +74,61 @@ function shipDetails(g, w, d, h, wallCol, { door = true, gB = g, gL = g, gR = g 
   gR.add(cyl(0.03, 0.06, M(0x222222), w / 2 - 0.16, 0.74, d / 2 - 0.5, 8), box(0.04, 0.18, 0.12, steel, w / 2 - 0.08, 0.55, d / 2 - 0.5));
 }
 
+// ---------- Gerçekçi yapı taşları ----------
+const PT = (c, rx = 1, ry = 1, o = {}) => texMat('paint', c, rx, ry, { metalness: 0.25, ...o });
+const MT = (c, rx = 1, ry = 1, o = {}) => texMat('metal', c, rx, ry, { metalness: 0.6, ...o });
+const WD = (c, rx = 1, ry = 1, o = {}) => texMat('wood', c, rx, ry, o);
+// boru: a→b arasında, istenirse dirsekli
+function pipe(g, a, b, r, m, seg = 10) {
+  const d = new THREE.Vector3().subVectors(b, a), c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), seg), m);
+  c.position.copy(a).addScaledVector(d, 0.5); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()); g.add(c);
+  return c;
+}
+function pipeRun(g, pts, r, m) {
+  for (let i = 0; i < pts.length - 1; i++) pipe(g, pts[i], pts[i + 1], r, m);
+  for (let i = 1; i < pts.length - 1; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(r * 1.05, 10, 8), m); s.position.copy(pts[i]); g.add(s); }
+}
+// korkuluk: noktalar boyunca dikmeler + iki yatay boru
+function railing(g, pts, y, h, m, r = 0.022) {
+  const P = pts.map(([x, z]) => new THREE.Vector3(x, y, z));
+  for (let i = 0; i < P.length - 1; i++) {
+    const a = P[i], b = P[i + 1], n = Math.max(1, Math.round(a.distanceTo(b) / 0.6));
+    for (let k = 0; k <= n; k++) { const q = a.clone().lerp(b, k / n); pipe(g, q, q.clone().setY(y + h), r * 0.8, m, 6); }
+    pipe(g, a.clone().setY(y + h), b.clone().setY(y + h), r, m, 8); pipe(g, a.clone().setY(y + h * 0.5), b.clone().setY(y + h * 0.5), r * 0.8, m, 6);
+  }
+}
+// yuvarlak köşeli dikdörtgen şekli
+function rrect(w, h, r) {
+  const s = new THREE.Shape(), x = -w / 2, y = -h / 2;
+  s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r); s.lineTo(x + w, y + h - r);
+  s.quadraticCurveTo(x + w, y + h, x + w - r, y + h); s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r);
+  s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y); return s;
+}
+// içinde pencere boşlukları olan duvar paneli (ön perde): pencere arkasına manzara düzlemi konur
+function windowWall(w, h, holes, mat, depth = 0.07) {
+  const sh = new THREE.Shape(); sh.moveTo(-w / 2, 0); sh.lineTo(w / 2, 0); sh.lineTo(w / 2, h); sh.lineTo(-w / 2, h); sh.lineTo(-w / 2, 0);
+  for (const [cx, cy, hw, hh, r] of holes) { const p = rrect(hw, hh, r); const pts = p.getPoints(8).map(v => new THREE.Vector2(v.x + cx, v.y + cy)); sh.holes.push(new THREE.Path(pts.reverse())); }
+  const geo = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false, curveSegments: 8 });
+  const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 1.2, uv.getY(i) / 1.2);
+  return new THREE.Mesh(geo, mat);
+}
+// lomboz: pirinç çerçeve + cam (dışarısı) + perde
+function porthole(g, x, y, z, r, ry = 0, curtain = null) {
+  const grp = new THREE.Group(); grp.position.set(x, y, z); grp.rotation.y = ry; g.add(grp);
+  const brass = M(0xb08a4a, { metalness: 0.85, roughness: 0.35 });
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.16, 10, 28), brass); grp.add(rim);
+  const gl = new THREE.Mesh(new THREE.CircleGeometry(r, 28), new THREE.MeshBasicMaterial({ color: 0x8fb4cf })); gl.position.z = -0.01; grp.add(gl);
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, b = box(0.03, 0.03, 0.04, brass, Math.cos(a) * r * 1.25, Math.sin(a) * r * 1.25, 0); grp.add(b); }
+  if (curtain) for (const sx of [-1, 1]) { const c = box(r * 0.75, r * 2.8, 0.03, texMat('cloth', curtain, 1, 2), sx * r * 1.35, -r * 0.2, 0.05); grp.add(c); }
+  return grp;
+}
+function fluor(g, x, y, z, len, ry = 0) {             // floresan armatür (ışık yanınca parlar)
+  const m = new THREE.MeshStandardMaterial({ color: 0xf4f6f7, emissive: 0xf2f6ff, emissiveIntensity: 0 });
+  const f = new THREE.Group(); f.position.set(x, y, z); f.rotation.y = ry; g.add(f);
+  f.add(box(len + 0.08, 0.05, 0.14, M(0xdfe3e6), 0, 0.03, 0)); const tube = box(len, 0.04, 0.08, m, 0, -0.01, 0); f.add(tube);
+  return m;
+}
+
 // Ortak oda kabuğu + ışık düzeni (jeneratör kapalıyken yalnız kırmızımsı acil durum ışığı)
 // Yıpranma: duvar diplerinde kir ve sürtme izi, tavandan inen pas akıntıları, köşelerde küf;
 // zeminde ayak izi lekeleri, kenarlarda birikmiş kir (makine dairesinde yağ lekeleri)
@@ -118,7 +173,7 @@ function grime(m, kind, w, d, amt) {
   return m;
 }
 
-function shell(w, d, h, { floor = 0x4a4f52, wall = 0xd9dcd6, ceil = false, floorTex = 'concrete', wallTex = 'paint', dirt = 0.6 } = {}) {
+function shell(w, d, h, { floor = 0x4a4f52, wall = 0xd9dcd6, ceil = false, floorTex = 'concrete', wallTex = 'paint', dirt = 0.6, back = true } = {}) {
   const scene = new THREE.Scene();
   scene.background = backdrop();
   const g = new THREE.Group(); scene.add(g);
@@ -127,12 +182,12 @@ function shell(w, d, h, { floor = 0x4a4f52, wall = 0xd9dcd6, ceil = false, floor
   wB.side = wS.side = THREE.DoubleSide;
   // Yan duvarlar ayrı gruplarda: kamera bir duvarın dışına geçince o duvar gizlenir (maket ev görünümü)
   const gB = new THREE.Group(), gL = new THREE.Group(), gR = new THREE.Group(); g.add(gB, gL, gR);
-  gB.add(box(w, h, 0.08, wB, 0, h / 2, -d / 2));            // arka duvar
+  if (back) gB.add(box(w, h, 0.08, wB, 0, h / 2, -d / 2));            // arka duvar
   gL.add(box(0.08, h, d, wS, -w / 2, h / 2, 0));            // sol duvar
   gR.add(box(0.08, h, d, wS, w / 2, h / 2, 0));             // sağ duvar
   scene.userData.walls = [{ g: gL, axis: 'x', lim: -w / 2, sign: -1 }, { g: gR, axis: 'x', lim: w / 2, sign: 1 }, { g: gB, axis: 'z', lim: -d / 2, sign: -1 }];
   if (ceil) g.add(box(w, 0.08, d, M(0xbfc3bd), 0, h, 0));
-  shipDetails(g, w, d, h, wall, { gB, gL, gR });
+  shipDetails(back ? g : new THREE.Group(), w, d, h, wall, { gB: back ? gB : new THREE.Group(), gL, gR });
   // kesit kenarı (koyu çerçeve)
   const frame = M(0x1d2b3a);
   g.add(box(w + 0.2, 0.12, 0.12, frame, 0, -0.06, d / 2), box(0.12, h + 0.2, 0.12, frame, -w / 2 - 0.04, h / 2, d / 2), box(0.12, h + 0.2, 0.12, frame, w / 2 + 0.04, h / 2, d / 2));
@@ -155,7 +210,7 @@ function rig(target, dist, pitch = 0.32, yawR = 0.28, fitW = 5) { return { targe
 
 // ---------- Köprüüstü ----------
 function bridge() {
-  const W = 5.2, D = 2.6, H = 1.75, R = shell(W, D, H, { floor: 0x6b7278, wall: 0xe3e6e1 });
+  const W = 5.2, D = 2.6, H = 1.75, R = shell(W, D, H, { floor: 0x6a2418, wall: 0x7a3f22, floorTex: 'wood', wallTex: 'wood', dirt: 0.25, back: false });
   const { scene, g } = R;
   // ön camlar: dışarıda deniz ve gökyüzü
   const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
@@ -186,29 +241,66 @@ function bridge() {
   }
   const view = new THREE.CanvasTexture(c); view.colorSpace = THREE.SRGBColorSpace;
   drawView('clear', 'day', 0);
-  const glass = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.4, 0.62), new THREE.MeshBasicMaterial({ map: view }));
-  glass.position.set(0, 1.2, -D / 2 + 0.05); g.add(glass);
-  for (let i = 0; i <= 5; i++) g.add(box(0.06, 0.66, 0.06, M(0x1d2b3a), -W / 2 + 0.2 + i * (W - 0.4) / 5, 1.2, -D / 2 + 0.07));
-  // konsol, ekranlar, dümen, telsiz, harita masası
-  g.add(box(W - 0.6, 0.62, 0.55, texMat('paint', 0x6f7b83, 4, 1, { metalness: 0.4 }), 0, 0.31, -D / 2 + 0.45));
+  // Ön perde: maun kaplama, yuvarlak köşeli 6 pencere (eski koster köprüüstü), arkasında manzara
+  const mah = WD(0x7a3f22, 2, 1, { roughness: 0.55 }), mahDark = WD(0x4e2614, 1, 1, { roughness: 0.6 });
+  const holes = []; for (let i = 0; i < 6; i++) holes.push([-W / 2 + 0.5 + i * ((W - 1.0) / 5), 1.2, 0.62, 0.58, 0.14]);
+  const fw = windowWall(W, H, holes, mah); fw.position.set(0, 0, -D / 2 - 0.02); g.add(fw);
+  const vplane = new THREE.Mesh(new THREE.PlaneGeometry(W, 0.9), new THREE.MeshBasicMaterial({ map: view })); vplane.position.set(0, 1.2, -D / 2 - 0.06); g.add(vplane);
+  for (const [cx, cy] of holes) { const fr = new THREE.Mesh(new THREE.ShapeGeometry(rrect(0.7, 0.66, 0.17)), M(0x2a1a10, { roughness: 0.5 })); fr.position.set(cx, cy, -D / 2 + 0.051); fr.scale.set(1, 1, 1); g.add(fr);
+    const inner = new THREE.Mesh(new THREE.ShapeGeometry(rrect(0.6, 0.56, 0.13)), new THREE.MeshBasicMaterial({ map: view })); inner.position.set(cx, cy, -D / 2 + 0.053); g.add(inner);
+    const uvs = inner.geometry.attributes.uv, pos = inner.geometry.attributes.position; for (let i = 0; i < uvs.count; i++) uvs.setXY(i, (pos.getX(i) + cx + W / 2) / W, (pos.getY(i) + cy - 0.75) / 0.9); }
+  // pencere altı maun pervaz + ahşap tezgâh
+  g.add(box(W - 0.1, 0.06, 0.32, mahDark, 0, 0.86, -D / 2 + 0.2), box(W - 0.1, 0.84, 0.05, mah, 0, 0.42, -D / 2 + 0.06));
+  // tavan kirişi (beyaz) ve lambalar, saat ve barometre
+  g.add(box(W, 0.1, 0.35, PT(0xeeeeea), 0, H - 0.05, -D / 2 + 0.2));
+  const lamps = [fluor(g, -1.2, H - 0.12, -D / 2 + 0.25, 0.7), fluor(g, 1.2, H - 0.12, -D / 2 + 0.25, 0.7)];
+  const brass = M(0xb08a4a, { metalness: 0.85, roughness: 0.3 });
+  for (const [x, txt] of [[-1.6, 'clock'], [-1.15, 'baro']]) {
+    const c2 = document.createElement('canvas'); c2.width = c2.height = 128; const y = c2.getContext('2d');
+    y.fillStyle = '#f3efe4'; y.beginPath(); y.arc(64, 64, 60, 0, 7); y.fill(); y.strokeStyle = '#333'; y.lineWidth = 3;
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; y.beginPath(); y.moveTo(64 + Math.cos(a) * 48, 64 + Math.sin(a) * 48); y.lineTo(64 + Math.cos(a) * 56, 64 + Math.sin(a) * 56); y.stroke(); }
+    y.lineWidth = 4; y.beginPath(); y.moveTo(64, 64); y.lineTo(64, 24); y.moveTo(64, 64); y.lineTo(txt === 'clock' ? 94 : 40, txt === 'clock' ? 70 : 40); y.stroke();
+    const tx = new THREE.CanvasTexture(c2); tx.colorSpace = THREE.SRGBColorSpace;
+    const face = new THREE.Mesh(new THREE.CircleGeometry(0.14, 24), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.4 })); face.position.set(x, 1.62 - 0.15, -D / 2 + 0.38); face.rotation.x = 0; g.add(face);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.02, 8, 24), brass); ring.position.copy(face.position); g.add(ring);
+  }
+  // zemin: koyu kırmızı ahşap döşeme üstünde gri lastik paspaslar
+  g.add(box(W - 0.6, 0.012, 0.9, texMat('cloth', 0x3a3f44, 3, 1, { roughness: 0.95 }), 0, 0.006, -0.1));
+  g.add(box(0.9, 0.012, 1.5, texMat('cloth', 0x3a3f44, 1, 2, { roughness: 0.95 }), 0, 0.007, 0.45));
+  const grate = box(0.5, 0.04, 0.35, WD(0x9a6a3a), 0.9, 0.02, 0.7); g.add(grate);
+  // gri çelik pedestaller: makine telgrafı, dümen, cayro tekrarlayıcı (fotoğraftaki gibi)
+  const steel = PT(0xb4babd, 1, 1, { roughness: 0.4, metalness: 0.35 });
+  const ped = (x, z, h, top) => { const p = new THREE.Group(); p.position.set(x, 0, z); g.add(p);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, h, 16), steel); body.position.y = h / 2; p.add(body);
+    p.add(box(0.36, 0.04, 0.36, steel, 0, 0.02, 0)); if (top) top(p, h); return p; };
+  ped(-0.7, -0.45, 0.95, (p, h) => { const head = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.1, 24), steel); head.rotation.x = Math.PI / 2 - 0.3; head.position.set(0, h + 0.08, 0); p.add(head);
+    const dial = new THREE.Mesh(new THREE.CircleGeometry(0.14, 24), M(0xf3efe4, { roughness: 0.4 })); dial.position.set(0, h + 0.1, 0.055); dial.rotation.x = -0.3; p.add(dial);
+    const handle = box(0.03, 0.22, 0.03, M(0x8a1f1a), 0.05, h + 0.2, 0.02); handle.rotation.z = 0.4; p.add(handle); });
+  const steer = new THREE.Group(); steer.position.set(0, 0, -0.55); g.add(steer);
+  steer.add(box(0.42, 1.0, 0.36, steel, 0, 0.5, 0)); const sTop = box(0.44, 0.06, 0.4, steel, 0, 1.03, 0.02); sTop.rotation.x = -0.25; steer.add(sTop);
+  for (let i = 0; i < 3; i++) steer.add(box(0.3, 0.015, 0.01, M(0x333333), 0, 0.55 + i * 0.05, 0.185));
+  const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.018, 8, 24), M(0x2b2b2b)); wheel.position.set(0, 0.85, 0.22); steer.add(wheel);
+  ped(0.75, -0.5, 0.9, (p, h) => { const rep2 = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.08, 24), brass); rep2.position.y = h + 0.04; p.add(rep2);
+    const cf = new THREE.Mesh(new THREE.CircleGeometry(0.13, 24), M(0x1c2630)); cf.rotation.x = -Math.PI / 2; cf.position.y = h + 0.085; p.add(cf); });
+  // sağ duvar: elektrik kutuları, telsiz, ilan panosu; sol: harita masası
+  const panel = PT(0xd9dcd6); g.add(box(0.08, 0.5, 0.4, panel, W / 2 - 0.1, 1.15, -0.35), box(0.08, 0.35, 0.3, panel, W / 2 - 0.1, 1.2, 0.15));
+  const board = box(0.04, 0.5, 0.7, WD(0x5a3a22), W / 2 - 0.08, 1.15, 0.85); g.add(board);
+  for (let i = 0; i < 5; i++) g.add(box(0.01, 0.12 + (i % 2) * 0.04, 0.12, new THREE.MeshBasicMaterial({ color: 0xeeeae0 }), W / 2 - 0.105, 1.08 + (i % 2) * 0.16, 0.62 + i * 0.1));
+  const radio = box(0.4, 0.28, 0.28, MT(0x3a4148), -W / 2 + 0.3, 1.05, -0.2); g.add(radio);
+  const radioLed = box(0.05, 0.05, 0.02, new THREE.MeshBasicMaterial({ color: 0x331111 }), -W / 2 + 0.42, 1.1, -0.06); g.add(radioLed);
   const scr = [];
-  for (const sx of [-1.4, -0.6, 0.6]) { const s = box(0.52, 0.34, 0.04, new THREE.MeshStandardMaterial({ color: 0x0a1410, emissive: 0x2bd17e, emissiveIntensity: 0 }), sx, 0.72, -D / 2 + 0.32); s.rotation.x = -0.4; g.add(s); scr.push(s); }
-  const radar = new THREE.Mesh(new THREE.CircleGeometry(0.28, 32), new THREE.MeshStandardMaterial({ color: 0x06120c, emissive: 0x2bd17e, emissiveIntensity: 0 }));
-  radar.position.set(1.45, 0.73, -D / 2 + 0.3); radar.rotation.x = -Math.PI / 2 + 0.5; g.add(radar);
-  const sweep = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.02), new THREE.MeshBasicMaterial({ color: 0x9bffcf, transparent: true, opacity: 0 }));
-  sweep.geometry.translate(0.135, 0, 0); sweep.position.set(0, 0, 0.005); radar.add(sweep);
-  const blip = new THREE.Mesh(new THREE.CircleGeometry(0.02, 8), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0 })); blip.position.set(0.12, 0.16, 0.006); radar.add(blip);
-  const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.025, 8, 24), M(0x6b4a2b)); wheel.position.set(0, 0.95, -D / 2 + 0.85); wheel.rotation.x = -0.3; g.add(wheel);
-  g.add(cyl(0.04, 0.9, M(0x2b3138), 0, 0.45, -D / 2 + 0.85));
-  const radio = box(0.5, 0.3, 0.3, M(0x2b3138), -2.15, 0.9, -0.5); g.add(radio);
-  const radioLed = box(0.06, 0.06, 0.02, new THREE.MeshBasicMaterial({ color: 0x331111 }), -2.0, 0.95, -0.34); g.add(radioLed);
-  g.add(box(0.9, 0.06, 0.7, M(0x8a6a48), 1.9, 0.75, 0.6), box(0.06, 0.72, 0.06, M(0x2b3138), 1.9, 0.38, 0.6));
-  const chair = new THREE.Group(); chair.add(cyl(0.22, 0.08, M(0x222222), 0, 0.55, 0), cyl(0.04, 0.55, M(0x444444), 0, 0.27, 0), box(0.4, 0.45, 0.06, M(0x222222), 0, 0.8, 0.2)); chair.position.set(0.8, 0, 0.1); g.add(chair);
-  g.add(box(0.75, 0.32, 0.02, new THREE.MeshBasicMaterial({ color: 0xf3efe4 }), 1.9, 0.79, 0.6));
+  { const s1 = box(0.42, 0.3, 0.04, new THREE.MeshStandardMaterial({ color: 0x0a1410, emissive: 0x2bd17e, emissiveIntensity: 0 }), -1.8, 1.02, -D / 2 + 0.3); s1.rotation.x = -0.35; g.add(s1); scr.push(s1); }
+  g.add(box(0.9, 0.06, 0.7, WD(0x8a5a32), -W / 2 + 0.65, 0.78, 0.65), box(0.06, 0.75, 0.06, MT(0x2b3138), -W / 2 + 0.65, 0.38, 0.65));
+  g.add(box(0.75, 0.01, 0.55, new THREE.MeshBasicMaterial({ color: 0xe9e2cf }), -W / 2 + 0.65, 0.815, 0.65));
+  const radar = new THREE.Mesh(new THREE.CircleGeometry(0.2, 32), new THREE.MeshStandardMaterial({ color: 0x06120c, emissive: 0x2bd17e, emissiveIntensity: 0 }));
+  radar.position.set(1.7, 1.0, -D / 2 + 0.3); radar.rotation.x = -0.35; g.add(radar);
+  const sweep = new THREE.Mesh(new THREE.PlaneGeometry(0.19, 0.015), new THREE.MeshBasicMaterial({ color: 0x9bffcf, transparent: true, opacity: 0 }));
+  sweep.geometry.translate(0.095, 0, 0); sweep.position.set(0, 0, 0.005); radar.add(sweep);
+  const blip = new THREE.Mesh(new THREE.CircleGeometry(0.015, 8), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0 })); blip.position.set(0.09, 0.11, 0.006); radar.add(blip);
   return {
     scene, cam: rig(V(0, 0.8, 0), 6.4, 0.62, 0.28, 5.2),
-    spots: { radio: V(-2.0, 1.3, -0.4), wheel: V(0, 1.2, -0.6) },
-    idle: { deniz: V(-0.3, 0, -0.35), riza: V(0.9, 0, 0.5), hamdi: V(1.2, 0, 0.3), levan: V(-1.2, 0, 0.4), yasar: V(-0.8, 0, 0.6) },
+    spots: { radio: V(-W / 2 + 0.3, 1.4, -0.2), wheel: V(0, 1.3, -0.4) },
+    idle: { deniz: V(0.05, 0, -0.05), riza: V(0.9, 0, 0.5), hamdi: V(1.2, 0, 0.3), levan: V(-1.2, 0, 0.4), yasar: V(-0.8, 0, 0.6) },
     face: { deniz: Math.PI },
     update(t, s, k) {
       R.lights(k, t);
@@ -216,6 +308,7 @@ function bridge() {
         const wx = s.weather || 'clear', mood = s.phase === 'night' ? 'night' : s.phase === 'evening' ? 'dusk' : 'day', key = wx + mood;
         if (key !== viewKey || (wx === 'rain' && t - lastDraw > 0.12)) { viewKey = key; lastDraw = t; drawView(wx, mood, t); }
       }
+      for (const lm of lamps) lm.emissiveIntensity = k * 1.4;
       for (const sc of scr) sc.material.emissiveIntensity = k * (0.5 + 0.1 * Math.sin(t * 3 + sc.position.x));
       radar.material.emissiveIntensity = k * 0.25; sweep.rotation.z = -t * 1.6; sweep.material.opacity = k * 0.9;
       blip.material.opacity = k * (0.5 + 0.5 * Math.max(0, Math.cos(-t * 1.6 - Math.atan2(0.16, 0.12))));
@@ -226,23 +319,47 @@ function bridge() {
 
 // ---------- Kaptan kamarası ----------
 function captain() {
-  const W = 3.6, D = 2.6, H = 1.65, R = shell(W, D, H, { floor: 0xc9a77e, wall: 0xf1ebdf, floorTex: 'sole', wallTex: 'lambri', dirt: 0.35 });
+  // Fotoğraftaki gibi: beyaz duvar, koyu kırmızı zemin, altı çekmeceli gömme ahşap yatak, perdeli lomboz,
+  // kitap rafı, yeşil deri kanepe, ahşap kapı, klima, masa ve kasa
+  const W = 3.6, D = 2.6, H = 1.65, R = shell(W, D, H, { floor: 0x4a1812, wall: 0xeceae3, floorTex: 'paint', wallTex: 'paint', dirt: 0.15 });
   const { scene, g } = R;
-  const wood = texMat('ash', 0xa8784a, 1, 1);
-  g.add(box(1.0, 0.35, 2.0, wood, -1.2, 0.18, -0.25), box(0.9, 0.12, 1.85, M(0x3d5a7a), -1.2, 0.41, -0.25), box(0.5, 0.08, 0.35, M(0xf2efe8), -1.2, 0.5, -1.0));
-  g.add(box(1.1, 0.06, 0.6, wood, 0.8, 0.72, -0.95), box(0.06, 0.7, 0.55, wood, 0.3, 0.35, -0.95), box(0.06, 0.7, 0.55, wood, 1.3, 0.35, -0.95));
-  const log = box(0.36, 0.04, 0.26, M(0x5a1f1a), 0.7, 0.77, -0.95); log.rotation.y = 0.2; g.add(log);
-  const lampL = new THREE.PointLight(0xffc66b, 0, 3, 2); lampL.position.set(1.15, 1.0, -0.95); scene.add(lampL);
-  g.add(cyl(0.05, 0.3, M(0x2b3138), 1.15, 0.9, -0.95));
-  g.add(box(0.5, 0.55, 0.45, M(0x4a5056), 1.45, 0.28, 0.4)); // kasa
-  g.add(box(0.06, 0.06, 0.02, M(0xc9b36b), 1.45, 0.38, 0.63));
-  const port = new THREE.Mesh(new THREE.CircleGeometry(0.22, 24), new THREE.MeshBasicMaterial({ color: 0x5b8db8 })); port.position.set(-0.1, 1.1, -D / 2 + 0.05); g.add(port);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.03, 8, 24), M(0xb08a4a, { metalness: 0.6 })); rim.position.copy(port.position); g.add(rim);
-  const photo = box(0.26, 0.2, 0.02, M(0x222222), 0.8, 1.15, -D / 2 + 0.06); g.add(photo);
-  g.add(box(0.7, 1.4, 0.5, wood, -1.5, 0.7, 1.0)); // dolap
+  const oak = texMat('ash', 0xc9955a, 1, 1, { roughness: 0.5 }), oakD = texMat('ash', 0x9a6a3a, 1, 1);
+  // gömme yatak: kasa + 3 çekmece + pervaz + yatak + mavi desenli örtü + yastık
+  const bed = new THREE.Group(); bed.position.set(-0.55, 0, -0.75); g.add(bed);
+  bed.add(box(1.7, 0.42, 0.95, oak, 0, 0.21, 0));
+  for (let i = 0; i < 3; i++) { bed.add(box(0.48, 0.14, 0.02, oakD, -0.55 + i * 0.55, 0.22, 0.48)); bed.add(box(0.08, 0.025, 0.02, M(0x6a4a2a), -0.55 + i * 0.55, 0.24, 0.495)); }
+  bed.add(box(1.74, 0.05, 0.99, oakD, 0, 0.44, 0));
+  bed.add(box(1.62, 0.1, 0.88, M(0xf0ede6, { roughness: 0.9 }), 0, 0.51, 0));
+  bed.add(box(1.3, 0.05, 0.9, texMat('cloth', 0x3b4f80, 3, 2, { roughness: 0.95 }), 0.12, 0.58, 0.01));
+  bed.add(box(0.32, 0.09, 0.55, M(0xf6f4ef, { roughness: 0.95 }), -0.66, 0.6, -0.05));
+  // perdeli lomboz ve kitap rafı
+  porthole(g, -0.55, 1.18, -D / 2 + 0.06, 0.16, 0, 0x1f4a3a);
+  const shelf = box(0.55, 0.04, 0.16, oak, 0.25, 1.15, -D / 2 + 0.1); g.add(shelf);
+  const bookC = [0x7a2a22, 0x2a4a6a, 0xc9a55a, 0x3a5a3a, 0x8a6a4a, 0x5a2a4a];
+  for (let i = 0; i < 9; i++) { const bk = box(0.04, 0.15 + (i % 3) * 0.02, 0.12, M(bookC[i % 6], { roughness: 0.8 }), 0.04 + i * 0.05, 1.25, -D / 2 + 0.1); bk.rotation.z = i === 8 ? 0.3 : 0; g.add(bk); }
+  // klima, masa, seyir defteri, masa lambası, kasa
+  g.add(box(0.55, 0.32, 0.22, PT(0x9a9c96), 0.25, 0.4, -D / 2 + 0.13));
+  for (let i = 0; i < 5; i++) g.add(box(0.48, 0.015, 0.01, M(0x5a5c58), 0.25, 0.32 + i * 0.04, -D / 2 + 0.245));
+  g.add(box(1.0, 0.05, 0.55, oak, 1.15, 0.72, -0.9), box(0.05, 0.7, 0.5, oakD, 0.68, 0.35, -0.9), box(0.4, 0.66, 0.5, oakD, 1.43, 0.35, -0.9));
+  const log = box(0.34, 0.04, 0.25, M(0x5a1f1a), 1.0, 0.77, -0.9); log.rotation.y = 0.2; g.add(log);
+  const lampL = new THREE.PointLight(0xffc66b, 0, 3, 2); lampL.position.set(1.4, 1.0, -0.95); scene.add(lampL);
+  g.add(cyl(0.015, 0.28, M(0x8a6a3a, { metalness: 0.8 }), 1.4, 0.88, -0.95), new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.09, 16, 1, true), M(0x1f4a3a)).translateX(1.4).translateY(1.04).translateZ(-0.95));
+  g.add(box(0.48, 0.52, 0.42, PT(0x3e4449, 1, 1, { metalness: 0.5 }), 1.45, 0.26, 0.55));
+  g.add(cyl(0.05, 0.03, M(0xc9b36b, { metalness: 0.9 }), 1.45, 0.34, 0.77, 16).rotateX(Math.PI / 2));
+  // yeşil deri kanepe (sol duvar boyunca, kapının önünde değil)
+  const leather = M(0x1f3a33, { roughness: 0.45 });
+  g.add(box(0.5, 0.36, 1.0, oakD, -W / 2 + 0.3, 0.18, 0.55), box(0.48, 0.12, 0.98, leather, -W / 2 + 0.3, 0.42, 0.55), box(0.12, 0.42, 0.98, leather, -W / 2 + 0.11, 0.66, 0.55));
+  // ahşap kapı (sağ duvar) ve yuvarlak duvar saati
+  g.add(box(0.05, 1.32, 0.68, oak, W / 2 - 0.07, 0.68, 0.05), box(0.06, 1.4, 0.78, oakD, W / 2 - 0.05, 0.7, 0.05));
+  for (let i = 0; i < 2; i++) g.add(box(0.02, 0.5, 0.52, oakD, W / 2 - 0.1, 0.4 + i * 0.6, 0.05));
+  g.add(cyl(0.02, 0.06, M(0xc9b36b, { metalness: 0.9 }), W / 2 - 0.12, 0.7, -0.18).rotateZ(Math.PI / 2));
+  const photo = box(0.24, 0.18, 0.02, M(0x222222), 1.15, 1.2, -D / 2 + 0.06); g.add(photo);
+  // basamak: "CAPTAIN"
+  const step = box(0.36, 0.14, 0.22, WD(0xcfc4b0), -0.4, 0.07, 0.0); g.add(step);
+  const cap = label('CAPTAIN', 0.3, 0.06, '#cfc4b0', '#9a2a22'); cap.rotation.x = -Math.PI / 2; cap.position.set(-0.4, 0.142, 0.0); g.add(cap);
   return {
     scene, cam: rig(V(0, 0.75, 0), 5.0, 0.62, 0.28, 3.6),
-    spots: { desk: V(0.8, 1.3, -0.9), safe: V(1.45, 0.9, 0.4) },
+    spots: { desk: V(1.1, 1.3, -0.9), safe: V(1.45, 0.9, 0.55) },
     idle: {}, face: {},
     update(t, s, k) { R.lights(k, t); lampL.intensity = 1.2 + 1.5 * k; }
   };
@@ -252,8 +369,8 @@ function captain() {
 function cabins() {
   const scene = new THREE.Scene(); scene.background = backdrop();
   const g = new THREE.Group(); scene.add(g);
-  const CW = 1.7, D = 2.2, H = 1.55, wall = grime(texMat('lambri', 0xf1ebdf, 1, 1), 'wall', 99, D, 0.35); wall.side = THREE.DoubleSide;
-  const cabFloor = grime(texMat('sole', 0xc9a77e, 1.2, 1.6), 'floor', 99, D, 0.35), bedWood = texMat('ash', 0x9a6c40, 1, 1);
+  const CW = 1.7, D = 2.2, H = 1.55, wall = grime(PT(0xeceae3, 1, 1, { metalness: 0.1 }), 'wall', 99, D, 0.4); wall.side = THREE.DoubleSide;
+  const cabFloor = grime(PT(0x4a1812, 1.2, 1.6), 'floor', 99, D, 0.45), bedWood = texMat('ash', 0xc9955a, 1, 1, { roughness: 0.5 }), bedWoodD = texMat('ash', 0x9a6a3a, 1, 1);
   const hemi = new THREE.HemisphereLight(0xdde7f0, 0x20262c, 0.25); scene.add(hemi);
   scene.environment = roomEnv();
   const fill = new THREE.DirectionalLight(0xb8c8d8, 0.2); fill.position.set(1, 3, 5); scene.add(fill);
@@ -278,9 +395,14 @@ function cabins() {
       m.add(box(0.7, 0.05, 0.7, M(0xe9eef3), -0.3, 0.03, -0.55), box(0.04, 1.2, 0.04, M(0xb0b6ba), -0.3, 0.6, -0.85), box(0.45, 0.12, 0.3, M(0xe9eef3), 0.45, 0.7, -0.85));
       continue;
     }
-    m.add(box(0.75, 0.3, 1.7, bedWood, -0.42, 0.15, -0.15), box(0.7, 0.1, 1.6, M(0x4b6a8a), -0.42, 0.35, -0.15), box(0.35, 0.07, 0.28, M(0xf2efe8), -0.42, 0.43, -0.8));
-    m.add(box(0.45, 1.1, 0.4, M(0x8e9aa3), 0.55, 0.55, 0.6)); // dolap
-    m.add(box(0.5, 0.05, 0.45, M(0x7a5634), 0.45, 0.68, -0.8));
+    // gömme ranza: ahşap kasa, 2 çekmece, beyaz çarşaf, desenli battaniye, yastık
+    m.add(box(0.78, 0.32, 1.72, bedWood, -0.42, 0.16, -0.15), box(0.82, 0.04, 1.76, bedWoodD, -0.42, 0.34, -0.15));
+    for (let i = 0; i < 2; i++) m.add(box(0.02, 0.12, 0.6, bedWoodD, -0.02, 0.17, -0.55 + i * 0.75));
+    m.add(box(0.72, 0.08, 1.64, M(0xf0ede6, { roughness: 0.9 }), -0.42, 0.4, -0.15), box(0.74, 0.04, 1.2, texMat('cloth', [0x3b4f80, 0x5a4a3a, 0x3a5a4a, 0x6a3030, 0x404a5a][Object.keys(decor).indexOf(who)], 2, 3, { roughness: 0.95 }), -0.42, 0.45, 0.05));
+    m.add(box(0.4, 0.08, 0.28, M(0xf6f4ef, { roughness: 0.95 }), -0.42, 0.48, -0.8));
+    porthole(m, -0.42, 1.05, -D / 2 + 0.06, 0.12, 0, 0x1f4a3a);
+    m.add(box(0.45, 1.15, 0.42, bedWoodD, 0.58, 0.58, 0.62), box(0.02, 1.0, 0.36, bedWood, 0.355, 0.58, 0.62)); // ahşap dolap
+    m.add(box(0.5, 0.04, 0.4, bedWood, 0.48, 0.68, -0.6), box(0.04, 0.66, 0.36, bedWoodD, 0.7, 0.34, -0.6));
     decor[who](m);
     const nm = label(NAMES[who], 0.9, 0.18); nm.position.set(0, H - 0.18, -D / 2 + 0.06); m.add(nm);
     beds[who] = new THREE.Vector3(-0.42 + cx * CW, cy * (H + 0.12) + 0.4, -0.15);
@@ -342,42 +464,81 @@ function mess() {
 }
 
 // ---------- Makine dairesi ----------
+// Fotoğraftaki gibi: her yer beyaz boyalı, tavana yakın boru demetleri, ortada silindir kapakları sıralı ana makine,
+// etrafında beyaz korkuluklu ızgara yürüme yolu, mavi pompa motorları, gri basınç tankı, floresan lambalar.
 function engine() {
-  const W = 5.4, D = 3.2, H = 2.2, R = shell(W, D, H, { floor: 0x8a9196, wall: 0xc4ccc8, floorTex: 'metal', dirt: 1.0 });
+  const W = 5.4, D = 3.2, H = 2.2, R = shell(W, D, H, { floor: 0x4a1c16, wall: 0xe8ebe9, floorTex: 'paint', dirt: 0.8 });
   const { scene, g } = R;
-  const green = texMat('paint', 0x5f7a6a, 2, 1, { metalness: 0.5 }), steel = texMat('metal', 0xaab2b8, 1, 1, { metalness: 0.8 });
-  // ana makine (durgun — gemi hacizli)
-  g.add(box(2.2, 0.9, 1.0, green, -1.2, 0.45, -0.4));
-  for (let i = 0; i < 6; i++) g.add(cyl(0.13, 0.25, steel, -2.0 + i * 0.32, 1.02, -0.4, 12));
-  g.add(box(2.2, 0.08, 0.1, M(0xd9a520), -1.2, 0.6, 0.12)); // sarı uyarı şeridi
-  // jeneratör (çalışınca titrer, volan döner)
+  const white = PT(0xeef0ee, 2, 1, { roughness: 0.4 }), grey = PT(0x8e9498, 1, 1, { roughness: 0.45, metalness: 0.4 }),
+    greyD = PT(0x6c7276, 1, 1, { metalness: 0.45 }), blue = PT(0x1f4f9a, 1, 1, { roughness: 0.35, metalness: 0.4 }),
+    insul = texMat('cloth', 0xc9cdd0, 4, 1, { roughness: 0.9 }), red = PT(0xb02a22), steelPlate = MT(0x9aa2a6, 2, 1, { roughness: 0.5 });
+  // ana makine: kaide, blok, 6 silindir kapağı, egzoz manifoldu (durgun — gemi hacizli)
+  const me = new THREE.Group(); me.position.set(-1.05, 0, -0.45); g.add(me);
+  me.add(box(2.5, 0.25, 1.0, greyD, 0, 0.125, 0), box(2.3, 0.55, 0.8, grey, 0, 0.52, 0));
+  for (let i = 0; i < 6; i++) {
+    const x = -0.95 + i * 0.38, hd = new THREE.Group(); hd.position.set(x, 0.8, 0); me.add(hd);
+    hd.add(box(0.32, 0.22, 0.6, grey, 0, 0.11, 0)); const cap = cyl(0.13, 0.08, greyD, 0, 0.26, 0, 16); hd.add(cap);
+    hd.add(box(0.06, 0.06, 0.06, MT(0x3a3e42), 0, 0.32, 0)); hd.add(box(0.2, 0.04, 0.04, red, 0, 0.18, 0.31));
+  }
+  pipe(me, new THREE.Vector3(-1.2, 1.25, -0.25), new THREE.Vector3(1.2, 1.25, -0.25), 0.11, insul, 14);
+  for (let i = 0; i < 6; i++) pipe(me, new THREE.Vector3(-0.95 + i * 0.38, 1.0, -0.2), new THREE.Vector3(-0.95 + i * 0.38, 1.2, -0.25), 0.05, insul);
+  // yürüme yolu (ızgara saç) + beyaz korkuluk
+  g.add(box(W - 0.4, 0.04, 0.55, steelPlate, 0, 0.02, 0.55));
+  railing(g, [[-2.5, 0.25], [0.3, 0.25]], 0.04, 0.55, white);
+  railing(g, [[0.3, 0.25], [0.3, -0.95]], 0.04, 0.55, white);
+  // jeneratör (çalışınca titrer, volan döner): mavi motor + gri alternatör
   const gen = new THREE.Group(); gen.position.set(1.4, 0, -0.6); g.add(gen);
-  gen.add(box(1.2, 0.6, 0.6, M(0x2f4f7a, { metalness: 0.4 }), 0, 0.3, 0));
-  const fly = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.08, 20), steel); fly.rotation.z = Math.PI / 2; fly.position.set(0.66, 0.35, 0); gen.add(fly);
-  fly.add(box(0.09, 0.5, 0.06, M(0xc8643b), 0, 0, 0)).rotation.set(0, 0, 0);
-  const genLed = box(0.08, 0.08, 0.02, new THREE.MeshBasicMaterial({ color: 0x441111 }), -0.4, 0.5, 0.31); gen.add(genLed);
-  // yakıt tankı ve seviye göstergesi
-  g.add(box(0.7, 1.7, 0.6, M(0x7c2a20), 2.25, 0.85, -1.1));
-  const fuel = box(0.06, 1, 0.02, new THREE.MeshBasicMaterial({ color: 0xe0a943 }), 1.88, 0, -0.95); g.add(fuel);
-  // borular
-  for (const [y, z, c] of [[1.7, -1.5, 0x9a2e2e], [1.85, -1.45, 0x2f6fb3], [1.55, -1.5, 0xd9dcd6]]) { const p = cyl(0.06, W - 0.3, M(c), 0, y, z, 10); p.rotation.z = Math.PI / 2; g.add(p); }
+  gen.add(box(1.3, 0.14, 0.62, greyD, 0, 0.07, 0));
+  const mot = cyl(0.24, 0.7, blue, -0.25, 0.4, 0, 20); mot.rotation.z = Math.PI / 2; gen.add(mot);
+  for (let i = 0; i < 6; i++) { const fin = new THREE.Mesh(new THREE.TorusGeometry(0.245, 0.015, 6, 20), blue); fin.rotation.y = Math.PI / 2; fin.position.set(-0.52 + i * 0.1, 0.4, 0); gen.add(fin); }
+  gen.add(box(0.42, 0.44, 0.5, grey, 0.35, 0.36, 0));
+  const fly = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.07, 22), MT(0xaab2b8, 1, 1, { metalness: 0.85 })); fly.rotation.z = Math.PI / 2; fly.position.set(0.62, 0.38, 0); gen.add(fly);
+  fly.add(box(0.08, 0.46, 0.06, PT(0xc8643b), 0, 0, 0));
+  const genLed = box(0.07, 0.07, 0.02, new THREE.MeshBasicMaterial({ color: 0x441111 }), 0.35, 0.5, 0.26); gen.add(genLed);
+  // pompa motorları (mavi) ve vanalar
+  for (const [x, z] of [[-2.2, 1.05], [2.15, 0.75]]) {
+    const pm = new THREE.Group(); pm.position.set(x, 0, z); g.add(pm);
+    pm.add(box(0.5, 0.1, 0.32, greyD, 0, 0.05, 0)); const pmot = cyl(0.12, 0.36, blue, 0, 0.42, 0, 16); pm.add(pmot); pm.add(box(0.22, 0.16, 0.22, grey, 0, 0.18, 0));
+    const vw = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.012, 6, 16), red); vw.position.set(0.18, 0.5, 0.12); pm.add(vw);
+  }
+  // basınç tankı (gri-yeşil, kubbeli) = günlük yakıt tankı, seviye göstergesiyle
+  const vess = new THREE.Group(); vess.position.set(2.25, 0, -1.05); g.add(vess);
+  const vm = PT(0x7d8a82, 1, 2, { roughness: 0.4, metalness: 0.4 });
+  vess.add(cyl(0.32, 1.5, vm, 0, 0.95, 0, 24)); const dome = new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), vm); dome.position.y = 1.7; vess.add(dome);
+  for (const y of [0.5, 1.4]) { const band = new THREE.Mesh(new THREE.TorusGeometry(0.325, 0.025, 6, 24), white); band.rotation.x = Math.PI / 2; band.position.y = y; vess.add(band); }
+  vess.add(box(0.5, 0.2, 0.5, greyD, 0, 0.1, 0));
+  const fuel = box(0.05, 1, 0.02, new THREE.MeshBasicMaterial({ color: 0xe0a943 }), 1.9, 0, -0.78); g.add(fuel);
+  g.add(box(0.09, 1.25, 0.03, M(0x1d2328), 1.9, 0.72, -0.79));
+  // boru demetleri: arka duvar boyunca beyaz kalın borular (dirsekli), kırmızı yangın hattı, gri izoleli dikey borular
+  pipeRun(g, [new THREE.Vector3(-W / 2 + 0.3, 1.9, -D / 2 + 0.2), new THREE.Vector3(1.0, 1.9, -D / 2 + 0.2), new THREE.Vector3(1.0, 1.1, -D / 2 + 0.2), new THREE.Vector3(1.0, 1.1, -0.9)], 0.07, white);
+  pipeRun(g, [new THREE.Vector3(-W / 2 + 0.3, 1.72, -D / 2 + 0.16), new THREE.Vector3(W / 2 - 0.3, 1.72, -D / 2 + 0.16)], 0.045, white);
+  pipeRun(g, [new THREE.Vector3(-W / 2 + 0.3, 2.02, -D / 2 + 0.3), new THREE.Vector3(W / 2 - 0.3, 2.02, -D / 2 + 0.3)], 0.05, red);
+  pipeRun(g, [new THREE.Vector3(-W / 2 + 0.25, 2.1, -0.6), new THREE.Vector3(-W / 2 + 0.25, 0.3, -0.6), new THREE.Vector3(-1.9, 0.3, -0.6)], 0.08, insul);
+  pipeRun(g, [new THREE.Vector3(-W / 2 + 0.25, 2.1, 0.2), new THREE.Vector3(-W / 2 + 0.25, 0.6, 0.2), new THREE.Vector3(-2.0, 0.6, 0.6), new THREE.Vector3(-2.0, 0.42, 1.05)], 0.06, white);
+  pipeRun(g, [new THREE.Vector3(W / 2 - 0.25, 2.1, 0.75), new THREE.Vector3(W / 2 - 0.25, 0.42, 0.75), new THREE.Vector3(2.15, 0.42, 0.75)], 0.06, white);
+  for (const x of [-1.6, -0.2, 1.4]) pipe(g, new THREE.Vector3(x, 1.72, -D / 2 + 0.16), new THREE.Vector3(x, 2.2, -D / 2 + 0.16), 0.03, greyD);
+  for (const [x, y] of [[-0.6, 1.9], [0.4, 1.72]]) { const vw = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.014, 6, 16), red); vw.position.set(x, y, -D / 2 + 0.32); g.add(vw); }
+  // elektrik panoları (açık gri) ve uyarı levhaları
+  for (let i = 0; i < 3; i++) { g.add(box(0.06, 0.55, 0.42, PT(0xd8dcda), -W / 2 + 0.09, 1.1, 0.75 - i * 0.48)); g.add(box(0.01, 0.06, 0.06, new THREE.MeshBasicMaterial({ color: i === 1 ? 0x2bd17e : 0xd93a2a }), -W / 2 + 0.125, 1.25, 0.65 - i * 0.48)); }
+  const lamps = [fluor(g, -1.6, H - 0.1, -D / 2 + 0.45, 0.8), fluor(g, 0.6, H - 0.1, -D / 2 + 0.45, 0.8), fluor(g, 1.9, H - 0.1, 0.4, 0.8, Math.PI / 2)];
   // tezgâh ve el feneri
-  g.add(box(1.1, 0.06, 0.5, M(0x6b5a48), -2.0, 0.75, 1.0), box(0.06, 0.72, 0.45, M(0x2b3138), -2.5, 0.37, 1.0));
+  g.add(box(1.0, 0.06, 0.45, WD(0x6b5a48), -1.6, 0.78, 1.25), box(0.06, 0.75, 0.4, greyD, -2.05, 0.38, 1.25));
   const torch = new THREE.SpotLight(0xfff2cc, 0, 6, 0.5, 0.6, 1.5); torch.position.set(1.6, 1.5, 0.6); torch.target.position.set(1.4, 0.3, -0.6); scene.add(torch, torch.target);
   return {
     scene, cam: rig(V(0, 0.9, 0), 7.0, 0.62, 0.28, 5.4),
-    spots: { gen: V(1.4, 1.0, -0.2), tank: V(2.25, 1.9, -1.1) },
-    idle: { riza: V(0.3, 0, 0.5) },
-    work: { gen: V(1.3, 0, 0.2) },
+    spots: { gen: V(1.4, 1.0, -0.2), tank: V(2.25, 2.0, -1.05) },
+    idle: { riza: V(0.6, 0, 0.55) },
+    work: { gen: V(1.3, 0, 0.15) },
     face: { riza: Math.PI },
     workFace: { gen: Math.PI },
     update(t, s, k, dt, busy) {
       R.lights(k, t);
+      for (const lm of lamps) lm.emissiveIntensity = k * 1.4;
       const on = s && s.gen === 'on';
       fly.rotation.x += on ? dt * 18 : 0;
       gen.position.y = on ? Math.sin(t * 60) * 0.006 : 0;
       genLed.material.color.setHex(on ? 0x3cff7a : 0x441111);
-      const f = s ? s.res.u / 100 : 0.5; fuel.scale.y = Math.max(0.02, f * 1.5); fuel.position.y = 0.1 + f * 0.75;
+      const f = s ? s.res.u / 100 : 0.5; fuel.scale.y = Math.max(0.02, f * 1.2); fuel.position.y = 0.12 + f * 0.6;
       torch.intensity = busy && !on ? 8 : 0;
     }
   };
@@ -385,13 +546,23 @@ function engine() {
 
 // ---------- Ambar ----------
 function hold(cargo) {
-  const W = 4.6, D = 3.6, H = 2.8, R = shell(W, D, H, { floor: 0x6a5a4a, wall: 0x8a6a52, ceil: false, floorTex: 'metal', dirt: 0.9 });
+  // Fotoğraftaki gibi: uzun açık ambar, paslı kırmızı yan duvarlar (dikey postalarla), paslı tank üstü saçı ve
+  // enine kaynak dikişleri, üstte turuncu-kırmızı mezarna kenarı, yukarıdan gün ışığı
+  const W = 4.6, D = 3.6, H = 2.8, R = shell(W, D, H, { floor: 0x4e3624, wall: 0x5e2a1e, ceil: false, floorTex: 'metal', wallTex: 'paint', dirt: 1.0 });
   const { scene, g } = R;
-  // pas lekeli duvarlar, merdiven, yukarıda açık ambar ağzı ışığı
-  for (let i = 0; i < 6; i++) g.add(box(0.04, H, 0.05, M(0x4a3e34), -W / 2 + 0.6 + i * 0.7, H / 2, -D / 2 + 0.06));
-  for (let i = 0; i < 8; i++) g.add(box(0.5, 0.03, 0.04, M(0x9aa3a9), -W / 2 + 0.35, 0.3 + i * 0.32, -D / 2 + 0.12));
-  const sky = new THREE.DirectionalLight(0xdfe9f2, 1.4); sky.position.set(0, 8, 0); scene.add(sky);
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.6, H, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xdfe9f2, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide }));
+  const rustW = grime(PT(0x52261a, 1, 2, { roughness: 0.85 }), 'wall', W, D, 1.0), seam = PT(0x4a2a1c, 1, 1, { roughness: 0.9 });
+  for (let i = 0; i < 6; i++) g.add(box(0.06, H, 0.08, rustW, -W / 2 + 0.6 + i * 0.7, H / 2, -D / 2 + 0.08));
+  for (let i = 0; i < 4; i++) { g.add(box(0.08, H, 0.06, rustW, -W / 2 + 0.08, H / 2, -D / 2 + 0.6 + i * 0.8)); g.add(box(0.08, H, 0.06, rustW, W / 2 - 0.08, H / 2, -D / 2 + 0.6 + i * 0.8)); }
+  for (let i = 0; i < 5; i++) g.add(box(W - 0.2, 0.025, 0.05, seam, 0, 0.012, -D / 2 + 0.4 + i * 0.75));
+  g.add(box(0.05, 0.025, D - 0.2, seam, -0.6, 0.012, 0), box(0.05, 0.025, D - 0.2, seam, 1.0, 0.012, 0));
+  // üst mezarna kenarı (turuncu-kırmızı), dikey merdiven
+  const coam = PT(0xc0502e, 2, 1, { roughness: 0.6 });
+  g.add(box(W, 0.14, 0.2, coam, 0, H, -D / 2 + 0.1), box(0.2, 0.14, D, coam, -W / 2 + 0.1, H, 0), box(0.2, 0.14, D, coam, W / 2 - 0.1, H, 0));
+  const lad = PT(0x6a6e72, 1, 1, { metalness: 0.5 });
+  g.add(box(0.04, H, 0.04, lad, -W / 2 + 0.18, H / 2, -D / 2 + 0.35), box(0.04, H, 0.04, lad, -W / 2 + 0.58, H / 2, -D / 2 + 0.35));
+  for (let i = 0; i < 9; i++) g.add(box(0.4, 0.03, 0.03, lad, -W / 2 + 0.38, 0.25 + i * 0.3, -D / 2 + 0.35));
+  const sky = new THREE.DirectionalLight(0xdfe9f2, 1.6); sky.position.set(0.5, 8, 1); scene.add(sky);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.7, H, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xdfe9f2, transparent: true, opacity: 0.05, depthWrite: false, side: THREE.DoubleSide }));
   shaft.position.set(0.3, H / 2, -0.2); g.add(shaft);
   const c = new THREE.Group(); g.add(c);
   const r = (a, b) => a + Math.random() * (b - a);
