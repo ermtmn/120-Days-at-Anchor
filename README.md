@@ -83,6 +83,6 @@ npm run serve        # tarayıcıda http://localhost:8080
 npm run simulate     # denge testi (Node gerekir)
 ```
 
-## Sıradaki adımlar (Faz 4 — içerik)
+## Sıradaki adımlar
 
 1. Faz 5: ilk 3 gün rehberli eğitim, ses cilası · Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
