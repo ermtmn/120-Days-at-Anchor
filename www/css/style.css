@@ -264,3 +264,42 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .av img.ph { position: absolute; inset: 5px; width: calc(100% - 10px); height: calc(100% - 10px); border-radius: 50%; object-fit: cover; }
 .who > b { position: relative; overflow: hidden; } .who > b img.ph { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 .row > .av { width: 64px; height: 64px; flex: none; }
+
+/* Mürettebat kartları */
+.crewhint { color: var(--mute); font-size: 13px; margin: 0 2px 10px; line-height: 1.4; }
+.ccard { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 12px 14px; margin-bottom: 10px; }
+.ccard.gone { display: flex; gap: 12px; align-items: center; opacity: .45; }
+.ctop { display: flex; gap: 12px; align-items: center; }
+.cph { position: relative; width: 68px; height: 68px; flex: none; }
+.cph svg.ring { position: absolute; inset: 0; transform: rotate(-90deg); }
+.cph b { position: absolute; inset: 5px; border-radius: 50%; background: var(--bg2); display: grid; place-items: center; font-size: 22px; }
+.cph img.ph { position: absolute; inset: 5px; width: calc(100% - 10px); height: calc(100% - 10px); border-radius: 50%; object-fit: cover; }
+.ccard.gone .cph b, .ccard.gone .cph img.ph { inset: 0; width: 100%; height: 100%; }
+.ctop strong { font-size: 18px; display: block; } .ctop small { color: var(--mute); font-size: 13px; }
+.cmeta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.cmeta .mood { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: rgba(111,167,204,.16); color: #a9cde6; }
+.md-hopeful .mood { background: rgba(90,190,130,.16); color: #8fe0b0; } .md-tense .mood { background: rgba(232,170,60,.16); color: #f0c36e; }
+.md-angry .mood, .md-sick .mood { background: rgba(214,92,72,.18); color: #f0a898; }
+.cmeta .where { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; color: var(--mute); } .cmeta .where .ic { width: 13px; height: 13px; }
+.sbars { margin-top: 10px; display: grid; gap: 6px; }
+.sbar { display: grid; grid-template-columns: 18px 56px 1fr 26px; align-items: center; gap: 6px; font-size: 13px; color: #c7d6e2; }
+.sbar .ic { width: 16px; height: 16px; color: #8fb0c8; } .sbar em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; color: var(--mute); }
+.sbar .mb { height: 7px; border-radius: 4px; background: #1b2e40; overflow: hidden; } .sbar .mb i { display: block; height: 100%; border-radius: 4px; }
+.bio { margin: 12px 0 6px; font-size: 14.5px; line-height: 1.45; color: #dbe6ee; }
+.help { list-style: none; padding: 0; margin: 0 0 4px; display: grid; gap: 4px; }
+.help li { display: flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--mute); } .help .ic { width: 14px; height: 14px; flex: none; }
+.cfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+.need { font-size: 12.5px; color: var(--mute); } .need b { color: #dbe6ee; font-weight: 600; }
+.talkb { display: inline-flex; align-items: center; gap: 6px; background: var(--brass); color: #1a1406; border: 0; border-radius: 999px; padding: 9px 16px; font-weight: 800; font-size: 14px; flex: none; }
+.talkb .ic { width: 16px; height: 16px; } .talkd { font-size: 12px; color: var(--mute); flex: none; }
+.topics { display: grid; gap: 8px; margin-top: 10px; }
+.topic { text-align: left; background: #12202d; border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; color: inherit; display: grid; gap: 2px; }
+.topic b { font-size: 15px; } .topic small { color: var(--mute); font-size: 12.5px; } .topic:disabled { opacity: .4; }
+.fxs { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.fx { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 700; } .fx .ic { width: 13px; height: 13px; }
+.fx.pos { color: #8fe0b0; } .fx.neg { color: #f0a898; }
+.reply { display: flex; gap: 10px; margin-top: 12px; background: #f3ead8; color: #2b2418; border-radius: 16px; padding: 10px 12px; }
+.reply p { margin: 0; font-size: 15px; line-height: 1.4; font-style: italic; }
+.rph { position: relative; width: 40px; height: 40px; flex: none; } .rph b { position: absolute; inset: 0; border-radius: 50%; background: #dccfb4; display: grid; place-items: center; }
+.rph img.ph { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; z-index: 1; }
+.reply .fx.pos { color: #217a4a; } .reply .fx.neg { color: #b23a2a; }

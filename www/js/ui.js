@@ -7,7 +7,7 @@ import { icon } from './icons.js';
 import { createScene, diagRead, diagClear } from './scene.js';
 import * as Audio from './audio.js';
 
-const VERSION = '0.12.0 (3D prototip)';
+const VERSION = '0.13.0 (3D prototip)';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -347,17 +347,49 @@ function meter(ic, v) {
   const col = v < 25 ? 'var(--bad)' : v < 50 ? 'var(--warn)' : 'var(--ok)';
   return `<div class="meter">${icon(ic)}<div class="mb"><i style="width:${v}%;background:${col}"></i></div><em>${Math.round(v)}</em></div>`;
 }
+// ---------- Mürettebat: kartlar + birebir konuşma ----------
+let crewOpen = null, talkOpen = null, talkRes = null;
+function fxChips(fx) {
+  const out = [];
+  if (fx.f) out.push([`f`, fx.f]);
+  for (const [k, ic] of [['t', 'trust'], ['mo', 'm'], ['hp', 'health']]) if (fx[k]) for (const v of Object.values(fx[k])) out.push([ic, v]);
+  return out.map(([ic, v]) => `<span class="fx ${v < 0 ? 'neg' : 'pos'}">${icon(ic)}${v > 0 ? '+' : ''}${Math.round(v * 10) / 10}</span>`).join('');
+}
+function statBar(ic, label, v) {
+  const col = v < 25 ? 'var(--bad)' : v < 50 ? 'var(--warn)' : 'var(--ok)';
+  return `<div class="sbar">${icon(ic)}<span>${label}</span><div class="mb"><i style="width:${v}%;background:${col}"></i></div><em>${Math.round(v)}</em></div>`;
+}
 function crewView() {
   const t = T();
-  return E.CREW.map(id => {
+  const cards = E.CREW.map(id => {
     const p = S.crew[id], [name, role] = t.crew[id];
-    const job = S.jobs.find(j => JOBS[j.id].who === id);
-    return `<div class="row" style="${p.onboard ? '' : 'opacity:.45'}">
-      <div class="av">${ring(p.onboard ? p.trust : 0)}<b>${name[0]}</b><img class="ph" src="img/crew/${id}.jpg" alt="" onerror="this.remove()"></div>
-      <div class="grow"><strong>${name}</strong><small>${p.onboard ? role + (job ? ' · ' + t.jobs[job.id][0] : '') : t.leftTag}</small>
-      ${p.onboard ? `<div class="meters">${meter('trust', p.trust)}${meter('m', p.morale)}${meter('health', p.health)}</div>` : ''}</div></div>`;
-  }).join('') + `<div class="chips" style="justify-content:center;margin-top:6px;color:var(--mute)">
-      <span class="chip">${icon('trust')}${t.trust}</span><span class="chip">${icon('m')}${t.morale}</span><span class="chip">${icon('health')}${t.health}</span></div>`;
+    const ph = `<img class="ph" src="img/crew/${id}.jpg" alt="" onerror="this.remove()">`;
+    if (!p.onboard) return `<div class="ccard gone"><div class="cph"><b>${name[0]}</b>${ph}</div><div class="grow"><strong>${name}</strong><small>${role} · ${t.leftTag}</small></div></div>`;
+    const md = E.mood(p), job = S.jobs.find(j => JOBS[j.id].who === id);
+    const loc = scene ? t.locs[scene.locOfCrew(id)] || '' : '';
+    const where = job ? `${t.jobs[job.id][0]} · ${fmt(E.remaining(job, now()))}` : loc;
+    const need = p.health < 40 ? 'health' : p.trust < 40 ? 'trust' : p.morale < 40 ? 'morale' : 'none';
+    const can = E.canTalk(S, id), open = crewOpen === id;
+    const res = talkRes && talkRes.id === id ? talkRes : null;
+    const reply = res ? t.replies[id][res.topic][res.warm && (res.topic !== 'ask' || ['hopeful', 'tired'].includes(res.mood)) ? 0 : 1] : '';
+    const topics = talkOpen === id ? `<div class="topics">${E.TALK_TOPICS.map(tp => {
+        const fx = E.talkPreview(S, id, tp), dis = tp === 'share' && S.res.f < 2;
+        return `<button class="topic" data-topic="${tp}" data-who="${id}" ${dis ? 'disabled' : ''}><b>${t.topics[tp][0]}</b><small>${t.topics[tp][1]}</small><span class="fxs">${fxChips(fx)}</span></button>`;
+      }).join('')}</div>` : '';
+    const talkBtn = can === 'ok' ? `<button class="talkb" data-talk="${id}">${icon('chat')}${t.talkBtn}</button>`
+      : `<span class="talkd">${can === 'talked' ? t.talkDone : t.talkNight}</span>`;
+    return `<div class="ccard ${open ? 'open' : ''} md-${md}" data-open="${id}">
+      <div class="ctop"><div class="cph">${ring(p.trust)}<b>${name[0]}</b>${ph}</div>
+        <div class="grow"><strong>${name}</strong><small>${role}</small>
+          <div class="cmeta"><span class="mood">${t.moods[md]}</span><span class="where">${icon('pin')}${esc(where)}</span></div></div></div>
+      <div class="sbars">${statBar('trust', t.trust, p.trust)}${statBar('m', t.morale, p.morale)}${statBar('health', t.health, p.health)}</div>
+      ${open ? `<p class="bio">${t.bios[id]}</p><ul class="help">${['trust', 'morale', 'health'].map(k => `<li>${icon(k === 'morale' ? 'm' : k)}${t.statHelp[k]}</li>`).join('')}</ul>` : ''}
+      ${res ? `<div class="reply"><div class="rph">${ph}<b>${name[0]}</b></div><div><p>${reply}</p><span class="fxs">${fxChips(res.fx)}</span></div></div>` : ''}
+      <div class="cfoot"><span class="need">${t.needL}: <b>${t.needs[need]}</b></span>${talkBtn}</div>
+      ${topics}
+    </div>`;
+  }).join('');
+  return `<p class="crewhint">${t.crewHint}</p>${cards}`;
 }
 function holdView() {
   const t = T(), P = S.pantry || {}, n = E.onboard(S).length + 1;
@@ -402,6 +434,7 @@ function logView() {
   if (!log.length) return html + `<p class="empty">${t.logEmpty}</p>`;
   for (const e of [...log].reverse()) {
     if (e.day !== lastDay) { html += `<div class="logday">${t.day} ${e.day}</div>`; lastDay = e.day; }
+    if (e.talk) { html += `<div class="logitem">${icon('chat')} ${t.crew[e.talk][0]} · <b>${t.topics[e.topic][0]}</b></div>`; continue; }
     if (e.quest) { html += `<div class="logitem">✓ ${t.quests[e.quest]}</div>`; continue; }
     if (e.ration) { html += `<div class="logitem">${t.rationLog}: <b>${t[e.ration][0]}</b></div>`; continue; }
     if (e.job) { if (e.done) html += `<div class="logitem">${t.jobDone[e.job]}</div>`; continue; }
@@ -426,6 +459,15 @@ function settingsView() {
     <button class="cta ghost danger" id="restart">${confirmRestart ? t.restartQ : t.restart}</button>`;
 }
 function bindTab() {
+  app.querySelectorAll('[data-open]').forEach(c => c.onclick = e => {
+    if (e.target.closest('button')) return;
+    crewOpen = crewOpen === c.dataset.open ? null : c.dataset.open; haptic(); render();
+  });
+  app.querySelectorAll('[data-talk]').forEach(b => b.onclick = () => { talkOpen = talkOpen === b.dataset.talk ? null : b.dataset.talk; talkRes = null; haptic(); render(); });
+  app.querySelectorAll('[data-topic]').forEach(b => b.onclick = () => {
+    const id = b.dataset.who, r = E.talk(S, id, b.dataset.topic); if (!r) return;
+    talkRes = { id, topic: b.dataset.topic, ...r }; talkOpen = null; E.save(S); haptic(); render();
+  });
   app.querySelectorAll('[data-claim]').forEach(b => b.onclick = () => { if (E.claimQuest(S, b.dataset.claim)) { E.save(S); haptic(); render(); } });
   if (tab !== 'settings') return;
   const dc = $('#diagclr'); if (dc) dc.onclick = () => { diagClear(); render(); };

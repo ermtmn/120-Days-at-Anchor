@@ -99,11 +99,13 @@ export const QUESTS = {
   d_engine:  { kind: 'daily',  metric: 'v_engine',  goal: 1, fx: { u: 1 } },
   d_bridge:  { kind: 'daily',  metric: 'v_bridge',  goal: 1, fx: { m: 1, t: { deniz: 2 } } },
   d_mess:    { kind: 'daily',  metric: 'v_mess',    goal: 1, fx: { t: { yasar: 3 } } },
+  d_talk:    { kind: 'daily',  metric: 'talk',      goal: 2, fx: { m: 2 } },
   w_jobs:    { kind: 'weekly', metric: 'jobDone',   goal: 6, fx: { f: 5 } },
   w_cards:   { kind: 'weekly', metric: 'cards',     goal: 10, fx: { t: { all: 3 }, m: 3 } },
   w_gen:     { kind: 'weekly', metric: 'genEnd',    goal: 5, fx: { u: 6 } },
   w_fish:    { kind: 'weekly', metric: 'fish',      goal: 3, fx: { m: 5, mo: { levan: 6 } } },
-  w_equal:   { kind: 'weekly', metric: 'equal',     goal: 5, fx: { t: { all: 4 } } }
+  w_equal:   { kind: 'weekly', metric: 'equal',     goal: 5, fx: { t: { all: 4 } } },
+  w_talk:    { kind: 'weekly', metric: 'talk',      goal: 12, fx: { t: { all: 3 }, m: 2 } }
 };
 function rollQuests(s) {
   if (!s.quests) s.quests = { daily: [], weekly: [], week: 0 };
@@ -136,6 +138,45 @@ export function claimQuest(s, id) {
 export function claimable(s) { return s.quests ? [...s.quests.daily, ...s.quests.weekly].filter(q => !q.claimed && questDone(q)).length : 0; }
 // Oyuncunun gemide gezdiği bölümler (görevler için)
 export function visit(s, loc) { if (s.phase === 'day' || s.phase === 'evening') qbump(s, 'v_' + loc); }
+// ---------- Birebir konuşma ----------
+// Her mürettebatla günde bir kez konuşulur. Konu seçimi küçük ama kalıcı etkiler bırakır.
+//  ask: halini sor (moral) · family: ailesini/geçmişini sor (güven; güven düşükse az işe yarar)
+//  promise: söz ver (hemen güven, ama tekrarlanan sözler ters teper) · share: kendi payından ver (yiyecek → moral+sağlık)
+export const TALK_TOPICS = ['ask', 'family', 'promise', 'share'];
+export function canTalk(s, id) {
+  const p = s.crew[id];
+  if (!p || !p.onboard) return 'gone';
+  if (s.phase !== 'day' && s.phase !== 'evening') return 'night';
+  if ((s.talks || {})[id] === s.day) return 'talked';
+  return 'ok';
+}
+export function mood(p) {
+  const v = p.morale * 0.5 + p.trust * 0.5;
+  return p.health < 35 ? 'sick' : v >= 65 ? 'hopeful' : v >= 45 ? 'tired' : v >= 28 ? 'tense' : 'angry';
+}
+export function talkPreview(s, id, topic) {
+  const p = s.crew[id], promises = (s.promises || {})[id] || 0;
+  switch (topic) {
+    case 'ask': return { mo: { [id]: 4 }, t: { [id]: 1 } };
+    case 'family': return p.trust >= 40 ? { t: { [id]: 4 }, mo: { [id]: 2 } } : { t: { [id]: 1 } };
+    case 'promise': return promises >= 2 ? { t: { [id]: -3 }, mo: { [id]: -2 } } : { t: { [id]: 6 - promises * 2 } };
+    case 'share': return { f: -1.5, mo: { [id]: 5 }, hp: { [id]: 4 } };
+  }
+  return {};
+}
+export function talk(s, id, topic) {
+  if (canTalk(s, id) !== 'ok' || !TALK_TOPICS.includes(topic)) return null;
+  if (topic === 'share' && s.res.f < 2) return null;
+  const p = s.crew[id], before = mood(p), fx = talkPreview(s, id, topic);
+  const warm = topic === 'family' ? p.trust >= 40 : topic === 'promise' ? ((s.promises || {})[id] || 0) < 2 : true;
+  applyFx(s, fx);
+  if (topic === 'promise') { s.promises = s.promises || {}; s.promises[id] = (s.promises[id] || 0) + 1; }
+  s.talks = s.talks || {}; s.talks[id] = s.day;
+  qbump(s, 'talk');
+  s.log.push({ day: s.day, talk: id, topic });
+  return { fx, warm, mood: before };
+}
+
 // Eski kayıtları yeni alanlarla tamamla
 export function migrate(s) {
   if (!s) return s;

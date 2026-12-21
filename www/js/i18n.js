@@ -48,10 +48,61 @@ export const STR = {
     questsTitle: 'Görevler', daily: 'Günlük', weekly: 'Haftalık', claim: 'Ödülü al', claimed: 'Alındı', weekN: n => `${n}. hafta`, resetDaily: 'Yarın sabah yenilenir', resetWeekly: d => `${d} gün sonra yenilenir`,
     quests: {
       d_cards: 'Bugün 2 olayı karara bağla', d_job: 'Bir iş başlat', d_fish: 'Levan balık tutsun', d_gen: 'Günü jeneratör açık bitir',
-      d_equal: 'Akşam yemeğini eşit paylaştır', d_rain: 'Yağmur suyu topla', d_engine: 'Makine dairesine in', d_bridge: 'Köprüüstüne çık', d_mess: 'Salona uğra',
-      w_jobs: 'Bu hafta 6 iş tamamla', w_cards: 'Bu hafta 10 olayı karara bağla', w_gen: '5 günü jeneratör açık bitir', w_fish: '3 kez balık tut', w_equal: '5 akşam eşit pay dağıt'
+      d_equal: 'Akşam yemeğini eşit paylaştır', d_rain: 'Yağmur suyu topla', d_engine: 'Makine dairesine in', d_bridge: 'Köprüüstüne çık', d_mess: 'Salona uğra', d_talk: 'İki kişiyle birebir konuş',
+      w_jobs: 'Bu hafta 6 iş tamamla', w_cards: 'Bu hafta 10 olayı karara bağla', w_gen: '5 günü jeneratör açık bitir', w_fish: '3 kez balık tut', w_equal: '5 akşam eşit pay dağıt', w_talk: 'Bu hafta 12 birebir konuşma yap'
     },
-    records: 'Kayıtlar', diag: 'Tanılama', diagEmpty: 'Hata kaydı yok', diagClear: 'Temizle',
+    records: 'Kayıtlar', diag: 'Tanılama',
+    crewHint: 'Bir kişiye dokun: ne düşündüğünü gör, onunla konuş. Her biriyle günde bir kez konuşabilirsin.',
+    talkBtn: 'Konuş', talkDone: 'Bugün konuştunuz', talkNight: 'Herkes uyuyor', talkTitle: n => `${n} ile konuş`,
+    whereL: 'Şu an', doingL: 'Yaptığı iş', moodL: 'Ruh hâli', needL: 'İhtiyacı',
+    statHelp: { trust: 'Sana güveni. Çok düşerse gemiyi terk eder.', morale: 'Moral. Düşükse güveni de erir.', health: 'Sağlık. Sıfıra inerse tahliye gerekir.' },
+    moods: { hopeful: 'Umutlu', tired: 'Yorgun ama dayanıyor', tense: 'Gergin', angry: 'Öfkeli', sick: 'Hasta' },
+    needs: { health: 'Dinlenmeli, iyi beslenmeli', trust: 'Senden bir işaret bekliyor', morale: 'Moral bulmalı', none: 'Şimdilik iyi' },
+    topics: {
+      ask: ['Nasılsın?', 'Halini hatırını sor'],
+      family: ['Aileni anlat', 'Geçmişini, sevdiklerini sor'],
+      promise: ['Söz veriyorum', '"Maaşlar ödenecek, buradan çıkacağız"'],
+      share: ['Benim payımı al', 'Kendi yemeğinden ver']
+    },
+    bios: {
+      riza: '28 yıldır makinede. Gemiyi kendi evi gibi bilir. İzmir\'de bir kızı var, üniversiteye gidiyor.',
+      hamdi: 'Lostromo. Güvertenin düzeni ondan sorulur. Sert görünür ama mürettebatı bir arada tutan odur.',
+      yasar: 'Aşçı. Az malzemeyle mucize yaratır. Gemide en uzun süredir o var, herkesin derdini dinler.',
+      levan: 'Gürcü gemici. Batum\'da annesine para gönderiyor. Az konuşur, çok çalışır; iyi balık tutar.',
+      deniz: 'Stajyer. İlk gemisi bu. Telefonu elinden düşmez, dışarıdakilere haber ulaştırmaya çalışır.'
+    },
+    replies: {
+      riza: {
+        ask: ['"Dizlerim ağrıyor ama motor çalıştıkça ben de çalışırım, kaptan."', '"Nasıl olayım? Makineyi değil, bizi unuttular."'],
+        family: ['"Kızım dün mesaj attı, vizeleri bitmiş. Babası bir gemide hapis, ona söyleyemedim."', '"Ailem beni ilgilendirir, kaptan."'],
+        promise: ['"Senin sözüne güvenirim. Ama acele et."', '"Bu sözü üçüncü kez duyuyorum."'],
+        share: ['"Sen de aç kalma... Sağ ol kaptan."', '"Sağ ol."']
+      },
+      hamdi: {
+        ask: ['"Güverte tamam, çocuklar tamam. Sen kendine bak."', '"Bu iş böyle gitmez kaptan, çocuklar kaynıyor."'],
+        family: ['"Rize\'de üç çocuğum var. Büyük oğlan da denizci olacakmış, inadına."', '"Lafı dolandırma kaptan, ne diyeceksen de."'],
+        promise: ['"Tamam. Ama çocuklara ben söyleyeceğim, sen değil."', '"Söz söz... Karnımız sözle doymuyor."'],
+        share: ['"Bunu unutmam kaptan."', '"Peki."']
+      },
+      yasar: {
+        ask: ['"Çay demledim, iç bir bardak. Gerisini Allah kerim."', '"Kiler boşalıyor kaptan, ben ne pişireyim?"'],
+        family: ['"Hanım rahmetli oldu iki sene önce. Bu gemi benim evim artık."', '"Eski hikâyeler... başka zaman."'],
+        promise: ['"İnşallah evlat, inşallah."', '"Ben bu lafları çok gemide duydum."'],
+        share: ['"Sen yemezsen olmaz ama... peki, bir kaşık alayım."', '"Kendine ayır, kaptan."']
+      },
+      levan: {
+        ask: ['"İyi, kaptan. Balık iyi bugün, belki."', '"Para yok, ev yok. Ben nasıl iyi olayım?"'],
+        family: ['"Annem Batum\'da. Her ay para bekler. Bu ay... bilmiyor."', '"Benim işim, kaptan."'],
+        promise: ['"Peki. Ben bekliyorum."', '"Sen hep böyle diyorsun."'],
+        share: ['"Teşekkür. Gürcüce: madloba."', '"Tamam."']
+      },
+      deniz: {
+        ask: ['"İyiyim kaptan! Paylaşım yine çok okundu, biri yardım edecek bence."', '"Annemler beni dönmem için ikna etmeye çalışıyor..."'],
+        family: ['"Babam da denizciydi. Bu gemiye binmeme o karar verdi. Şimdi çok pişman."', '"Pek konuşmak istemiyorum, kusura bakmayın."'],
+        promise: ['"Size inanıyorum kaptan, gerçekten."', '"Hep aynı şeyi söylüyorsunuz ama hiçbir şey değişmiyor."'],
+        share: ['"Olmaz kaptan... ama çok açım, sağ olun."', '"Teşekkürler."']
+      }
+    }, diagEmpty: 'Hata kaydı yok', diagClear: 'Temizle',
     trust: 'Güven', morale: 'Moral', health: 'Sağlık', leftTag: 'Gemide değil',
     holdTitle: 'Kumanya', cargoLabel: 'Ambardaki yük', crewTitle: 'Mürettebat', aboard: 'gemide',
     logTitle: 'Kaptanın jurnali', logEmpty: 'Henüz bir karar yok.', rationLog: 'Akşam payı',
@@ -120,10 +171,61 @@ export const STR = {
     questsTitle: 'Tasks', daily: 'Daily', weekly: 'Weekly', claim: 'Claim', claimed: 'Claimed', weekN: n => `Week ${n}`, resetDaily: 'Resets tomorrow morning', resetWeekly: d => `Resets in ${d} days`,
     quests: {
       d_cards: 'Settle 2 events today', d_job: 'Start a job', d_fish: 'Have Levan go fishing', d_gen: 'End the day with the generator on',
-      d_equal: 'Share supper equally', d_rain: 'Collect rainwater', d_engine: 'Go down to the engine room', d_bridge: 'Go up to the bridge', d_mess: 'Drop by the mess',
-      w_jobs: 'Finish 6 jobs this week', w_cards: 'Settle 10 events this week', w_gen: 'End 5 days with the generator on', w_fish: 'Fish 3 times', w_equal: 'Share supper equally 5 evenings'
+      d_equal: 'Share supper equally', d_rain: 'Collect rainwater', d_engine: 'Go down to the engine room', d_bridge: 'Go up to the bridge', d_mess: 'Drop by the mess', d_talk: 'Talk one-on-one with two crew members',
+      w_jobs: 'Finish 6 jobs this week', w_cards: 'Settle 10 events this week', w_gen: 'End 5 days with the generator on', w_fish: 'Fish 3 times', w_equal: 'Share supper equally 5 evenings', w_talk: 'Have 12 one-on-one talks this week'
     },
-    records: 'Entries', diag: 'Diagnostics', diagEmpty: 'No errors logged', diagClear: 'Clear',
+    records: 'Entries', diag: 'Diagnostics',
+    crewHint: 'Tap someone to see what they think and talk to them. You can talk to each of them once a day.',
+    talkBtn: 'Talk', talkDone: 'Already talked today', talkNight: 'Everyone is asleep', talkTitle: n => `Talk to ${n}`,
+    whereL: 'Now', doingL: 'Working on', moodL: 'Mood', needL: 'Needs',
+    statHelp: { trust: 'Trust in you. If it drops too far, they leave the ship.', morale: 'Morale. When low, trust erodes too.', health: 'Health. At zero, an evacuation is needed.' },
+    moods: { hopeful: 'Hopeful', tired: 'Tired but holding on', tense: 'Tense', angry: 'Angry', sick: 'Sick' },
+    needs: { health: 'Needs rest and a proper meal', trust: 'Waiting for a sign from you', morale: 'Needs something to lift him', none: 'Fine for now' },
+    topics: {
+      ask: ['How are you?', 'Ask how he is doing'],
+      family: ['Tell me about your family', 'Ask about his past and loved ones'],
+      promise: ['I promise', '"The wages will be paid, we will get out of here"'],
+      share: ['Take my share', 'Give him some of your own food']
+    },
+    bios: {
+      riza: '28 years in engine rooms. Knows the ship like his own home. His daughter studies at university in İzmir.',
+      hamdi: 'The bosun. Order on deck is his business. Looks hard, but he is the one holding the crew together.',
+      yasar: 'The cook. Works miracles with little. He has been aboard the longest and listens to everyone.',
+      levan: 'Georgian seaman. Sends money to his mother in Batumi. Says little, works hard, catches fish well.',
+      deniz: 'The cadet. His first ship. Glued to his phone, trying to get word to the outside world.'
+    },
+    replies: {
+      riza: {
+        ask: ['"My knees ache, but as long as the engine runs, so do I, captain."', '"How should I be? They forgot us, not the engine."'],
+        family: ['"My daughter texted yesterday. Her exams are over. I could not tell her that her father is stuck on a ship."', '"My family is my business, captain."'],
+        promise: ['"I trust your word. But hurry."', '"Third time I am hearing this promise."'],
+        share: ['"Do not starve yourself... Thank you, captain."', '"Thanks."']
+      },
+      hamdi: {
+        ask: ['"Deck is fine, the lads are fine. Look after yourself."', '"This cannot go on, captain. The lads are boiling."'],
+        family: ['"Three kids back in Rize. The eldest wants to be a seaman too, just to spite me."', '"Get to the point, captain."'],
+        promise: ['"Fine. But I will tell the lads, not you."', '"Promises, promises. They do not fill a stomach."'],
+        share: ['"I will not forget this, captain."', '"Right."']
+      },
+      yasar: {
+        ask: ['"I brewed tea, have a glass. The rest is up to God."', '"The pantry is emptying, captain. What am I supposed to cook?"'],
+        family: ['"My wife passed two years ago. This ship is my home now."', '"Old stories... another time."'],
+        promise: ['"God willing, son, God willing."', '"I have heard those words on many ships."'],
+        share: ['"You need to eat too... well, just a spoonful."', '"Keep it for yourself, captain."']
+      },
+      levan: {
+        ask: ['"Good, captain. Fish is good today, maybe."', '"No money, no home. How I am good?"'],
+        family: ['"My mother is in Batumi. She waits for money every month. This month... she does not know."', '"My business, captain."'],
+        promise: ['"Okay. I am waiting."', '"You always say this."'],
+        share: ['"Thank you. In Georgian: madloba."', '"Okay."']
+      },
+      deniz: {
+        ask: ['"I am good, captain! The post got lots of views again, someone will help, I think."', '"My parents keep trying to convince me to come home..."'],
+        family: ['"My father was a seaman too. He decided I should join this ship. Now he really regrets it."', '"I would rather not talk about it, sorry."'],
+        promise: ['"I believe you, captain, I really do."', '"You keep saying the same thing, but nothing changes."'],
+        share: ['"I cannot, captain... but I am starving, thank you."', '"Thanks."']
+      }
+    }, diagEmpty: 'No errors logged', diagClear: 'Clear',
     trust: 'Trust', morale: 'Morale', health: 'Health', leftTag: 'Not aboard',
     holdTitle: 'Stores', cargoLabel: 'Cargo in the hold', crewTitle: 'Crew', aboard: 'aboard',
     logTitle: 'Captain\'s log', logEmpty: 'No decisions yet.', rationLog: 'Evening rations',
