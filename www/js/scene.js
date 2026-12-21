@@ -749,7 +749,7 @@ export function createScene(canvas) {
       if (ob) ob(sh);
       Object.assign(sh.uniforms, liteU);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWN;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWN = normalize(mat3(modelMatrix) * normal);');
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_SKINNING\nvWN = normalize(mat3(modelMatrix) * objectNormal);\n#else\nvWN = normalize(mat3(modelMatrix) * normal);\n#endif');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWN; uniform vec3 uSunDir, uSun, uAmb, uSky;')
         .replace('#include <opaque_fragment>', `vec3 wn = normalize(vWN) * (gl_FrontFacing ? 1.0 : -1.0);
         outgoingLight *= uAmb + uSun * max(dot(wn, uSunDir), 0.0) + uSky * (0.5 + 0.5 * wn.y);
@@ -808,6 +808,19 @@ export function createScene(canvas) {
     ship.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && !o.userData.geo0) { const g = o.geometry.clone(); o.geometry = g; } });
     const sg = sea.geometry.clone(); sea.geometry = sg;
   }
+  // Karakterler: güvertede kendi ışık hesabımızla (bu iPhone'da yerleşik ışık güvertede karartıyor), odalarda yerleşik ışıkla
+  const crewLiteCache = new Map();
+  function crewLite(g, on) {
+    g.traverse(o => {
+      if (!o.isMesh) return;
+      if (!o.userData.cmat0) o.userData.cmat0 = o.material;
+      const m0 = o.userData.cmat0;
+      if (!on || Array.isArray(m0)) { o.material = m0; return; }
+      let lm = crewLiteCache.get(m0);
+      if (!lm) { lm = liteMat({ color: m0.color, map: m0.map, side: m0.side, transparent: m0.transparent, opacity: m0.opacity }, false, m0); crewLiteCache.set(m0, lm); }
+      o.material = lm;
+    });
+  }
   function setGfx(q) {
     gfx = ['high', 'mid', 'low'].includes(q) ? q : 'high';
     applyGfx(ship); applyGfx(sea); applyGfx(farSea);
@@ -848,6 +861,7 @@ export function createScene(canvas) {
       const g = crew[id]; if (!g) continue;
       g.children.forEach(c => { c.visible = false; });
       g.add(person.root); g.userData.person = person;
+      crewLite(g, g.userData.loc === 'deck');
     }
   }).catch(e => console.warn('mürettebat modelleri yüklenemedi', e));
 
@@ -898,7 +912,7 @@ export function createScene(canvas) {
       u.job = job; u.mode = pl.mode; u.face = pl.face;
       u.wave = pl.mode === 'idle' && waving.has(id) && s.phase === 'day';
       if (u.loc !== pl.loc) {                       // başka bölüme geçti: oraya ışınla
-        LOC[pl.loc].root.add(g); u.loc = pl.loc;
+        LOC[pl.loc].root.add(g); u.loc = pl.loc; crewLite(g, pl.loc === 'deck');
         g.position.copy(pl.pos); u.target.copy(pl.pos); u.dest = pl.pos.clone(); u.path = []; g.rotation.y = pl.face;
         continue;
       }
