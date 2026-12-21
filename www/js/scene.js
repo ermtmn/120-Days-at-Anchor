@@ -580,7 +580,9 @@ export function createScene(canvas) {
     flag.position.set(0, DECK + 3.0, 19.8); flag.rotation.y = Math.PI / 2; ship.add(flag);
     bar(new THREE.Vector3(0, topY(19.6), 19.6), new THREE.Vector3(0, DECK + 3.3, 19.6), 0.025, antM);
   }
-  const deckLamp = new THREE.PointLight(0xffc861, 0, 18, 1.6); deckLamp.position.set(0, DECK + 2.6, 11); ship.add(deckLamp);
+  // iPhone'da nokta ışık, gölge alan yüzeyleri karartıyor: güverte lambası ışık değil, parlayan bir hale
+  const deckLamp = new THREE.Mesh(new THREE.SphereGeometry(0.9, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffc861, transparent: true, opacity: 0, depthWrite: false }));
+  deckLamp.position.set(0, DECK + 2.6, 11); deckLamp.intensity = 0; ship.add(deckLamp);
   const mastLight = new THREE.Mesh(new THREE.SphereGeometry(0.18), new THREE.MeshBasicMaterial({ color: 0xffffff }));
   mastLight.position.set(0, DECK + 8.4, -12.6); ship.add(mastLight);
   // Demir zinciri
@@ -690,7 +692,7 @@ export function createScene(canvas) {
   // Makine dairesinde iş: kapı önünde alet çantası + kıvılcım ışığı
   props.gen = new THREE.Group();
   const box = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.35, 0.4), mat(0xc8643b)); box.position.set(2.4, DECK + 0.18, 11.2); props.gen.add(box);
-  props.spark = new THREE.PointLight(0x9fd0ff, 0, 6, 2); props.spark.position.set(1.6, DECK + 1.2, 12.3); props.gen.add(props.spark);
+  props.spark = new THREE.Object3D(); props.spark.intensity = 0; props.spark.position.set(1.6, DECK + 1.2, 12.3); props.gen.add(props.spark);
   props.gen.visible = false; ship.add(props.gen);
 
   enableShadows(ship);
@@ -820,18 +822,17 @@ export function createScene(canvas) {
     } catch (e) { diagLog('probe error ' + e.message); }
   }
   let deckLampOff = false, extraOff = false;
-  setTimeout(lightProbe, 4000);
 
   // Grafik kalitesi: high = tüm malzemeler; mid = normal haritası ve özel shader olmadan Standard;
   // low = Lambert (en sade). Işık saçan (emissive) ve iskeletli malzemelere dokunulmaz.
   let gfx = 'high'; const convCache = new Map();
-  function convMat(m, q) {
+  function convMat(m, q, flat = false) {
     if (q === 'high') return m;
-    const key = m.uuid + q; if (convCache.has(key)) return convCache.get(key);
+    const key = m.uuid + q + (flat ? 'f' : ''); if (convCache.has(key)) return convCache.get(key);
     const base = { color: m.color, map: m.map, side: m.side, transparent: m.transparent, opacity: m.opacity, vertexColors: m.vertexColors };
     const c = q === 'mid'
-      ? new THREE.MeshStandardMaterial({ ...base, roughness: m.roughness, metalness: m.metalness, envMapIntensity: m.envMapIntensity })
-      : new THREE.MeshLambertMaterial(base);
+      ? new THREE.MeshLambertMaterial(base)
+      : new THREE.MeshBasicMaterial({ ...base, vertexColors: !flat, toneMapped: false, color: flat ? new THREE.Color(0x0d3550) : m.color });
     convCache.set(key, c); return c;
   }
   function applyGfx(root) {
@@ -842,8 +843,30 @@ export function createScene(canvas) {
         if (!m || Array.isArray(m) || !m.isMeshStandardMaterial || (m.emissive && m.emissive.getHex() !== 0)) return;
         o.userData.mat0 = m;
       }
-      o.material = convMat(o.userData.mat0, gfx);
+      const flat = o === sea || o === farSea;
+      o.material = convMat(o.userData.mat0, gfx, flat);
+      if (flat) return;
+      // Basit: ışık GPU'da hesaplanmaz; güneş yönüne göre gölgelendirme köşe renklerine önceden işlenir
+      if (gfx === 'low') {
+        if (!o.userData.geoLow) o.userData.geoLow = bakeShade(o);
+        if (!o.userData.geo0) o.userData.geo0 = o.geometry;
+        o.geometry = o.userData.geoLow;
+      } else if (o.userData.geo0) o.geometry = o.userData.geo0;
     });
+  }
+  const SUN_BAKE = new THREE.Vector3(-0.5, 0.62, 0.42).normalize(), nm = new THREE.Matrix3(), nv = new THREE.Vector3();
+  function bakeShade(o) {
+    const g = o.geometry.clone(); o.updateWorldMatrix(true, false);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    nm.getNormalMatrix(o.matrixWorld);
+    const N = g.attributes.normal, col = new Float32Array(N.count * 3);
+    for (let i = 0; i < N.count; i++) {
+      nv.fromBufferAttribute(N, i).applyMatrix3(nm).normalize();
+      const sh = Math.min(1.0, 0.5 + 0.42 * Math.max(0, nv.dot(SUN_BAKE)) + 0.12 * (nv.y * 0.5 + 0.5));
+      col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = sh;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    return g;
   }
   function setGfx(q) {
     gfx = ['high', 'mid', 'low'].includes(q) ? q : 'high';
@@ -1022,7 +1045,7 @@ export function createScene(canvas) {
       stars.material.opacity += ((mood === 'night' ? 0.9 * (1 - ovc) : 0) - stars.material.opacity) * dt * 1.5;
       for (const n of seaNormals) { n.offset.x += dt * 0.006; n.offset.y += dt * 0.004; }
       winMat.emissiveIntensity = lightK * (0.8 + dark * 2.2); portM.emissiveIntensity = winMat.emissiveIntensity;
-      deckLamp.intensity = lightK * (2 + dark * 30);
+      deckLamp.material.opacity = lightK * dark * 0.25;
       mastLight.material.color.setScalar(0.4 + lightK * 0.6);
       portLights.material.opacity = Math.min(1, 0.15 + dark * 1.4);
       beacon.material.opacity = (Math.sin(t * 2.4) > 0.6 ? 1 : 0.05) * (0.4 + dark);
