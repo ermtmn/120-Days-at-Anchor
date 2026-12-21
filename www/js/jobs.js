@@ -11,6 +11,11 @@ export const JOBS = {
     avail: () => true,
     done: (s, r) => ({ f: 3 + Math.floor(r() * 6), fKind: 'fish', hp: { levan: -2 } })
   },
+  clean: {
+    who: 'hamdi', loc: 'hold', dur: 15 * 60, icon: 'hold', once: true,
+    avail: () => true,
+    done: (s, r) => ({ m: 3, mo: { levan: 2, deniz: 2 }, hp: { hamdi: -1 } })
+  },
   rain: {
     who: 'deniz', loc: 'hatch', dur: 10 * 60, icon: 'w', once: true,
     avail: () => true,

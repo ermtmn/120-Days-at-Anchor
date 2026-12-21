@@ -559,43 +559,37 @@ function engine() {
 
 // ---------- Ambar ----------
 function hold(cargo) {
-  // Fotoğraftaki gibi: uzun açık ambar, paslı kırmızı yan duvarlar (dikey postalarla), paslı tank üstü saçı ve
-  // enine kaynak dikişleri, üstte turuncu-kırmızı mezarna kenarı, yukarıdan gün ışığı
-  const W = 4.6, D = 3.6, H = 2.8, R = shell(W, D, H, { floor: 0x4e3624, wall: 0x5e2a1e, ceil: false, floorTex: 'metal', wallTex: 'paint', dirt: 1.0 });
+  // Uzun, boş ambar (gemi balastta): paslı yan duvarlar ve postalar, enine kaynak dikişli paslı taban saçı,
+  // yer yer su birikintisi ve çamur, üstte turuncu mezarna kenarı, köşede dikey merdiven, yukarıdan gün ışığı.
+  const W = 15.0, D = 4.2, H = 3.2, R = shell(W, D, H, { floor: 0x4e3624, wall: 0x5e2a1e, ceil: false, floorTex: 'metal', wallTex: 'paint', dirt: 1.0 });
   const { scene, g } = R;
-  const rustW = grime(PT(0x52261a, 1, 2, { roughness: 0.85 }), 'wall', W, D, 1.0), seam = PT(0x4a2a1c, 1, 1, { roughness: 0.9 });
-  for (let i = 0; i < 6; i++) g.add(box(0.06, H, 0.08, rustW, -W / 2 + 0.6 + i * 0.7, H / 2, -D / 2 + 0.08));
-  for (let i = 0; i < 4; i++) { g.add(box(0.08, H, 0.06, rustW, -W / 2 + 0.08, H / 2, -D / 2 + 0.6 + i * 0.8)); g.add(box(0.08, H, 0.06, rustW, W / 2 - 0.08, H / 2, -D / 2 + 0.6 + i * 0.8)); }
-  for (let i = 0; i < 5; i++) g.add(box(W - 0.2, 0.025, 0.05, seam, 0, 0.012, -D / 2 + 0.4 + i * 0.75));
-  g.add(box(0.05, 0.025, D - 0.2, seam, -0.6, 0.012, 0), box(0.05, 0.025, D - 0.2, seam, 1.0, 0.012, 0));
-  // üst mezarna kenarı (turuncu-kırmızı), dikey merdiven
+  const rustW = grime(PT(0x52261a, 1, 2, { roughness: 0.85 }), 'wall', W, D, 1.0), seam = PT(0x3e2418, 1, 1, { roughness: 0.9 });
+  for (let x = -W / 2 + 0.7; x < W / 2 - 0.3; x += 0.75) g.add(box(0.06, H, 0.09, rustW, x, H / 2, -D / 2 + 0.09));
+  for (let i = 0; i < 5; i++) { g.add(box(0.09, H, 0.06, rustW, -W / 2 + 0.09, H / 2, -D / 2 + 0.5 + i * 0.8)); g.add(box(0.09, H, 0.06, rustW, W / 2 - 0.09, H / 2, -D / 2 + 0.5 + i * 0.8)); }
+  for (let x = -W / 2 + 1.2; x < W / 2; x += 1.8) g.add(box(0.05, 0.022, D - 0.2, seam, x, 0.011, 0));
+  g.add(box(W - 0.2, 0.022, 0.05, seam, 0, 0.011, -0.6), box(W - 0.2, 0.022, 0.05, seam, 0, 0.011, 0.9));
+  // su birikintileri (parlak, koyu) ve çamur lekeleri
+  const pud = new THREE.MeshStandardMaterial({ color: 0x3a2a1e, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.55 });
+  for (const [x, z, r] of [[-4.5, 0.6, 0.7], [1.2, -0.8, 0.5], [5.4, 1.1, 0.9], [-1.8, 1.4, 0.4]]) { const p = new THREE.Mesh(new THREE.CircleGeometry(r, 20), pud); p.rotation.x = -Math.PI / 2; p.position.set(x, 0.015, z); p.scale.y = 0.6; g.add(p); }
+  // üst mezarna kenarı, merdiven
   const coam = PT(0xc0502e, 2, 1, { roughness: 0.6 });
-  g.add(box(W, 0.14, 0.2, coam, 0, H, -D / 2 + 0.1), box(0.2, 0.14, D, coam, -W / 2 + 0.1, H, 0), box(0.2, 0.14, D, coam, W / 2 - 0.1, H, 0));
+  g.add(box(W, 0.16, 0.22, coam, 0, H, -D / 2 + 0.11), box(0.22, 0.16, D, coam, -W / 2 + 0.11, H, 0), box(0.22, 0.16, D, coam, W / 2 - 0.11, H, 0));
   const lad = PT(0x6a6e72, 1, 1, { metalness: 0.5 });
-  g.add(box(0.04, H, 0.04, lad, -W / 2 + 0.18, H / 2, -D / 2 + 0.35), box(0.04, H, 0.04, lad, -W / 2 + 0.58, H / 2, -D / 2 + 0.35));
-  for (let i = 0; i < 9; i++) g.add(box(0.4, 0.03, 0.03, lad, -W / 2 + 0.38, 0.25 + i * 0.3, -D / 2 + 0.35));
+  g.add(box(0.04, H, 0.04, lad, -W / 2 + 0.22, H / 2, -D / 2 + 0.38), box(0.04, H, 0.04, lad, -W / 2 + 0.62, H / 2, -D / 2 + 0.38));
+  for (let i = 0; i < 10; i++) g.add(box(0.4, 0.03, 0.03, lad, -W / 2 + 0.42, 0.25 + i * 0.3, -D / 2 + 0.38));
+  // temizlik takımı: kova, süpürge, kazıyıcı (işin yerinde)
+  const bucket = cyl(0.13, 0.26, PT(0x2f6fb3), 2.4, 0.13, 0.3, 14); g.add(bucket);
+  const broom = new THREE.Group(); broom.position.set(2.1, 0, 0.55); broom.rotation.z = 0.35; g.add(broom);
+  broom.add(cyl(0.015, 1.2, texMat('ash', 0xb08a5a), 0, 0.6, 0, 6), box(0.32, 0.06, 0.08, M(0x5a4a3a), 0, 0.03, 0));
   const sky = new THREE.DirectionalLight(0xdfe9f2, 1.6); sky.position.set(0.5, 8, 1); scene.add(sky);
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.7, H, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xdfe9f2, transparent: true, opacity: 0.05, depthWrite: false, side: THREE.DoubleSide }));
-  shaft.position.set(0.3, H / 2, -0.2); g.add(shaft);
-  const c = new THREE.Group(); g.add(c);
-  const r = (a, b) => a + Math.random() * (b - a);
-  if (cargo === 'cement') {
-    const bag = M(0xd8d4cc, { roughness: 1 });
-    for (let y = 0; y < 4; y++) for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) { if (y === 3 && (i + j) % 2) continue; const b = box(0.42, 0.18, 0.28, bag, -0.9 + i * 0.44, 0.09 + y * 0.19, -0.9 + j * 0.3); b.rotation.y = r(-0.08, 0.08); c.add(b); }
-  } else if (cargo === 'corn') {
-    const heap = new THREE.Mesh(new THREE.ConeGeometry(1.7, 1.2, 28), M(0xe0b23a, { roughness: 1 })); heap.position.set(0.2, 0.6, -0.4); heap.scale.z = 0.7; c.add(heap);
-  } else if (cargo === 'scrap') {
-    const rust = [M(0x6b3a22), M(0x4a4e52), M(0x7c4a2a), M(0x3a3e42)];
-    for (let i = 0; i < 70; i++) { const m = rust[i % 4]; const o = Math.random() < 0.5 ? box(r(0.1, 0.6), r(0.05, 0.3), r(0.1, 0.5), m) : cyl(r(0.04, 0.12), r(0.3, 0.9), m); const a = Math.random() * Math.PI * 2, d = Math.random() * 1.4; o.position.set(0.2 + Math.cos(a) * d, r(0.05, 1.0 - d * 0.5), -0.4 + Math.sin(a) * d * 0.7); o.rotation.set(r(0, 3), r(0, 3), r(0, 3)); c.add(o); }
-  } else {
-    const steel = M(0x5a4a40, { metalness: 0.5 });
-    for (let b = 0; b < 6; b++) { const bundle = new THREE.Group(); for (let i = 0; i < 9; i++) { const rod = cyl(0.025, 3.0, steel, (i % 3) * 0.06, Math.floor(i / 3) * 0.06, 0, 6); rod.rotation.z = Math.PI / 2; bundle.add(rod); } bundle.position.set(0, 0.06 + b * 0.2, -1.0 + (b % 3) * 0.45); bundle.rotation.y = r(-0.05, 0.05); c.add(bundle); }
-  }
+  for (const x of [-4, 0.5, 5]) { const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.8, H, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xdfe9f2, transparent: true, opacity: 0.04, depthWrite: false, side: THREE.DoubleSide })); shaft.position.set(x, H / 2, -0.2); g.add(shaft); }
   return {
-    scene, cam: rig(V(0, 0.9, 0), 7.0, 0.66, 0.28, 4.6),
-    spots: { cargo: V(0.2, 1.4, -0.4) },
-    idle: { hamdi: V(-1.4, 0, 0.9) },
+    scene, cam: Object.assign(rig(V(-1.5, 0.6, 0), 9.0, 0.42, 0.28, 4.4), { yaw: Math.PI / 2 }),   // ambarın ucundan boylamasına bakış
+    spots: { floor: V(2.4, 1.6, 0.2) },
+    idle: { hamdi: V(-4.5, 0, 1.2) },
+    work: { clean: V(2.0, 0, 0.1) },
     face: { hamdi: Math.PI * 0.8 },
+    workFace: { clean: -0.6 },
     update(t, s, k) { R.lights(Math.max(k, 0.35), t); }
   };
 }

@@ -11,8 +11,8 @@ import { flagEmoji, countryName } from './countries.js';
 import { hullBand, halfBreadth, topY, deckShape, sheerLine, KEEL, Z_STERN, Z_BOW } from './hull.js';
 
 const FACE_CAM = -2.6;          // kameraya dönük bakış
-const JOB_FACE = { gen: 0, fish: -Math.PI / 2, rain: -Math.PI / 2 };
-const JOB_CLIP = { gen: 'netcheck', fish: 'fishidle', rain: 'haul' };
+const JOB_FACE = { gen: 0, fish: -Math.PI / 2, rain: -Math.PI / 2, clean: 0 };
+const JOB_CLIP = { gen: 'netcheck', fish: 'fishidle', rain: 'haul', clean: 'netcheck' };
 const IDLE_CLIP = { riza: 'stand', hamdi: 'stand2', yasar: 'smoke', levan: 'lookout', deniz: 'stand' };
 const CREW_COLORS = { riza: 0x3b5f8a, hamdi: 0xd08a2e, yasar: 0xe8e2d4, levan: 0x5d8a4e, deniz: 0xc0504d };
 const DECK = 2.5;
@@ -934,7 +934,7 @@ export function createScene(canvas) {
 
   // Kim nerede: iş → işin yeri; akşam salonda; gece kamarasında; gündüz her biri kendi yerinde
   const DAY_LOC = { riza: s => s.gen === 'on' ? 'engine' : 'deck', hamdi: () => 'deck', yasar: () => 'mess', levan: () => 'deck', deniz: () => 'bridge' };
-  const JOB_AT = { gen: ['riza', 'engine'], fish: ['levan', 'deck'], rain: ['deniz', 'deck'] };
+  const JOB_AT = { gen: ['riza', 'engine'], fish: ['levan', 'deck'], rain: ['deniz', 'deck'], clean: ['hamdi', 'hold'] };
   function placeFor(id, s, job) {
     if (job) {
       const [, loc] = JOB_AT[job];

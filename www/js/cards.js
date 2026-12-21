@@ -6,6 +6,70 @@
 
 export const CARDS = [
   // ---------- GÜNDÜZ KARTLARI ----------
+  // ---------- PSİKOLOJİ: haciz altında bekleyen insanlar ----------
+  {
+    id: 'd_idle', speaker: 'hamdi', minDay: 2, repeat: true,
+    text: {
+      tr: 'Kaptan, Levan\'la Deniz yine kamarada yatıyor. Boş kalan adam kafayı yer. Ambar pislik içinde.',
+      en: 'Captain, Levan and Deniz are lying in their bunks again. An idle man goes mad. The hold is filthy.'
+    },
+    left: { label: { tr: 'Kız ve emir ver: ambar temizlenecek', en: 'Get angry, give the order: clean the hold' }, fx: { job: 'clean', t: { levan: -3, deniz: -3, hamdi: 4 }, mo: { levan: -2, deniz: -2 }, set: 'discipline' } },
+    right: { label: { tr: 'Bırak, bugün dinlensinler', en: 'Let them rest today' }, fx: { mo: { levan: 4, deniz: 4 }, t: { hamdi: -4 } } }
+  },
+  {
+    id: 'd_homesick', speaker: 'levan', minDay: 3,
+    text: {
+      tr: 'Levan küpeşteye yaslanmış, sessizce ağlıyor. "Annem hastaymış kaptan. Ben burada ne yapıyorum?"',
+      en: 'Levan leans on the rail, crying quietly. "My mother is sick, captain. What am I doing here?"'
+    },
+    left: { label: { tr: 'Yanına otur, dinle', en: 'Sit with him, listen' }, fx: { t: { levan: 8 }, mo: { levan: 6 } } },
+    right: { label: { tr: '"Toparlan, hepimiz aynı gemideyiz"', en: '"Pull yourself together, we are all in this"' }, fx: { t: { levan: -6 }, mo: { levan: -4 }, m: 1 } }
+  },
+  {
+    id: 'd_rumor', speaker: 'yasar', minDay: 3,
+    text: {
+      tr: 'Salonda bir dedikodu dolaşıyor: armatör gemiyi gözden çıkarmış, kimse bizi kurtarmaya gelmeyecekmiş.',
+      en: 'A rumour is going round the mess: the owner has written the ship off and nobody is coming for us.'
+    },
+    left: { label: { tr: 'Herkesi topla, bildiğin her şeyi anlat', en: 'Gather everyone, tell them all you know' }, fx: { t: { all: 5 }, m: -3 } },
+    right: { label: { tr: '"Saçma, acente her şeyi hallediyor"', en: '"Nonsense, the agent is handling it"' }, fx: { m: 4, chain: { id: 'c_rumor_true', in: 3 } } }
+  },
+  {
+    id: 'd_insomnia', speaker: 'riza', minDay: 3,
+    text: {
+      tr: 'Rıza üç gecedir uyumuyor. Makine dairesinde bir şişe buldun. "Başka türlü uyuyamıyorum kaptan."',
+      en: 'Rıza has not slept for three nights. You found a bottle in the engine room. "It is the only way I can sleep, captain."'
+    },
+    left: { label: { tr: 'Şişeyi al, nöbetini hafiflet', en: 'Take the bottle, lighten his watch' }, fx: { t: { riza: -4 }, hp: { riza: 6 }, mo: { riza: -2 } } },
+    right: { label: { tr: 'Görmezden gel', en: 'Look the other way' }, fx: { t: { riza: 4 }, hp: { riza: -6 }, chain: { id: 'c_drunk', in: 2 } } }
+  },
+  {
+    id: 'd_silent', speaker: 'deniz', minDay: 4,
+    text: {
+      tr: 'Deniz iki gündür kimseyle konuşmuyor. Köprüüstünde ufka bakıp duruyor.',
+      en: 'Deniz has not spoken to anyone for two days. He just stares at the horizon from the bridge.'
+    },
+    left: { label: { tr: 'Ona sorumluluk ver: seyir defterini o tutsun', en: 'Give him responsibility: he keeps the log' }, fx: { t: { deniz: 6 }, mo: { deniz: 8 } } },
+    right: { label: { tr: 'Kendi hâline bırak', en: 'Leave him be' }, fx: { mo: { deniz: -6 } } }
+  },
+  {
+    id: 'd_call_home', speaker: 'hamdi', minDay: 3,
+    text: {
+      tr: 'Bugün Hamdi\'nin kızının doğum günü. Uydu telefonuyla bir dakika aramak istiyor. Kontör pahalı.',
+      en: 'It is Hamdi\'s daughter\'s birthday. He wants one minute on the satellite phone. Airtime is expensive.'
+    },
+    left: { label: { tr: 'Aratsın', en: 'Let him call' }, fx: { c: -6, mo: { hamdi: 10 }, t: { hamdi: 5 } } },
+    right: { label: { tr: 'Paramız yok, olmaz', en: 'We cannot afford it' }, fx: { mo: { hamdi: -6 }, t: { hamdi: -3 } } }
+  },
+  {
+    id: 'n_panic', speaker: 'deck', night: true, minDay: 3,
+    text: {
+      tr: 'Gece yarısı Deniz bağırarak uyandı: "Gemi batıyor!" Herkes güverteye fırladı. Kâbus görmüş.',
+      en: 'At midnight Deniz woke up shouting: "We are sinking!" Everyone rushed on deck. A nightmare.'
+    },
+    left: { label: { tr: 'Herkese çay koy, birlikte otur', en: 'Make tea for all, sit together' }, fx: { m: 3, mo: { deniz: 5 }, f: -1 } },
+    right: { label: { tr: 'Herkes yatağına', en: 'Everyone back to bed' }, fx: { mo: { deniz: -4 }, m: -1 } }
+  },
   {
     id: 'd_rations', speaker: 'yasar', minDay: 1, maxDay: 3,
     text: {
@@ -72,8 +136,8 @@ export const CARDS = [
   {
     id: 'd_smuggle', speaker: 'hamdi', minDay: 3,
     text: {
-      tr: 'Bir kayık yanaştı. Ambardaki {cargo} karşılığında mazot veriyorlar. Kimse görmez.',
-      en: 'A skiff came alongside. They offer diesel for the {cargo} in the hold. Nobody will see.'
+      tr: 'Bir kayık yanaştı. Geminin yedek halatları ve boyaları karşılığında mazot veriyorlar. Kimse görmez.',
+      en: 'A skiff came alongside. They offer diesel for the ship\'s spare ropes and paint. Nobody will see.'
     },
     left: { label: { tr: 'Reddet', en: 'Refuse' }, fx: { t: { hamdi: -6 } } },
     right: { label: { tr: 'Takas et', en: 'Trade' }, fx: { u: 25, t: { hamdi: 4 }, set: 'smuggled' } }
@@ -90,8 +154,8 @@ export const CARDS = [
   {
     id: 'd_watermaker', speaker: 'riza', minDay: 2,
     text: {
-      tr: 'Tatlı su yapıcıyı tamir edebilirim ama parça lazım. Ambardaki {cargo} biraz satılırsa alırız.',
-      en: 'I can fix the watermaker but I need parts. We could sell some of the {cargo} in the hold.'
+      tr: 'Tatlı su yapıcıyı tamir edebilirim ama parça lazım. Makine dairesindeki yedek pompayı satarsak alırız.',
+      en: 'I can fix the watermaker but I need parts. We could sell the spare pump from the engine room.'
     },
     left: { label: { tr: 'Sat, parçayı al', en: 'Sell, buy the parts' }, fx: { w: 25, set: 'soldCargo' } },
     right: { label: { tr: 'Yağmuru bekleyelim', en: 'Wait for rain' }, fx: { t: { riza: -4 } } }
@@ -206,6 +270,24 @@ export const CARDS = [
   },
 
   // ---------- ZİNCİR KARTLAR (yalnızca bir karar sonucu gelir) ----------
+  {
+    id: 'c_rumor_true', speaker: 'agent', chainOnly: true,
+    text: {
+      tr: 'Acente telsizde: "Armatör iflas başvurusu yaptı." Mürettebat konuşmanı duydu. Bakışlar sana döndü.',
+      en: 'The agent on the radio: "The owner has filed for bankruptcy." The crew overheard. All eyes turn to you.'
+    },
+    left: { label: { tr: 'Yanıldığını kabul et', en: 'Admit you were wrong' }, fx: { t: { all: -3 }, m: -2 } },
+    right: { label: { tr: '"Bu da bir oyun, bekleyin"', en: '"This is a ploy, wait"' }, fx: { t: { all: -8 } } }
+  },
+  {
+    id: 'c_drunk', speaker: 'riza', chainOnly: true,
+    text: {
+      tr: 'Rıza sarhoşken makine dairesinde düştü. Elini yaktı.',
+      en: 'Rıza fell in the engine room while drunk. He burned his hand.'
+    },
+    left: { label: { tr: 'Yarasını sar, konuş', en: 'Dress the wound, talk to him' }, fx: { hp: { riza: -6 }, t: { riza: 5 } } },
+    right: { label: { tr: 'Herkesin önünde azarla', en: 'Scold him in front of all' }, fx: { hp: { riza: -10 }, t: { riza: -8 }, set: 'discipline' } }
+  },
   {
     id: 'c_news', speaker: 'deniz', chainOnly: true,
     text: {

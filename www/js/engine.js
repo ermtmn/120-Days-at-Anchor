@@ -38,7 +38,7 @@ export const PANTRY = {
   tea:     { unit: 'kg',  kcal: 0 }
 };
 export const PANTRY_IDS = Object.keys(PANTRY);
-const FULL_KCAL = 227000;
+export const FULL_KCAL = 227000;
 export const TANKS = { w: 12000, u: 8000 };          // litre: tatlı su ve yakıt tankı kapasitesi
 const kcalOf = s => PANTRY_IDS.reduce((a, id) => a + (s.pantry[id] || 0) * PANTRY[id].kcal, 0);
 function syncFood(s) { s.res.f = clamp(kcalOf(s) / FULL_KCAL * 100); }
@@ -91,22 +91,24 @@ export function foodDays(s) { const n = onboard(s).length + 1; return kcalOf(s) 
 // ---------- Görevler ----------
 // metric: ilerlemeyi artıran olay. Günlük 3 görev her sabah, haftalık 2 görev her 7 günde bir yenilenir.
 export const QUESTS = {
-  d_cards:   { kind: 'daily',  metric: 'cards',     goal: 2, fx: { m: 2 } },
-  d_job:     { kind: 'daily',  metric: 'jobStart',  goal: 1, fx: { t: { all: 1 } } },
-  d_fish:    { kind: 'daily',  metric: 'fish',      goal: 1, fx: { m: 2 } },
-  d_gen:     { kind: 'daily',  metric: 'genEnd',    goal: 1, fx: { t: { riza: 3 } } },
-  d_equal:   { kind: 'daily',  metric: 'equal',     goal: 1, fx: { t: { all: 2 } } },
-  d_rain:    { kind: 'daily',  metric: 'rainJob',   goal: 1, fx: { w: 2 }, wx: 'rain' },
-  d_engine:  { kind: 'daily',  metric: 'v_engine',  goal: 1, fx: { u: 1 } },
-  d_bridge:  { kind: 'daily',  metric: 'v_bridge',  goal: 1, fx: { m: 1, t: { deniz: 2 } } },
-  d_mess:    { kind: 'daily',  metric: 'v_mess',    goal: 1, fx: { t: { yasar: 3 } } },
-  d_talk:    { kind: 'daily',  metric: 'talk',      goal: 2, fx: { m: 2 } },
-  w_jobs:    { kind: 'weekly', metric: 'jobDone',   goal: 6, fx: { f: 5 } },
-  w_cards:   { kind: 'weekly', metric: 'cards',     goal: 10, fx: { t: { all: 3 }, m: 3 } },
-  w_gen:     { kind: 'weekly', metric: 'genEnd',    goal: 5, fx: { u: 6 } },
-  w_fish:    { kind: 'weekly', metric: 'fish',      goal: 3, fx: { m: 5, mo: { levan: 6 } } },
-  w_equal:   { kind: 'weekly', metric: 'equal',     goal: 5, fx: { t: { all: 4 } } },
-  w_talk:    { kind: 'weekly', metric: 'talk',      goal: 12, fx: { t: { all: 3 }, m: 2 } }
+  // Ödüller hayatta kalmaya yarar: kumanya (kalem kalem), mazot, tatlı su
+  d_cards:   { kind: 'daily',  metric: 'cards',     goal: 2, fx: { f: 2, fKind: 'rice' } },
+  d_job:     { kind: 'daily',  metric: 'jobStart',  goal: 1, fx: { u: 2 } },
+  d_fish:    { kind: 'daily',  metric: 'fish',      goal: 1, fx: { f: 2, fKind: 'cans' } },
+  d_gen:     { kind: 'daily',  metric: 'genEnd',    goal: 1, fx: { u: 3 } },
+  d_equal:   { kind: 'daily',  metric: 'equal',     goal: 1, fx: { f: 2, fKind: 'pasta' } },
+  d_rain:    { kind: 'daily',  metric: 'rainJob',   goal: 1, fx: { w: 3 }, wx: 'rain' },
+  d_engine:  { kind: 'daily',  metric: 'v_engine',  goal: 1, fx: { u: 2 } },
+  d_bridge:  { kind: 'daily',  metric: 'v_bridge',  goal: 1, fx: { f: 1.5, fKind: 'lentil' } },
+  d_mess:    { kind: 'daily',  metric: 'v_mess',    goal: 1, fx: { f: 1.5, fKind: 'oil' } },
+  d_clean:   { kind: 'daily',  metric: 'clean',     goal: 1, fx: { f: 2, fKind: 'flour' } },
+  d_talk:    { kind: 'daily',  metric: 'talk',      goal: 2, fx: { f: 1.5, fKind: 'bulgur' } },
+  w_jobs:    { kind: 'weekly', metric: 'jobDone',   goal: 6, fx: { f: 6, fKind: 'cans' } },
+  w_cards:   { kind: 'weekly', metric: 'cards',     goal: 10, fx: { u: 8 } },
+  w_gen:     { kind: 'weekly', metric: 'genEnd',    goal: 5, fx: { u: 8 } },
+  w_fish:    { kind: 'weekly', metric: 'fish',      goal: 3, fx: { f: 5, fKind: 'oil' } },
+  w_equal:   { kind: 'weekly', metric: 'equal',     goal: 5, fx: { f: 6, fKind: 'rice' } },
+  w_talk:    { kind: 'weekly', metric: 'talk',      goal: 12, fx: { w: 8 } }
 };
 function rollQuests(s) {
   if (!s.quests) s.quests = { daily: [], weekly: [], week: 0 };
@@ -143,7 +145,7 @@ export function visit(s, loc) { if (s.phase === 'day' || s.phase === 'evening') 
 // Her mürettebatla günde bir kez konuşulur. Konu seçimi küçük ama kalıcı etkiler bırakır.
 //  ask: halini sor (moral) · family: ailesini/geçmişini sor (güven; güven düşükse az işe yarar)
 //  promise: söz ver (hemen güven, ama tekrarlanan sözler ters teper) · share: kendi payından ver (yiyecek → moral+sağlık)
-export const TALK_TOPICS = ['ask', 'family', 'promise', 'share'];
+export const TALK_TOPICS = ['ask', 'family', 'promise', 'share', 'scold'];
 export function canTalk(s, id) {
   const p = s.crew[id];
   if (!p || !p.onboard) return 'gone';
@@ -162,6 +164,7 @@ export function talkPreview(s, id, topic) {
     case 'family': return p.trust >= 40 ? { t: { [id]: 4 }, mo: { [id]: 2 } } : { t: { [id]: 1 } };
     case 'promise': return promises >= 2 ? { t: { [id]: -3 }, mo: { [id]: -2 } } : { t: { [id]: 6 - promises * 2 } };
     case 'share': return { f: -1.5, mo: { [id]: 5 }, hp: { [id]: 4 } };
+    case 'scold': return p.trust >= 50 ? { mo: { [id]: -2 }, m: 2 } : { t: { [id]: -5 }, mo: { [id]: -4 } };
   }
   return {};
 }
@@ -169,7 +172,7 @@ export function talk(s, id, topic) {
   if (canTalk(s, id) !== 'ok' || !TALK_TOPICS.includes(topic)) return null;
   if (topic === 'share' && s.res.f < 2) return null;
   const p = s.crew[id], before = mood(p), fx = talkPreview(s, id, topic);
-  const warm = topic === 'family' ? p.trust >= 40 : topic === 'promise' ? ((s.promises || {})[id] || 0) < 2 : true;
+  const warm = topic === 'family' ? p.trust >= 40 : topic === 'promise' ? ((s.promises || {})[id] || 0) < 2 : topic === 'scold' ? p.trust >= 50 : true;
   applyFx(s, fx);
   if (topic === 'promise') { s.promises = s.promises || {}; s.promises[id] = (s.promises[id] || 0) + 1; }
   s.talks = s.talks || {}; s.talks[id] = s.day;
@@ -258,7 +261,7 @@ function startDay(s, before, left, forced = []) {
   s.jobsToday = [];
   rollQuests(s);
   s.phase = 'day';
-  const news = s.weather === 'rain' ? ['rain'] : s.weather === 'cloudy' ? ['cloudy', 'fog', 'ferry', 'radio'] : ['calm', 'gulls', 'heat', 'ferry', 'radio'];
+  const news = s.weather === 'rain' ? ['rain'] : s.weather === 'cloudy' ? ['cloudy', 'fog', 'radio', 'silence'] : ['calm', 'gulls', 'heat', 'radio', 'silence'];
   s.report = {
     day: s.day, seen: false, left,
     news: s.day === 1 ? 'first' : news[Math.floor(rng(s) * news.length)],
@@ -354,7 +357,7 @@ export function tick(s, now = Date.now()) {
     if (!s.jobsToday.includes(j.id)) s.jobsToday.push(j.id);
     s.stats.jobs++;
     s.log.push({ day: s.day, job: j.id, done: true });
-    qbump(s, 'jobDone'); if (j.id === 'fish') qbump(s, 'fish'); if (j.id === 'rain') qbump(s, 'rainJob');
+    qbump(s, 'jobDone'); if (j.id === 'fish') qbump(s, 'fish'); if (j.id === 'rain') qbump(s, 'rainJob'); if (j.id === 'clean') qbump(s, 'clean');
     done.push({ id: j.id, fx });
   }
   return done;

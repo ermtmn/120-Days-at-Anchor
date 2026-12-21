@@ -8,7 +8,7 @@ import { createScene, diagRead, diagClear } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.21.0 (3D prototip)';
+const VERSION = '0.22.0 (3D prototip)';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -115,7 +115,7 @@ function destroy() { if (scene) scene.dispose(); scene = null; built = false; la
 // Konuşmacı → sahnedeki yer ve bölüm
 const LOCS = ['deck', 'bridge', 'captain', 'cabins', 'mess', 'engine', 'hold'];
 const LOC_ICON = { deck: 'deck', bridge: 'wheel', captain: 'cap', cabins: 'bed', mess: 'bowl', engine: 'gear', hold: 'hold' };
-const JOB_LOC = { gen: ['engine', 'gen'], fish: ['deck', 'stern'], rain: ['deck', 'hatch'] };
+const JOB_LOC = { gen: ['engine', 'gen'], fish: ['deck', 'stern'], rain: ['deck', 'hatch'], clean: ['hold', 'floor'] };
 function anchorKey(speaker) {
   if (E.CREW.includes(speaker)) return speaker;
   return { agent: 'radio', radio: 'radio', captain: 'desk', deck: 'hatch' }[speaker] || 'radio';
@@ -426,15 +426,23 @@ function holdView() {
     <div class="pgroup"><h3>${t.fresh}</h3>${['fish', 'potato', 'onion'].map(line).join('')}</div>
     <div class="pgroup"><h3>${t.dry}</h3>${['rice', 'pasta', 'flour', 'bulgur', 'lentil', 'cans', 'oil', 'sugar', 'tea'].map(line).join('')}</div>
     <div class="pgroup"><h3>${t.tanks}</h3>${tank('w', t.waterTank)}${tank('u', t.fuelTank)}</div>
-    <div class="row">${icon('hold')}<div class="grow"><small>${t.cargoLabel}</small><strong>${esc(t.cargo[S.cargo])}</strong></div></div>`;
+    <div class="row">${icon('hold')}<div class="grow"><small>${t.cargoLabel}</small><strong>${t.holdEmpty}</strong></div></div>`;
+}
+// Görev ödülü: hayatta kalma kaynağı, miktar ve birimiyle (ör. "4 kg pirinç", "160 lt mazot")
+function rewardText(fx) {
+  const t = T(), out = [];
+  if (fx.f) { const k = fx.fKind || 'rice', d = E.PANTRY[k], q = fx.f / 100 * E.FULL_KCAL / d.kcal; out.push(`${icon('f')}${d.unit === 'pcs' ? Math.round(q) : Math.round(q * 10) / 10} ${t.units[d.unit]} ${t.pantry[k].toLocaleLowerCase(lang)}`); }
+  if (fx.u) out.push(`${icon('u')}${Math.round(fx.u / 100 * E.TANKS.u)} ${t.units.l} ${t.fuelTank.toLocaleLowerCase(lang)}`);
+  if (fx.w) out.push(`${icon('w')}${Math.round(fx.w / 100 * E.TANKS.w)} ${t.units.l} ${t.waterTank.toLocaleLowerCase(lang)}`);
+  return out.join(' · ');
 }
 function questsHtml() {
   const t = T(), Q = S.quests; if (!Q) return '';
   const item = q => {
     const d = E.QUESTS[q.id], done = E.questDone(q);
-    const rw = Object.entries(d.fx).map(([k, v]) => typeof v === 'number' ? `${icon(k)}+${v}` : `${icon('crew')}+${Object.values(v)[0]}`).join(' ');
+    const rw = rewardText(d.fx);
     return `<div class="quest ${q.claimed ? 'claimed' : done ? 'done' : ''}"><div class="grow"><b>${t.quests[q.id]}</b>
-      <div class="qbar"><i style="width:${q.prog / d.goal * 100}%"></i></div><small>${q.prog}/${d.goal} · <span class="rw">${rw}</span></small></div>
+      <div class="qbar"><i style="width:${q.prog / d.goal * 100}%"></i></div><small>${q.prog}/${d.goal} · ${T().rewardL}: <span class="rw">${rw}</span></small></div>
       ${q.claimed ? `<span class="qok">${t.claimed}</span>` : done ? `<button class="qbtn" data-claim="${q.id}">${t.claim}</button>` : ''}</div>`;
   };
   const left = 7 - ((S.day - 1) % 7);
@@ -482,7 +490,7 @@ function bindTab() {
     const id = b.dataset.who, r = E.talk(S, id, b.dataset.topic); if (!r) return;
     talkRes = { id, topic: b.dataset.topic, ...r }; talkOpen = null; E.save(S); haptic(); render();
   });
-  app.querySelectorAll('[data-claim]').forEach(b => b.onclick = () => { if (E.claimQuest(S, b.dataset.claim)) { E.save(S); haptic(); render(); } });
+  app.querySelectorAll('[data-claim]').forEach(b => b.onclick = () => { const fx = E.claimQuest(S, b.dataset.claim); if (fx) { E.save(S); haptic('medium'); render(); toast('+ ' + rewardText(fx).replace(/<[^>]+>/g, '')); } });
   if (tab !== 'settings') return;
   app.querySelectorAll('[data-gfx]').forEach(b => b.onclick = () => { prefs.gfx = b.dataset.gfx; savePrefs(); if (scene) scene.setGfx(prefs.gfx); haptic(); render(); });
   const dc = $('#diagclr'); if (dc) dc.onclick = () => { diagClear(); render(); };
