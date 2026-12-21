@@ -69,7 +69,7 @@ export function createScene(canvas) {
   const sky = new Sky(); sky.scale.setScalar(4500); scene.add(sky);
   const SU = sky.material.uniforms;
   SU.rayleigh.value = 1.8; SU.mieCoefficient.value = 0.008; SU.mieDirectionalG.value = 0.86;
-  scene.fog = new THREE.Fog(0xb9cbd8, 300, 2600);
+  const fogObj = new THREE.Fog(0xb9cbd8, 300, 2600); scene.fog = fogObj;
   const hemi = new THREE.HemisphereLight(0xdfefff, 0x2a3a48, 0.55);
   const sun = new THREE.DirectionalLight(0xfff1dc, 2.6);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
@@ -356,7 +356,7 @@ export function createScene(canvas) {
   const hullM = (m) => { m.side = THREE.DoubleSide; return m; };
   ship.add(new THREE.Mesh(hullBand(KEEL, 0.0, { bottom: true }), hullM(redPaint)));
   ship.add(new THREE.Mesh(hullBand(0.0, 0.5, { ny: 2 }), hullM(redPaint)));
-  ship.add(new THREE.Mesh(hullBand(0.5, z => topY(z), { ny: 12 }), hullM(rusty(0x2c5b45, 0.42, false, 'paint', 1, 1, DECK))));
+  const hullTop = new THREE.Mesh(hullBand(0.5, z => topY(z), { ny: 12 }), hullM(rusty(0x2c5b45, 0.42, false, 'paint', 1, 1, DECK))); ship.add(hullTop);
   // Dümen ve pervane
   {
     const dark = new THREE.MeshStandardMaterial({ color: 0x7a2a22, roughness: 0.7, metalness: 0.3 });
@@ -770,6 +770,58 @@ export function createScene(canvas) {
       diagLog(`surface ${tag}: ${seen.size} malzeme, düzeltilen ${fixedL.length}` + (fixedL.length ? ' ' + fixedL.join(', ') : ''));
     } catch (e) { diagLog('surface error ' + e.message); }
   }
+  // Işık deneyi (cihazda kararan yüzeylerin nedenini bulur): asıl sahnede tek bir yüzeyi görünür bırakıp
+  // her seferinde tek bir bileşeni kapatarak çizer. Hangi bileşen kapatılınca yüzey aydınlanıyorsa o bileşen
+  // bu cihazda kalıcı olarak kapatılır. Sonuç Ayarlar > Tanılama'ya yazılır.
+  function lightProbe() {
+    if (active !== 'deck') { setTimeout(lightProbe, 2000); return; }
+    try {
+      const rt = new THREE.WebGLRenderTarget(32, 32), buf = new Uint8Array(32 * 32 * 4);
+      const targets = { hull: hullTop, deck, sea, white: lv1 };
+      const vis = new Map(); scene.traverse(o => { if (o.isMesh || o.isLine || o.isPoints || o.isSprite) vis.set(o, o.visible); });
+      const only = t => { for (const o of vis.keys()) o.visible = false; let p = t; while (p) { p.visible = true; p = p.parent; } };
+      const restore = () => { for (const [o, v] of vis) o.visible = v; };
+      const measure = t => {
+        only(t);
+        renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, camera);
+        renderer.readRenderTargetPixels(rt, 0, 0, 32, 32, buf); renderer.setRenderTarget(null); renderer.setClearColor(0x000000, 1);
+        let mx = 0, cov = 0; for (let i = 0; i < buf.length; i += 4) if (buf[i + 3] > 0) { cov++; mx = Math.max(mx, (buf[i] + buf[i + 1] + buf[i + 2]) / 3); }
+        return cov ? Math.round(mx) : -1;
+      };
+      const envNow = scene.environment;
+      const VARS = {
+        base: [() => {}, () => {}],
+        noHemi: [() => { hemi.visible = false; }, () => { hemi.visible = true; }],
+        noShadow: [() => { renderer.shadowMap.enabled = false; }, () => { renderer.shadowMap.enabled = true; }],
+        noFog: [() => { scene.fog = null; }, () => { scene.fog = fogObj; }],
+        noEnv: [() => { scene.environment = null; }, () => { scene.environment = envNow; }],
+        noPoint: [() => { deckLamp.visible = false; }, () => { deckLamp.visible = true; }],
+        noExtra: [() => { moon.visible = false; bounce.visible = false; }, () => { moon.visible = true; bounce.visible = true; }]
+      };
+      const res = {};
+      for (const [k, [on, off]] of Object.entries(VARS)) {
+        on(); res[k] = {}; for (const [n, t] of Object.entries(targets)) res[k][n] = measure(t); off();
+      }
+      restore(); rt.dispose();
+      diagLog('probe ' + Object.entries(res).map(([k, r]) => k + ':' + Object.values(r).join('/')).join(' '));
+      // Otomatik düzeltme: temel hâlde kararan gövde/deniz, tek bir bileşen kapanınca aydınlanıyorsa onu kapat
+      const dark = r => (r.hull >= 0 && r.hull < 5) || (r.sea >= 0 && r.sea < 5) || (r.deck >= 0 && r.deck < 5);
+      if (dark(res.base)) {
+        const fix = ['noShadow', 'noPoint', 'noExtra', 'noHemi', 'noFog', 'noEnv'].find(k => !dark(res[k]));
+        if (fix) {
+          VARS[fix][0]();
+          if (fix === 'noHemi') { const amb = new THREE.AmbientLight(0xdfefff, 0.6); scene.add(amb); }
+          if (fix === 'noEnv') { NOENV = true; envComp = 2.6; skyMood = null; }
+          if (fix === 'noPoint') deckLampOff = true;
+          if (fix === 'noExtra') extraOff = true;
+          diagLog('FIX ' + fix);
+        } else diagLog('FIX yok: tek bileşen yetmedi');
+      }
+    } catch (e) { diagLog('probe error ' + e.message); }
+  }
+  let deckLampOff = false, extraOff = false;
+  setTimeout(lightProbe, 4000);
+
   // Grafik kalitesi: high = tüm malzemeler; mid = normal haritası ve özel shader olmadan Standard;
   // low = Lambert (en sade). Işık saçan (emissive) ve iskeletli malzemelere dokunulmaz.
   let gfx = 'high'; const convCache = new Map();
@@ -960,8 +1012,8 @@ export function createScene(canvas) {
       rainU.uT.value = t; rainU.uRain.value += ((weather === 'rain' ? 1 : 0) - rainU.uRain.value) * Math.min(1, dt * 0.8);
       rain.visible = rainU.uRain.value > 0.02; rain.position.set(cam.target.x, 0, cam.target.z);
       domeMat.opacity = Math.min(0.97, ovc * 1.05); domeMat.color.copy(DOME_COL[mood === 'dusk' ? 'dusk' : mood === 'night' ? 'night' : 'day']);
-      tmp.bot.lerp(domeMat.color, ovc * 0.85); scene.fog.color.lerp(tmp.bot, Math.min(1, dt * 2));
-      scene.fog.near = 300 - ovc * 200; scene.fog.far = 2600 - ovc * 1800 - rk * 300;
+      tmp.bot.lerp(domeMat.color, ovc * 0.85); fogObj.color.lerp(tmp.bot, Math.min(1, dt * 2));
+      fogObj.near = 300 - ovc * 200; fogObj.far = 2600 - ovc * 1800 - rk * 300;
       hemi.intensity += (sk.hemi * (1 + ovc * 0.35) * envComp - hemi.intensity) * dt * 2; sun.intensity += (sk.sun * (1 - ovc * 0.78) - sun.intensity) * dt * 2;
       moon.intensity += ((mood === 'night' ? 0.35 : 0) - moon.intensity) * dt * 2;
       bounce.intensity += ((mood === 'night' ? 0.05 : mood === 'dusk' ? 0.25 : 0.45) * envComp - bounce.intensity) * dt * 2;
