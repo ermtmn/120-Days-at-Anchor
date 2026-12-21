@@ -7,7 +7,7 @@ Azaleasan mobil oyunu. Haciz konmuş 3.000 tonluk bir koster gemisi, Port Azalea
 - Yalnızca mobil, yalnızca dikey ekran. Web sürümü yayınlanmayacak; tarayıcı yalnızca geliştirme sırasında hızlı deneme için.
 - İlk etap yalnızca iOS (iPhone). Android şimdilik yok.
 
-## Durum: 3D prototip (0.7.0)
+## Durum: 3D prototip (0.8.0)
 
 Ana ekran 3D koster gemisi (Three.js). Kararlar ve işler gemide görünür; işler gerçek zamanlı sürer.
 
