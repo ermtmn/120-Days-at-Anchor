@@ -7,7 +7,16 @@ Azaleasan mobil oyunu. Haciz konmuş 3.000 tonluk bir koster gemisi, Port Azalea
 - Yalnızca mobil, yalnızca dikey ekran. Web sürümü yayınlanmayacak; tarayıcı yalnızca geliştirme sırasında hızlı deneme için.
 - İlk etap yalnızca iOS (iPhone). Android şimdilik yok.
 
-## Durum: 3D prototip (0.22.0)
+## Durum: 0.24.0 — 120 gün, ilişkiler ve hafıza
+
+- **120 gün:** oyun artık 120. günde biter. Gerilim üç evrede artar (1–30 düzen, 31–80 kıtlık ve gruplaşma, 81–120 kriz): moral kendiliğinden aşınır, balık azalır. Hikâyesi bir kez yaşanan kartlar dışındakiler 24 gün sonra yeniden çıkabilir.
+- **Haftalık haberler:** her 7. gün dış dünyadan bir haber (16 hafta): sendika, liman başkanlığı yardımı, ertelenen duruşma, iflas, avukat, basın, armatörün yarım maaş teklifi, açık artırma. Kararlar bayrak bırakır, sonraki haftanın sürümünü ve sonu belirler.
+- **İlişkiler (`www/js/social.js`):** her ikilinin -100..100 puanı var. Kayırma, stres ve kavgalar bozar; iyi günler, ortak iş ve barıştırma onarır. Dostların morali birbirine yaklaşır, dostu gemiden giden kırılır. Düşmanlar arasında gece kavga çıkar (kişiye bağlı kart). Hamdi'nin güveni düşükken çevresinde hizip oluşur; iki kişiye ulaşırsa isyan.
+- **Hafıza:** her kişi kaptanın kendisini ilgilendiren kararlarını hatırlar (azarlanma, akşam payında atlanma, kavgada karşısında durulma, kollanma, payını verme, söz…). "Nasılsın?" diye sorunca aklındakini söyler; sabah raporunda kahvaltıda söylenir; mürettebat kartında "Unutmadıkları" görünür. Yakın zamanda kırılan kişinin güveni zor kazanılır, kollanan kişininki zor kaybedilir.
+- **Sonlar:** Hepimiz eve, Maaşlar ödendi, 120 gün, İsyan, Filikayla kaçış, Karaçarşı, Fırtına, Tahliye, Yalnız kaptan.
+- **Denge (`node tools/simulate.mjs`):** rastgele oynayan ortalama ~49. günde çöker; iyi oynayanların yaklaşık yarısı 120. güne herkesle ulaşır.
+
+## Önceki durum: 3D prototip (0.22.0)
 
 Ana ekran 3D koster gemisi (Three.js). Kararlar ve işler gemide görünür; işler gerçek zamanlı sürer.
 
@@ -69,8 +78,8 @@ npm run serve        # tarayıcıda http://localhost:8080
 npm run simulate     # denge testi (Node gerekir)
 ```
 
-## Sıradaki adımlar
+## Sıradaki adımlar (Faz 4 — içerik)
 
-1. iOS derlemesi hazır: kurulum için `docs/ios-derleme.md` (Bundle ID, App Store Connect kaydı, GitHub secret'ları)
-2. Faz 1 testinden sonra: 3D koster sahnesi (Faz 2), karakter modelleri (Faz 3)
-3. Uygulama kimliği şimdilik `com.azaleasan.demirde`; App Store kaydı açılmadan değiştirilebilir
+1. Kart sayısını ~200'e çıkar (şu an 73), evreye özel kartlar (kıtlık, kış, kriz)
+2. Son ekranında paylaşılabilir "kaptanın jurnali" özeti
+3. Faz 5: ilk 3 gün rehberli eğitim, ses cilası · Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın

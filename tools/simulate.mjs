@@ -1,5 +1,7 @@
-// Motoru rastgele kararlarla binlerce kez oynatır; sonların dağılımını ve hataları gösterir.
-// Kullanım: node tools/simulate.mjs [oyun sayısı] [jobs|nojobs]
+// Motoru binlerce kez oynatır; sonların dağılımını ve hataları gösterir.
+// İki oyuncu tipi: "rastgele" (kararlar yazı-tura, ama işleri başlatır ve ödülleri alır)
+// ve "iyi" (kaynak ve güven dengesine bakarak seçer, konuşur, eşit pay dağıtır).
+// Kullanım: node tools/simulate.mjs [oyun sayısı]
 import * as E from '../www/js/engine.js';
 import { CARDS, CARD_BY_ID } from '../www/js/cards.js';
 import { JOBS, JOB_IDS } from '../www/js/jobs.js';
@@ -13,29 +15,63 @@ for (const c of CARDS) {
   }
   for (const l of ['tr', 'en']) if (!c.text[l]) throw new Error(`${c.id}: ${l} metni eksik`);
 }
+for (let w = 1; w <= 16; w++) if (!CARDS.some(c => c.week === w)) throw new Error(`hafta ${w} kartı yok`);
 
-const N = Number(process.argv[2] || 5000), useJobs = process.argv[3] !== 'nojobs';
-const endings = {}, days = [], acc = { f: 0, w: 0, u: 0, gen: 0, jobs: 0 };
-const side = () => (Math.random() < 0.5 ? 'left' : 'right');
-for (let i = 0; i < N; i++) {
+const N = Number(process.argv[2] || 2000);
+const clone = o => JSON.parse(JSON.stringify(o));
+// "İyi" oyuncunun değerlendirmesi: kararı kopya üzerinde dener, kaynak + güven + moral toplamına bakar
+function score(s) {
+  const ids = E.onboard(s);
+  const crew = ids.reduce((a, id) => a + s.crew[id].trust * 1.2 + s.crew[id].morale + s.crew[id].health * 0.8, 0);
+  const res = Math.min(s.res.f, 60) * 3 + Math.min(s.res.w, 60) * 3 + Math.min(s.res.u, 50) * 1.5 + s.res.h * 1.5;
+  return crew + res + ids.length * 60 - (s.pendingEnd ? 5000 : 0);
+}
+function best(s, apply) {
+  const a = clone(s), b = clone(s); apply(a, 'left'); apply(b, 'right');
+  return score(a) >= score(b) ? 'left' : 'right';
+}
+function play(seed, good) {
   let now = 1_700_000_000_000;
-  const s = E.newGame({ captain: 'Test', gender: 'm', ship: 'Lodos', lang: 'tr', seed: i + 1, now });
+  const s = E.newGame({ captain: 'Test', gender: 'm', ship: 'Lodos', lang: 'tr', seed, now });
+  const coin = () => (Math.random() < 0.5 ? 'left' : 'right');
   let guard = 0;
-  while (s.phase !== 'end' && guard++ < 1000) {
+  while (s.phase !== 'end' && guard++ < 5000) {
     if (s.phase === 'day') {
-      if (s.events.length) { E.resolveEvent(s, s.events[0], side(), now); continue; }
-      if (useJobs) for (const id of JOB_IDS) if (E.jobState(s, id) === 'ready') E.startJob(s, id, now);
+      if (s.events.length) {
+        const id = s.events[0];
+        E.resolveEvent(s, id, good ? best(s, (x, side) => E.resolveEvent(x, id, side, now)) : coin(), now); continue;
+      }
+      for (const id of JOB_IDS) if (E.jobState(s, id) === 'ready' && (id !== 'gen' || good ? (s.res.u > 15 || id !== 'gen') : true)) E.startJob(s, id, now);
+      if (good) {
+        for (const l of ['engine', 'bridge', 'mess']) E.visit(s, l);
+        const order = E.onboard(s).sort((a, b) => s.crew[a].trust + s.crew[a].morale - s.crew[b].trust - s.crew[b].morale);
+        for (const id of order.slice(0, 3)) E.talk(s, id, s.crew[id].trust >= 40 ? 'family' : 'ask');
+      }
       now += 30 * 60 * 1000; E.tick(s, now);
+      for (const q of [...s.quests.daily, ...s.quests.weekly]) E.claimQuest(s, q.id);
       E.endDay(s);
-    } else if (s.phase === 'evening') E.evening(s, ['equal', 'half', 'workers'][Math.floor(Math.random() * 3)]);
-    else if (s.phase === 'night') E.chooseNight(s, side());
+    } else if (s.phase === 'evening') {
+      const mode = good ? (E.foodDays(s) < 4 ? 'half' : 'equal') : ['equal', 'half', 'workers'][Math.floor(Math.random() * 3)];
+      E.evening(s, mode);
+      for (const q of [...s.quests.daily, ...s.quests.weekly]) E.claimQuest(s, q.id);
+    } else if (s.phase === 'night') E.chooseNight(s, good ? best(s, (x, side) => E.chooseNight(x, side)) : coin());
   }
   if (s.phase !== 'end') throw new Error('Oyun bitmedi, döngü hatası');
-  endings[s.ending.kind] = (endings[s.ending.kind] || 0) + 1;
-  days.push(s.ending.day);
-  acc.f += s.res.f; acc.w += s.res.w; acc.u += s.res.u; acc.gen += s.gen === 'on'; acc.jobs += s.stats.jobs;
+  return s;
 }
-console.log(`Kartlar: ${CARDS.length}, işler: ${JOB_IDS.length}, oyun: ${N}, işlerle: ${useJobs}`);
-for (const [k, v] of Object.entries(endings)) console.log(`  ${k.padEnd(12)} %${(100 * v / N).toFixed(1)}`);
-console.log(`  ortalama gün: ${(days.reduce((a, b) => a + b, 0) / N).toFixed(2)}`);
-console.log(`  son durum ort. yiyecek ${(acc.f / N).toFixed(0)}, su ${(acc.w / N).toFixed(0)}, yakıt ${(acc.u / N).toFixed(0)}, jeneratör açık %${(100 * acc.gen / N).toFixed(0)}, iş ${(acc.jobs / N).toFixed(1)}`);
+for (const [name, good] of [['rastgele', false], ['iyi', true]]) {
+  const endings = {}, days = [], acc = { feud: 0, fac: 0, mem: 0 };
+  const n = good ? Math.max(50, Math.floor(N / 10)) : N;
+  for (let i = 0; i < n; i++) {
+    const s = play(i + 1, good);
+    endings[s.ending.kind] = (endings[s.ending.kind] || 0) + 1;
+    days.push(s.ending.day);
+    acc.feud += s.used.filter(x => x === 'n_feud').length; acc.fac += s.used.filter(x => x === 'n_faction').length;
+    acc.mem += Object.values(s.mem).reduce((a, l) => a + l.length, 0);
+  }
+  days.sort((a, b) => a - b);
+  console.log(`\n[${name}] oyun: ${n}, kart: ${CARDS.length}`);
+  for (const [k, v] of Object.entries(endings).sort((a, b) => b[1] - a[1])) console.log(`  ${k.padEnd(12)} %${(100 * v / n).toFixed(1)}`);
+  console.log(`  gün: ortalama ${(days.reduce((a, b) => a + b, 0) / n).toFixed(1)}, medyan ${days[Math.floor(n / 2)]}, %10: ${days[Math.floor(n * 0.1)]}, %90: ${days[Math.floor(n * 0.9)]}`);
+  console.log(`  oyun başına kavga ${(acc.feud / n).toFixed(1)}, hizip uyarısı ${(acc.fac / n).toFixed(1)}`);
+}

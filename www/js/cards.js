@@ -343,6 +343,263 @@ export const CARDS = [
     right: { label: { tr: 'Soğuk odayı boşaltın', en: 'Empty the cold room' }, fx: { gen: 'off', f: -12, m: 4 } }
   },
 
+  // ---------- KİŞİYE BAĞLI GECE KARTLARI ({a}, {b} o geceki iki kişi) ----------
+  {
+    id: 'n_feud', speaker: 'deck', night: true, chainOnly: true,
+    text: {
+      tr: 'Gece salondan bağrışlar geldi. {a} ile {b} birbirine girmiş; Yaşar araya girmeye çalışıyor. Aralarındaki gerginlik günlerdir birikiyordu.',
+      en: 'Shouting from the mess in the night. {a} and {b} are at each other; Yaşar is trying to pull them apart. The tension between them had been building for days.'
+    },
+    left: { label: { tr: '{a} haklı, onu destekle', en: '{a} is right, back him' }, fx: { pair: 'sideA' } },
+    right: { label: { tr: 'İkisini oturt, el sıkıştır', en: 'Sit them down, make them shake hands' }, fx: { pair: 'peace' } }
+  },
+  {
+    id: 'n_faction', speaker: 'deck', night: true, chainOnly: true,
+    text: {
+      tr: 'Gece güvertede Hamdi ile {b} fısıldaşıyordu. Seni görünce sustular. Hamdi\'nin etrafında bir grup oluşuyor.',
+      en: 'On deck at night Hamdi and {b} were whispering. They fell silent when they saw you. A group is forming around Hamdi.'
+    },
+    left: { label: { tr: 'Hamdi\'yi kamarana çağır, uyar', en: 'Call Hamdi to your cabin, warn him' }, fx: { pair: 'confront' } },
+    right: { label: { tr: 'Görmemiş gibi yap', en: 'Pretend you saw nothing' }, fx: { pair: 'ignore' } }
+  },
+  {
+    id: 'n_lifeboat', speaker: 'deck', night: true, minDay: 40, lowTrust: 42,
+    text: {
+      tr: 'Gece filikanın brandası açılmış. Levan ile Deniz filikayı hazırlamış: "Kaptan, sabaha karşı sahile çıkıyoruz. Sen de gel."',
+      en: 'At night the lifeboat cover is off. Levan and Deniz have readied the boat: "Captain, we are going ashore before dawn. Come with us."'
+    },
+    left: { label: { tr: 'Gemiyi bırak, onlarla git', en: 'Leave the ship, go with them' }, fx: { end: 'lifeboat' } },
+    right: { label: { tr: 'Filikayı kilitle', en: 'Lock the lifeboat' }, fx: { t: { levan: -8, deniz: -8 }, mo: { levan: -6, deniz: -6 }, set: 'lockedBoat' } }
+  },
+  {
+    id: 'd_judge', speaker: 'yasar', minDay: 6, repeat: true, cd: 12,
+    text: {
+      tr: 'Yaşar: "Kaptan, Hamdi ile Deniz arasında bir şey var. Hamdi çocuğu herkesin önünde küçük düşürüyor. Bir laf et, yoksa iş büyüyecek."',
+      en: 'Yaşar: "Captain, something is going on between Hamdi and Deniz. Hamdi belittles the boy in front of everyone. Say something, or it will grow."'
+    },
+    left: { label: { tr: 'Hamdi\'ye haddini bildir', en: 'Put Hamdi in his place' }, fx: { t: { hamdi: -5, deniz: 6 }, r: { 'deniz|hamdi': -4 } } },
+    right: { label: { tr: 'İkisine ortak iş ver', en: 'Give them a job together' }, fx: { r: { 'deniz|hamdi': 10 }, mo: { deniz: -2, hamdi: -2 } } }
+  },
+  {
+    id: 'd_friends', speaker: 'levan', minDay: 5, repeat: true, cd: 15,
+    text: {
+      tr: 'Levan ile Yaşar akşamları kuzinede tavla oynuyor. Levan: "Kaptan, Yaşar amca bana Türkçe öğretiyor. Akşam yarım saat jeneratör açık kalsa?"',
+      en: 'Levan and Yaşar play backgammon in the galley in the evenings. Levan: "Captain, uncle Yaşar is teaching me Turkish. Could the generator stay on half an hour longer?"'
+    },
+    left: { label: { tr: 'Olur, biraz yakıt gitsin', en: 'Fine, spend a little fuel' }, fx: { u: -2, mo: { levan: 5, yasar: 5 }, r: { 'levan|yasar': 6 } } },
+    right: { label: { tr: 'Yakıt yok, fenerle idare edin', en: 'No fuel, use a lamp' }, fx: { mo: { levan: -2 }, r: { 'levan|yasar': 2 } } }
+  },
+  {
+    id: 'd_blame', speaker: 'hamdi', minDay: 8, repeat: true, cd: 14,
+    text: {
+      tr: 'Hamdi salonda yüksek sesle: "Bu gemi böyle yönetilmez. Ben kaptan olsam şimdiye çoktan karaya çıkmıştık." Herkes sana bakıyor.',
+      en: 'Hamdi in the mess, loudly: "A ship is not run like this. If I were captain we would be ashore by now." Everyone looks at you.'
+    },
+    left: { label: { tr: 'Herkesin önünde sert cevap ver', en: 'Answer hard, in front of all' }, fx: { t: { hamdi: -8 }, m: 2, r: { 'hamdi|riza': -4, 'hamdi|yasar': -4 } } },
+    right: { label: { tr: 'Sonra baş başa konuş', en: 'Talk to him alone later' }, fx: { t: { hamdi: 4 }, m: -2 } }
+  },
+
+  // ---------- HAFTALIK HABERLER: her 7. gün dış dünyadan (16 hafta) ----------
+  // week: hangi hafta, need: bu bayrak varsa (! ile: yoksa) bu sürüm seçilir
+  {
+    id: 'wk1', speaker: 'radio', week: 1,
+    text: {
+      tr: 'Telsizde ITF (uluslararası denizci sendikası) müfettişi: "Durumunuzu duyduk. Resmî başvuru yaparsanız davanızı takip ederiz. Ama armatörün acentesi bundan hoşlanmaz."',
+      en: 'On the radio, an ITF (international seafarers\' union) inspector: "We heard about you. File a formal complaint and we will take up your case. The owner\'s agent won\'t like it."'
+    },
+    left: { label: { tr: 'Başvur, sendika devreye girsin', en: 'File it, bring in the union' }, fx: { set: 'itf', t: { all: 3 }, m: 3 } },
+    right: { label: { tr: 'Acenteyi kızdırma, bekle', en: 'Don\'t anger the agent, wait' }, fx: { set: 'agentSide', f: 4, mo: { hamdi: -3, deniz: -3 } } }
+  },
+  {
+    id: 'wk2', speaker: 'agent', week: 2,
+    text: {
+      tr: 'Liman başkanlığından bir bot yanaştı: insani yardım olarak erzak ve su getirmişler. Karşılığında herkesin ifadesini almak istiyorlar; ifadeler mahkemeye gidecek.',
+      en: 'A launch from the harbour master comes alongside with food and water as humanitarian aid. In return they want statements from everyone; the statements will go to court.'
+    },
+    left: { label: { tr: 'İfadeleri ver, erzakı al', en: 'Give statements, take the supplies' }, fx: { f: 14, fKind: 'cans', w: 12, set: 'statements', mo: { riza: -3 } } },
+    right: { label: { tr: 'Önce avukatla konuşalım', en: 'Let us talk to a lawyer first' }, fx: { f: 5, fKind: 'cans', w: 5 } }
+  },
+  {
+    id: 'wk3', speaker: 'agent', week: 3,
+    text: {
+      tr: 'Acente: "İlk duruşma ertelendi. Bir sonraki tarih belli değil." Telsizi kapatınca arkanda Deniz\'i gördün; her şeyi duydu.',
+      en: 'Agent: "The first hearing has been postponed. No new date yet." When you switch off the radio, you see Deniz behind you; he heard everything.'
+    },
+    left: { label: { tr: 'Herkese açık açık söyle', en: 'Tell everyone plainly' }, fx: { t: { all: 4 }, m: -5 } },
+    right: { label: { tr: 'Deniz\'den susmasını iste', en: 'Ask Deniz to keep quiet' }, fx: { t: { deniz: -5 }, set: 'hidHearing', chain: { id: 'c_hearing_out', in: 4 } } }
+  },
+  {
+    id: 'wk4', speaker: 'agent', week: 4,
+    text: {
+      tr: 'Armatör şirket resmen iflas etti. Maaşlarınız artık alacaklılar listesinde. Bir avukat, alacağın yüzde onu karşılığında davanızı almayı teklif ediyor.',
+      en: 'The owning company is officially bankrupt. Your wages now sit on the creditors\' list. A lawyer offers to take your case for ten percent of what is owed.'
+    },
+    left: { label: { tr: 'Avukatı tut', en: 'Hire the lawyer' }, fx: { set: 'lawyer', c: -10, t: { riza: 4, hamdi: 4 } } },
+    right: { label: { tr: 'Paramızı kimseye vermeyiz', en: 'We give our money to nobody' }, fx: { mo: { all: 2 }, t: { deniz: -3 } } }
+  },
+  {
+    id: 'wk5', speaker: 'radio', week: 5, need: 'itf',
+    text: {
+      tr: 'ITF müfettişi botla geldi. Gemiyi gezdi, kumanyayı gördü, fotoğraf çekti. "Yalnız değilsiniz" dedi; yanında iki koli erzak ve ilaç bıraktı.',
+      en: 'The ITF inspector came out by boat. He walked the ship, saw the pantry, took photos. "You are not alone," he said, and left two boxes of food and medicine.'
+    },
+    left: { label: { tr: 'Mürettebatı topla, konuşsun', en: 'Gather the crew, let him speak' }, fx: { f: 8, fKind: 'lentil', hp: { all: 6 }, m: 6, t: { all: 2 } } },
+    right: { label: { tr: 'Önce kaptanla konuşsun', en: 'Let him talk to the captain first' }, fx: { f: 8, fKind: 'lentil', hp: { all: 6 }, m: 2, set: 'itfPrivate' } }
+  },
+  {
+    id: 'wk5b', speaker: 'agent', week: 5, need: '!itf',
+    text: {
+      tr: 'Acente, armatörün "son iyi niyet jesti" olarak bir varil mazot gönderdi. Yanında bir not: "Sendikaya gitmeyen mürettebat unutulmaz."',
+      en: 'The agent sends a drum of diesel as the owner\'s "last gesture of goodwill." With it, a note: "A crew that stays away from the union will not be forgotten."'
+    },
+    left: { label: { tr: 'Mazotu al, notu herkese oku', en: 'Take the diesel, read the note out' }, fx: { u: 10, m: -3, t: { all: 2 } } },
+    right: { label: { tr: 'Mazotu al, notu sakla', en: 'Take the diesel, keep the note' }, fx: { u: 10 } }
+  },
+  {
+    id: 'wk6', speaker: 'deniz', week: 6,
+    text: {
+      tr: 'Deniz telefonu uzatıyor: bir haber sitesi gemiyi yazmış. "Unutulan gemi: haciz altında beş denizci." Altında yüzlerce yorum var.',
+      en: 'Deniz hands you his phone: a news site has written about the ship. "The forgotten ship: five seamen under arrest." Hundreds of comments below.'
+    },
+    left: { label: { tr: 'Röportaj ver', en: 'Give an interview' }, fx: { set: 'media', m: 6, mo: { deniz: 6 }, t: { hamdi: -3 } } },
+    right: { label: { tr: 'Sessiz kal, şirketi kızdırma', en: 'Stay quiet, don\'t anger the company' }, fx: { mo: { deniz: -5 }, t: { deniz: -4 } } }
+  },
+  {
+    id: 'wk7', speaker: 'agent', week: 7,
+    text: {
+      tr: 'Mahkeme gemiye bekçi atanmasına karar verdi: her gün bir kişi gemide kalmak zorunda, karaya çıkmak yasak. Bu yazıyı imzalaman gerekiyor.',
+      en: 'The court orders a watchkeeper on board: one person must stay every day, nobody may land. You must sign the order.'
+    },
+    left: { label: { tr: 'İmzala, düzeni koru', en: 'Sign it, keep order' }, fx: { set: 'signedWatch', m: -4, t: { riza: 3 } } },
+    right: { label: { tr: 'Mürettebatla konuşmadan imzalama', en: 'Not before talking to the crew' }, fx: { t: { all: 3 }, h: -3 } }
+  },
+  {
+    id: 'wk8', speaker: 'radio', week: 8,
+    text: {
+      tr: 'Yarı yol. Telsizde başka bir hacizli gemiden ses: "Biz 200 gündür bekliyoruz. Siz dayanın, kavga etmeyin; birbirinizi yiyen gemiler batıyor."',
+      en: 'Halfway. A voice on the radio from another arrested ship: "We have waited 200 days. Hold on, don\'t fight; ships that eat themselves sink."'
+    },
+    left: { label: { tr: 'Herkese hoparlörden dinlet', en: 'Play it to everyone on the speaker' }, fx: { m: 5, r: { 'deniz|hamdi': 5, 'hamdi|levan': 5 } } },
+    right: { label: { tr: 'Kendine sakla', en: 'Keep it to yourself' }, fx: { mo: { all: -1 } } }
+  },
+  {
+    id: 'wk9', speaker: 'agent', week: 9, need: 'lawyer',
+    text: {
+      tr: 'Avukat arıyor: "Geminin satışı için açık artırma talep ettik. Satış olursa alacağınız öncelikli ödenir. Ama mürettebatın sonuna kadar gemide kalması şart."',
+      en: 'The lawyer calls: "We have asked for the ship to be auctioned. If she sells, your wages are paid first. But the crew must stay aboard to the end."'
+    },
+    left: { label: { tr: 'Herkese anlat, söz al', en: 'Tell everyone, get their word' }, fx: { set: 'auction', t: { all: 5 }, m: 6 } },
+    right: { label: { tr: 'Şimdilik söyleme', en: 'Say nothing for now' }, fx: { set: 'auction' } }
+  },
+  {
+    id: 'wk9b', speaker: 'agent', week: 9, need: '!lawyer',
+    text: {
+      tr: 'Acente: "Alacaklılar gemiyi hurdaya satmayı konuşuyor. Avukatınız olmadığı için sizi kimse temsil etmiyor." Riza\'nın yüzü bembeyaz.',
+      en: 'Agent: "The creditors are talking about selling her for scrap. You have no lawyer, so nobody speaks for you." Rıza turns white.'
+    },
+    left: { label: { tr: 'Şimdi avukat bul', en: 'Find a lawyer now' }, fx: { set: 'lawyer', c: -15, m: -2 } },
+    right: { label: { tr: 'Sendikaya güven', en: 'Trust the union' }, fx: { m: -6, t: { riza: -4 } } }
+  },
+  {
+    id: 'wk10', speaker: 'yasar', week: 10,
+    text: {
+      tr: 'Yaşar kileri saydı: "Kaptan, bu gidişle bayramı göremeyiz." Limandaki bir lokanta sahibi telsizle aradı: haberlerde görmüş, yemek göndermek istiyor.',
+      en: 'Yaşar has counted the pantry: "Captain, at this rate we won\'t see the holiday." A restaurant owner ashore calls on the radio: he saw the news and wants to send food.'
+    },
+    left: { label: { tr: 'Kabul et, teşekkür et', en: 'Accept and thank him' }, fx: { f: 12, fKind: 'rice', m: 4 } },
+    right: { label: { tr: 'Gururumuz var, reddet', en: 'We have our pride, refuse' }, fx: { t: { hamdi: 4 }, mo: { yasar: -6, levan: -3 } } }
+  },
+  {
+    id: 'wk11', speaker: 'agent', week: 11,
+    text: {
+      tr: 'Acente: "Armatör size bir teklif yapıyor: maaşların yarısı nakit, hemen. Karşılığında gemiyi bırakıp karaya çıkacaksınız ve davadan vazgeçeceksiniz."',
+      en: 'Agent: "The owner makes you an offer: half your wages in cash, now. In return you leave the ship, go ashore and drop the case."'
+    },
+    left: { label: { tr: 'Mürettebata oylat', en: 'Put it to a crew vote' }, fx: { set: 'vote', t: { all: 4 }, chain: { id: 'c_vote', in: 1 } } },
+    right: { label: { tr: 'Reddet: ya hepsi ya hiç', en: 'Refuse: all or nothing' }, fx: { set: 'refusedHalf', t: { hamdi: 4, riza: -5, levan: -6 }, m: -3 } }
+  },
+  {
+    id: 'wk12', speaker: 'radio', week: 12,
+    text: {
+      tr: 'Kış geliyor. Sahil güvenlik telsizle uyardı: önümüzdeki hafta lodos bekleniyor, demir zinciri ve gövde kontrol edilmeli.',
+      en: 'Winter is coming. The coast guard warns on the radio: a gale is expected next week; anchor chain and hull must be checked.'
+    },
+    left: { label: { tr: 'Hamdi ve Levan zinciri kontrol etsin', en: 'Hamdi and Levan check the chain' }, fx: { h: 8, hp: { hamdi: -3, levan: -3 }, r: { 'hamdi|levan': 5 } } },
+    right: { label: { tr: 'Zincir sağlam, uğraşma', en: 'The chain is sound, leave it' }, fx: { chain: { id: 'c_storm_bad', in: 6 } } }
+  },
+  {
+    id: 'wk13', speaker: 'agent', week: 13, need: 'auction',
+    text: {
+      tr: 'Avukat: "Açık artırma tarihi belli oldu: üç hafta sonra. Bir Yunan şirketi ilgileniyor. Gemiyi temiz ve çalışır göstermeniz lazım."',
+      en: 'Lawyer: "The auction date is set: three weeks from now. A Greek company is interested. You need to show the ship clean and working."'
+    },
+    left: { label: { tr: 'Herkes işbaşına: gemiyi parlat', en: 'All hands: make her shine' }, fx: { set: 'shine', h: 6, hp: { all: -3 }, m: 5 } },
+    right: { label: { tr: 'Gücümüz kalmadı, olduğu gibi', en: 'We have no strength left, as she is' }, fx: { m: -2 } }
+  },
+  {
+    id: 'wk13b', speaker: 'deniz', week: 13, need: '!auction',
+    text: {
+      tr: 'Deniz: "Kaptan, sosyal medyada bir kampanya başlamış: \'Denizcileri eve getirin.\' Bir milletvekili de konuşmuş."',
+      en: 'Deniz: "Captain, there is a campaign on social media: \'Bring the seamen home.\' A member of parliament has spoken about us too."'
+    },
+    left: { label: { tr: 'Kampanyaya video gönder', en: 'Send a video to the campaign' }, fx: { set: 'media', m: 6, mo: { deniz: 5 } } },
+    right: { label: { tr: 'Umutlanmayın, bekleyelim', en: 'Don\'t get your hopes up, wait' }, fx: { t: { deniz: -3 } } }
+  },
+  {
+    id: 'wk14', speaker: 'riza', week: 14,
+    text: {
+      tr: 'Rıza makine dairesinden çıktı, yüzü yağ içinde: "Jeneratörün yatağı gidiyor kaptan. Bir parça lazım, yoksa son haftalar karanlıkta geçecek."',
+      en: 'Rıza comes up from the engine room, face black with oil: "The generator bearing is going, captain. We need a part, or the last weeks will be in the dark."'
+    },
+    left: { label: { tr: 'Son parayla parçayı getirt', en: 'Spend the last cash on the part' }, fx: { c: -12, t: { riza: 6 }, mo: { riza: 4 } } },
+    right: { label: { tr: 'İdare et Rıza', en: 'Make do, Rıza' }, fx: { t: { riza: -4 }, chain: { id: 'c_gen_fail', in: 3 } } }
+  },
+  {
+    id: 'wk15', speaker: 'agent', week: 15, need: 'auction',
+    text: {
+      tr: 'Açık artırma yapıldı. Gemi Yunan şirketine satıldı. Avukat: "Alacaklarınız ilk sırada ödenecek. Yeni sahibin mürettebatı 120. günde gemiyi teslim alacak."',
+      en: 'The auction is held. The ship is sold to the Greek company. Lawyer: "Your wages will be paid first. The new owner\'s crew will take over the ship on day 120."'
+    },
+    left: { label: { tr: 'Herkese müjdeyi ver', en: 'Give everyone the news' }, fx: { set: 'sold', m: 15, t: { all: 6 } } },
+    right: { label: { tr: 'Para hesaba geçene kadar sus', en: 'Say nothing until the money is in' }, fx: { set: 'sold', m: 3 } }
+  },
+  {
+    id: 'wk15b', speaker: 'agent', week: 15, need: '!auction',
+    text: {
+      tr: 'Acente: "Dava sürüyor. 120 günlük bekçilik süreniz dolunca yerinize yeni bir bekçi ekip gelecek. Maaşlar için dava devam edecek."',
+      en: 'Agent: "The case goes on. When your 120 days of watch are done, a new watch crew will relieve you. The case for your wages continues."'
+    },
+    left: { label: { tr: 'Herkese söyle: son düzlük', en: 'Tell everyone: the home stretch' }, fx: { m: 6, t: { all: 2 } } },
+    right: { label: { tr: 'Paramız ne olacak, diye bağır', en: 'Shout: what about our money?' }, fx: { t: { hamdi: 3 }, m: -2 } }
+  },
+  {
+    id: 'wk16', speaker: 'captain', week: 16,
+    text: {
+      tr: 'Son hafta. Jurnali açtın: 112 gün. Salonda herkes sessiz. Yaşar son çayları demliyor. Bu son günleri nasıl geçireceksiniz?',
+      en: 'The last week. You open the log: 112 days. Everyone is quiet in the mess. Yaşar is brewing the last of the tea. How will you spend these last days?'
+    },
+    left: { label: { tr: 'Son akşam herkese ziyafet', en: 'A feast for everyone on the last night' }, fx: { f: -6, m: 10, r: { 'deniz|hamdi': 6, 'hamdi|levan': 6, 'levan|riza': 6 } } },
+    right: { label: { tr: 'Disiplin bozulmasın, son ana kadar', en: 'Keep discipline to the very end' }, fx: { t: { hamdi: 4, riza: 3 }, m: -2 } }
+  },
+  {
+    id: 'c_hearing_out', speaker: 'hamdi', chainOnly: true,
+    text: {
+      tr: 'Hamdi salonda: "Duruşma ertelenmiş, öyle mi? Deniz söyledi. Bize ne zaman söyleyecektin kaptan?"',
+      en: 'Hamdi in the mess: "The hearing was postponed, was it? Deniz told us. When were you going to tell us, captain?"'
+    },
+    left: { label: { tr: 'Özür dile', en: 'Apologise' }, fx: { t: { all: -3 }, m: 2 } },
+    right: { label: { tr: '"Panik çıkmasın diye"', en: '"So there would be no panic"' }, fx: { t: { all: -6, hamdi: -4 } } }
+  },
+  {
+    id: 'c_vote', speaker: 'hamdi', chainOnly: true,
+    text: {
+      tr: 'Oylama yapıldı. Rıza ve Levan teklifi kabul etmek istiyor; Hamdi, Yaşar ve Deniz sonuna kadar kalmak istiyor. Son söz senin.',
+      en: 'The vote is taken. Rıza and Levan want to take the offer; Hamdi, Yaşar and Deniz want to stay to the end. The last word is yours.'
+    },
+    left: { label: { tr: 'Çoğunluk: kalıyoruz', en: 'Majority: we stay' }, fx: { t: { riza: -5, levan: -5, hamdi: 4 }, r: { 'hamdi|levan': -5, 'hamdi|riza': -5 } } },
+    right: { label: { tr: 'Gitmek isteyen gitsin', en: 'Whoever wants to go, goes' }, fx: { leave: ['levan'], m: -6, t: { riza: 4 } } }
+  },
+
   // ---------- GECE KARTLARI ----------
   {
     id: 'n_whisper', speaker: 'yasar', night: true,

@@ -4,9 +4,10 @@ import { CARDS, CARD_BY_ID } from './cards.js';
 import { makeIMO, bareName } from './countries.js';
 import { JOBS } from './jobs.js';
 
+import * as SO from './social.js';
 export const CREW = ['riza', 'hamdi', 'yasar', 'levan', 'deniz'];
 export const RES = ['f', 'w', 'u', 'c', 'h'];
-export const PROTO_DAYS = 10;          // Faz prototipi: 10 gün (tam oyun 120)
+export const FULL_DAYS = 120;
 export const DAY_EVENTS = 2;           // günde 2 olay + 1 gece olayı
 export const CARGOS = ['cement', 'corn', 'scrap', 'rebar'];
 
@@ -175,10 +176,17 @@ export function talk(s, id, topic) {
   const warm = topic === 'family' ? p.trust >= 40 : topic === 'promise' ? ((s.promises || {})[id] || 0) < 2 : topic === 'scold' ? p.trust >= 50 : true;
   applyFx(s, fx);
   if (topic === 'promise') { s.promises = s.promises || {}; s.promises[id] = (s.promises[id] || 0) + 1; }
+  // Hafıza: ne konuşulduysa hatırlanır. "Nasılsın?" sorulunca önce aklındakini söyler.
+  let mem = null;
+  if (topic === 'ask') { mem = SO.salient(s, id); SO.markSaid(s, id, mem); }
+  if (topic === 'scold') { SO.remember(s, id, 'scold'); for (const o of SO.friendsOf(s, id)) s.crew[o].trust = clamp(s.crew[o].trust - 1); }
+  if (topic === 'share') SO.remember(s, id, 'share');
+  if (topic === 'promise') SO.remember(s, id, 'promise');
+  if (topic === 'family' && warm) SO.remember(s, id, 'listened');
   s.talks = s.talks || {}; s.talks[id] = s.day;
   qbump(s, 'talk');
   s.log.push({ day: s.day, talk: id, topic });
-  return { fx, warm, mood: before };
+  return { fx, warm, mood: before, mem };
 }
 
 // Eski kayıtları yeni alanlarla tamamla
@@ -188,6 +196,7 @@ export function migrate(s) {
   if (!s.quests) rollQuests(s);
   if (!s.weather) s.weather = 'clear';
   if (!s.flag) s.flag = 'TR';
+  SO.initSocial(s);
   if (!s.imo) { let q = (s.seed || 1) >>> 0; s.imo = makeIMO(() => ((q = (q * 1664525 + 1013904223) >>> 0) / 4294967296)); }
   s.ship = bareName(s.ship || '') || 'Lodos';
   return s;
@@ -204,21 +213,35 @@ export function newGame({ captain, gender, ship, flag = 'TR', lang, seed, now = 
   };
   for (const id of CREW) s.crew[id] = { trust: 55, morale: 60, health: 90, onboard: true };
   initPantry(s, s.res.f);
+  SO.initSocial(s);
   s.cargo = CARGOS[Math.floor(rng(s) * CARGOS.length)];
   s.imo = makeIMO(() => rng(s));
   startDay(s, null, [], ['c_gen_fail']);   // 1. gün: jeneratör durmuş olarak başlar
   return s;
 }
 
+// Gerilim evresi: 1–30 düzen kurma, 31–80 kıtlık ve gruplaşma, 81–120 kriz
+export function stage(s) { return s.day <= 30 ? 1 : s.day <= 80 ? 2 : 3; }
 export function onboard(s) { return CREW.filter(id => s.crew[id].onboard); }
 export function avgTrust(s) {
   const ids = onboard(s); if (!ids.length) return 0;
   return ids.reduce((a, id) => a + s.crew[id].trust, 0) / ids.length;
 }
 
+// Hikâyesi bir kez yaşanan kartlar; diğerleri aradan zaman geçince yeniden çıkabilir (120 gün boyunca)
+const ONCE = new Set(['d_rations', 'd_post', 'd_visa', 'd_salary', 'd_intern', 'd_court', 'd_inspection', 'd_lifeboat',
+  'd_watermaker', 'd_advance', 'd_call_home', 'd_challenge', 'd_rumor', 'n_pact', 'n_lifeboat']);
+const REPEAT_CD = 24;
+const flagOk = (s, need) => !need || (need[0] === '!' ? !s.flags[need.slice(1)] : !!s.flags[need]);
 function eligible(c, s, night) {
-  if (c.chainOnly || !!c.night !== night) return false;
-  if (s.used.includes(c.id) && !c.repeat) return false;
+  if (c.chainOnly || c.week || !!c.night !== night) return false;
+  if (s.used.includes(c.id)) {
+    if (ONCE.has(c.id)) return false;
+    const last = (s.lastSeen || {})[c.id] ?? 0;
+    if (s.day - last < (c.cd || (c.repeat ? 1 : REPEAT_CD))) return false;
+  }
+  if (c.need && !flagOk(s, c.need)) return false;
+  if (c.lowTrust && avgTrust(s) >= c.lowTrust) return false;
   if (c.wx && (s.weather || 'clear') !== c.wx) return false;
   if (c.minDay && s.day < c.minDay) return false;
   if (c.maxDay && s.day > c.maxDay) return false;
@@ -241,6 +264,11 @@ function rollWeather(s) {
 function startDay(s, before, left, forced = []) {
   s.weather = rollWeather(s);
   const ev = [...forced];
+  // Her 7. gün dış dünyadan haftalık haber (hikâye bayraklarına göre sürümü seçilir)
+  if (s.day % 7 === 0) {
+    const wk = CARDS.find(c => c.week === s.day / 7 && flagOk(s, c.need));
+    if (wk && !ev.includes(wk.id)) ev.unshift(wk.id);
+  }
   // Yağmurlu günde "yağmur suyu topla" olayı her zaman gelir (sahnede yağmur yağarken)
   if (s.weather === 'rain' && !ev.includes('d_rain') && CARD_BY_ID.d_rain) ev.push('d_rain');
   const due = s.chains.filter(ch => ch.day <= s.day);
@@ -267,23 +295,55 @@ function startDay(s, before, left, forced = []) {
     news: s.day === 1 ? 'first' : news[Math.floor(rng(s) * news.length)],
     delta: before ? Object.fromEntries(RES.map(k => [k, Math.round(s.res[k] - before.res[k])])) : null
   };
+  // Sabah: güveni zayıflamış biri kahvaltıda kaptanın bir kararını dile getirir
+  if (s.day > 2 && rng(s) < 0.45) {
+    const cand = onboard(s).filter(id => s.crew[id].trust < 60).map(id => [id, SO.salient(s, id)]).filter(([, m]) => m && SO.isBad(m));
+    if (cand.length) { const [id, m] = cand[Math.floor(rng(s) * cand.length)]; SO.markSaid(s, id, m); s.report.grumble = { id, k: m.k, o: m.o, ago: s.day - m.d }; }
+  }
 }
 
 // ---------- Etkiler ----------
-export function applyFx(s, fx, now = Date.now()) {
+export function applyFx(s, fx, now = Date.now(), fromCard = false) {
   for (const k of RES) if (fx[k]) { if (k === 'f') foodDelta(s, fx.f, fx.fKind); else s.res[k] = clamp(s.res[k] + fx[k]); }
   if (fx.m) for (const id of onboard(s)) s.crew[id].morale = clamp(s.crew[id].morale + fx.m);
   for (const [key, field] of [['t', 'trust'], ['mo', 'morale'], ['hp', 'health']]) {
     const map = fx[key]; if (!map) continue;
     for (const [who, v] of Object.entries(map)) {
       const ids = who === 'all' ? onboard(s) : [who];
-      for (const id of ids) if (s.crew[id]?.onboard) s.crew[id][field] = clamp(s.crew[id][field] + v);
+      for (const id of ids) if (s.crew[id]?.onboard) {
+        const dv = field === 'trust' ? SO.trustScale(s, id, v) : v;
+        s.crew[id][field] = clamp(s.crew[id][field] + dv);
+        if (fromCard && field === 'trust' && who !== 'all') { if (v >= 6) SO.remember(s, id, 'helped'); else if (v <= -5) SO.remember(s, id, 'hurt'); }
+      }
     }
   }
+  if (fx.r) for (const [k, v] of Object.entries(fx.r)) { const [a, b] = k.split('|'); SO.bump(s, a, b, v); }
+  if (fx.pair && s.pair) pairFx(s, fx.pair);
+  if (fx.end) s.pendingEnd = fx.end;
+  if (fx.leave) for (const id of fx.leave) if (s.crew[id]?.onboard) { s.crew[id].onboard = false; SO.onLeave(s, id); s.leftNow = [...(s.leftNow || []), id]; }
   if (fx.gen) s.gen = fx.gen;
   if (fx.set) s.flags[fx.set] = (s.flags[fx.set] || 0) + 1;
   if (fx.chain && !s.used.includes(fx.chain.id)) s.chains.push({ id: fx.chain.id, day: s.day + fx.chain.in });
   if (fx.job) startJob(s, fx.job, now, true);
+}
+
+// Kişiye bağlı gece kartları ({a} ile {b}): kavga ve hizip
+function pairFx(s, kind) {
+  const { a, b } = s.pair, A = s.crew[a], B = s.crew[b];
+  const auth = avgTrust(s) >= 45;
+  if (kind === 'sideA') {          // kavgada a'nın tarafını tut
+    A.trust = clamp(A.trust + 5); B.trust = clamp(B.trust - 7); B.morale = clamp(B.morale - 4);
+    SO.bump(s, a, b, -6); SO.remember(s, a, 'sided', b); SO.remember(s, b, 'against', a);
+    for (const o of SO.friendsOf(s, b)) if (o !== a) s.crew[o].trust = clamp(s.crew[o].trust - 2);
+  } else if (kind === 'peace') {   // ikisini barıştır: otoriten yeterse işe yarar
+    if (auth) { SO.bump(s, a, b, 18); A.morale = clamp(A.morale + 2); B.morale = clamp(B.morale + 2); }
+    else { SO.bump(s, a, b, 4); applyFx(s, { m: -2 }); }
+  } else if (kind === 'confront') { // hizip: Hamdi'yi uyar
+    s.crew.hamdi.trust = clamp(s.crew.hamdi.trust - (auth ? 3 : 8)); SO.bump(s, 'hamdi', b, -12);
+    if (auth) B.trust = clamp(B.trust + 4); SO.remember(s, 'hamdi', 'scold');
+  } else if (kind === 'ignore') {
+    SO.bump(s, 'hamdi', b, 6);
+  }
 }
 
 export function hints(card, side) {
@@ -301,8 +361,8 @@ export function hints(card, side) {
 export function resolveEvent(s, id, side, now = Date.now()) {
   if (s.phase !== 'day' || !s.events.includes(id)) return;
   const c = CARD_BY_ID[id];
-  applyFx(s, c[side].fx, now);
-  s.used.push(id); s.stats.cards++;
+  applyFx(s, c[side].fx, now, true);
+  s.used.push(id); s.lastSeen = s.lastSeen || {}; s.lastSeen[id] = s.day; s.stats.cards++;
   s.events = s.events.filter(e => e !== id);
   s.log.push({ day: s.day, id, side });
   qbump(s, 'cards');
@@ -378,8 +438,13 @@ export function evening(s, mode) {
   if (mode === 'equal') qbump(s, 'equal');
   s.res.w = clamp(s.res.w - WATER_PER * n * (mode === 'half' ? 0.8 : 1));
   if (mode === 'half') applyFx(s, { m: -6, hp: { all: -3 } });
-  if (mode === 'workers') applyFx(s, { t: { hamdi: 4, levan: 4, yasar: -4, deniz: -4 } });
+  if (mode === 'workers') { applyFx(s, { t: { hamdi: 4, levan: 4, yasar: -4, deniz: -4 } }); SO.favoritism(s, ['hamdi', 'levan'], ['yasar', 'deniz']); }
+  if (mode === 'half') for (const id of onboard(s)) SO.remember(s, id, 'half');
   s.log.push({ day: s.day, ration: mode });
+  // Gece: kavga ya da hizip varsa o, yoksa rastgele gece olayı
+  const fac = SO.faction(s);
+  if (s.feud && s.crew[s.feud.a].onboard && s.crew[s.feud.b].onboard) { s.pair = s.feud; s.nightCard = 'n_feud'; s.phase = 'night'; return; }
+  if (fac.length === 1 && s.day - (s.lastFaction || -20) >= 8) { s.pair = { a: 'hamdi', b: fac[0] }; s.lastFaction = s.day; s.nightCard = 'n_faction'; s.phase = 'night'; return; }
   const n2 = pick(CARDS.filter(c => eligible(c, s, true)), s);
   if (n2) { s.nightCard = n2.id; s.phase = 'night'; }
   else endOfDay(s);
@@ -388,9 +453,11 @@ export function evening(s, mode) {
 export function chooseNight(s, side) {
   if (s.phase !== 'night') return;
   const c = CARD_BY_ID[s.nightCard];
-  applyFx(s, c[side].fx);
-  s.used.push(c.id); s.stats.cards++;
-  s.log.push({ day: s.day, id: c.id, side });
+  applyFx(s, c[side].fx, Date.now(), true);
+  s.used.push(c.id); s.lastSeen = s.lastSeen || {}; s.lastSeen[c.id] = s.day; s.stats.cards++;
+  s.log.push(s.pair ? { day: s.day, id: c.id, side, pair: { ...s.pair } } : { day: s.day, id: c.id, side });
+  if (c.id === 'n_feud') { s.feud = null; s.lastFeud = s.day; }
+  s.pair = null;
   qbump(s, 'cards');
   s.nightCard = null;
   endOfDay(s);
@@ -413,18 +480,35 @@ function endOfDay(s) {
   if (s.res.f <= 0) applyFx(s, { hp: { all: -8 }, m: -10 });
   if (s.res.f < 20 || s.res.w < 20) applyFx(s, { m: -4 });
   for (const id of onboard(s)) { const p = s.crew[id]; if (p.morale < 25) p.trust = clamp(p.trust - 3); }
-  const left = [];
+  // Uzun bekleyiş: aylar geçtikçe moral kendiliğinden aşınır (evreye göre); karnı tok olan iyileşir
+  const st = stage(s);
+  for (const id of onboard(s)) {
+    const p = s.crew[id];
+    p.morale = clamp(p.morale - st);
+    if (s.res.f > 10 && s.res.w > 10) p.health = clamp(p.health + (s.gen === 'on' ? 2 : 1));
+  }
+  SO.dailySocial(s, () => rng(s));
+  if (s.pendingEnd) return finish(s, s.pendingEnd);
+  const left = [...(s.leftNow || [])]; s.leftNow = [];
   for (const id of onboard(s)) {
     const p = s.crew[id];
     if (p.trust <= 5 && p.morale <= 25) { p.onboard = false; left.push(id); }
   }
+  for (const id of left) SO.onLeave(s, id);
   s.jobs = s.jobs.filter(j => s.crew[JOBS[j.id].who].onboard);
   const ids = onboard(s);
-  if (ids.some(id => s.crew[id].health <= 0) || s.res.h <= 0) return finish(s, 'evacuation');
-  if (ids.length && avgTrust(s) < 15) return finish(s, 'mutiny');
-  if (s.flags.smuggled >= 1 && s.flags.hidCourt && rng(s) < 0.15) return finish(s, 'blackmarket');
+  if (s.res.h <= 0) return finish(s, 'storm');
+  if (ids.some(id => s.crew[id].health <= 0)) return finish(s, 'evacuation');
+  if (ids.length && (avgTrust(s) < 15 || SO.faction(s).length >= 2)) return finish(s, 'mutiny');
+  if (s.flags.smuggled >= 1 && s.flags.hidCourt && !s.flags.bmCheck) { s.flags.bmCheck = 1; if (rng(s) < 0.25) return finish(s, 'blackmarket'); }
   if (!ids.length) return finish(s, 'alone');
-  if (s.day >= PROTO_DAYS) return finish(s, 'proto');
+  if (s.day >= FULL_DAYS) {
+    // 120. gün: kim kaldı, sana ne kadar güveniyorlar, gemi satıldı mı?
+    const all = ids.length === CREW.length, tr = avgTrust(s);
+    if (all && tr >= 55) return finish(s, 'home');
+    if (s.flags.sold && ids.length >= 3) return finish(s, 'paid');
+    return finish(s, 'survived');
+  }
   s.day++;
   startDay(s, before, left);
 }

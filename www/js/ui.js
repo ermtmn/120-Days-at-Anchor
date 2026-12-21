@@ -1,5 +1,6 @@
 // 120 Days at Anchor — arayüz (yalnızca dikey mobil). Ana ekran 3D gemi; olaylar ve işler sahnenin üstünde.
 import * as E from './engine.js';
+import * as SO from './social.js';
 import { CARD_BY_ID } from './cards.js';
 import { JOBS, JOB_IDS } from './jobs.js';
 import { STR, defaultLang } from './i18n.js';
@@ -8,7 +9,7 @@ import { createScene, diagRead, diagClear } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.23.0 (3D prototip)';
+const VERSION = '0.24.0';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -54,8 +55,9 @@ async function cancelAllNotifs() {
   try { await Notif.cancel({ notifications: Object.values(NOTIF_ID).map(id => ({ id })) }); } catch (e) {}
 }
 
-function fill(text) {
-  return esc(text).replaceAll('{captain}', esc(S.captain)).replaceAll('{ship}', esc(S.ship)).replaceAll('{cargo}', esc(T().cargo[S.cargo]));
+function fill(text, pair) {
+  const pr = pair || S.pair || {}, nm = id => (id && T().crew[id] ? T().crew[id][0] : '');
+  return esc(text).replaceAll('{a}', esc(nm(pr.a))).replaceAll('{b}', esc(nm(pr.b))).replaceAll('{captain}', esc(S.captain)).replaceAll('{ship}', esc(S.ship)).replaceAll('{cargo}', esc(T().cargo[S.cargo]));
 }
 function fmt(ms) {
   const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
@@ -248,10 +250,19 @@ function reportSheet() {
     `<span class="chip ${r.delta[k] < 0 ? 'neg' : 'pos'}">${icon(k)}${r.delta[k] > 0 ? '+' : ''}${r.delta[k]}</span>`).join('') : '';
   const left = (r.left || []).map(id => `<p><b>${t.leftShip(t.crew[id][0])}</b></p>`).join('');
   return `<div class="sh"><div class="shh">${icon(S.weather === 'rain' ? 'rain' : S.weather === 'cloudy' ? 'cloud' : 'sun')}<b>${t.morning}</b><span>${t.day} ${S.day}</span></div>
-    <p>${t.news[r.news]}</p>${left}${chips ? `<div class="chips">${chips}</div>` : ''}
+    <p>${t.news[r.news]}</p>${left}${grumbleHtml(r.grumble)}${chips ? `<div class="chips">${chips}</div>` : ''}
     <button class="cta" data-act="report">${t.ok}</button></div>`;
 }
 
+function memLine(m, who) {
+  const t = T(), o = m.o && t.crew[m.o] ? t.crew[m.o][0] : '';
+  return t.memSay[m.k](o, t.agoTxt(m.ago ?? 0));
+}
+function grumbleHtml(g) {
+  if (!g || !S.crew[g.id]) return '';
+  const t = T();
+  return `<div class="grumble"><img src="img/crew/${g.id}.jpg" alt="" onerror="this.remove()"><div><small>${t.grumble(t.crew[g.id][0])}</small><p>${esc(memLine(g))}</p></div></div>`;
+}
 function speakerInfo(c) {
   const t = T();
   if (t.crew[c.speaker]) return t.crew[c.speaker];
@@ -264,7 +275,7 @@ function cardSheet(c, night) {
     <div class="who"><b>${esc(who[0] || '?')}${E.CREW.includes(c.speaker) ? `<img class="ph" src="img/crew/${c.speaker}.jpg" alt="" onerror="this.remove()">` : ''}</b><div><strong>${esc(who)}</strong><small>${esc(role)}</small></div>
       ${night ? '' : `<button class="x" data-act="close" aria-label="${T().close}">×</button>`}</div>
     <p class="txt">${fill(c.text[lang])}</p>
-    <div class="acts"><button data-side="left">${esc(c.left.label[lang])}</button><button data-side="right">${esc(c.right.label[lang])}</button></div></div>`;
+    <div class="acts"><button data-side="left">${fill(c.left.label[lang])}</button><button data-side="right">${fill(c.right.label[lang])}</button></div></div>`;
 }
 
 function jobSheet(id) {
@@ -384,7 +395,13 @@ function crewView() {
     const need = p.health < 40 ? 'health' : p.trust < 40 ? 'trust' : p.morale < 40 ? 'morale' : 'none';
     const can = E.canTalk(S, id), open = crewOpen === id;
     const res = talkRes && talkRes.id === id ? talkRes : null;
-    const reply = res ? t.replies[id][res.topic][res.warm && (res.topic !== 'ask' || ['hopeful', 'tired'].includes(res.mood)) ? 0 : 1] : '';
+    const reply = res ? (res.mem ? memLine({ ...res.mem, ago: S.day - res.mem.d }) : t.replies[id][res.topic][res.warm && (res.topic !== 'ask' || ['hopeful', 'tired'].includes(res.mood)) ? 0 : 1]) : '';
+    const names = l => l.length ? l.map(o => t.crew[o][0]).join(', ') : '';
+    const good = E.CREW.filter(o => o !== id && S.crew[o].onboard && SO.rel(S, id, o) >= SO.FRIEND);
+    const bad = E.CREW.filter(o => o !== id && S.crew[o].onboard && SO.rel(S, id, o) <= -15);
+    const relHtml = (good.length || bad.length) ? `<div class="rels">${good.length ? `<span class="rg">${t.relGood}: <b>${names(good)}</b></span>` : ''}${bad.length ? `<span class="rb">${t.relBad}: <b>${names(bad)}</b></span>` : ''}</div>` : '';
+    const mems = []; for (const m of [...(S.mem?.[id] || [])].reverse()) { if (S.day - m.d > 14 || mems.some(x => x.k === m.k && x.o === m.o)) continue; mems.push(m); if (mems.length >= 3) break; }
+    const memHtml = mems.length ? `<div class="mems"><h4>${t.memTitle}</h4>${mems.map(m => { const v = t.memShort[m.k], o = m.o && t.crew[m.o] ? t.crew[m.o][0] : ''; return `<p class="${SO.isBad(m) ? 'bad' : 'good'}"><span>${t.agoTxt(S.day - m.d)}</span>${esc(typeof v === 'function' ? v(o) : v)}</p>`; }).join('')}</div>` : '';
     const topics = talkOpen === id ? `<div class="topics">${E.TALK_TOPICS.map(tp => {
         const fx = E.talkPreview(S, id, tp), dis = tp === 'share' && S.res.f < 2;
         return `<button class="topic" data-topic="${tp}" data-who="${id}" ${dis ? 'disabled' : ''}><b>${t.topics[tp][0]}</b><small>${t.topics[tp][1]}</small><span class="fxs">${fxChips(fx)}</span></button>`;
@@ -396,7 +413,8 @@ function crewView() {
         <div class="grow"><strong>${name}</strong><small>${role}</small>
           <div class="cmeta"><span class="mood">${t.moods[md]}</span><span class="where">${icon('pin')}${esc(where)}</span></div></div></div>
       <div class="sbars">${statBar('trust', t.trust, p.trust)}${statBar('m', t.morale, p.morale)}${statBar('health', t.health, p.health)}</div>
-      ${open ? `<p class="bio">${t.bios[id]}</p><ul class="help">${['trust', 'morale', 'health'].map(k => `<li>${icon(k === 'morale' ? 'm' : k)}${t.statHelp[k]}</li>`).join('')}</ul>` : ''}
+      ${relHtml}
+      ${open ? `${memHtml}<p class="bio">${t.bios[id]}</p><ul class="help">${['trust', 'morale', 'health'].map(k => `<li>${icon(k === 'morale' ? 'm' : k)}${t.statHelp[k]}</li>`).join('')}</ul>` : ''}
       ${res ? `<div class="reply"><div class="rph">${ph}<b>${name[0]}</b></div><div><p>${reply}</p><span class="fxs">${fxChips(res.fx)}</span></div></div>` : ''}
       <div class="cfoot"><span class="need">${t.needL}: <b>${t.needs[need]}</b></span>${talkBtn}</div>
       ${topics}
@@ -461,7 +479,7 @@ function logView() {
     if (e.job) { if (e.done) html += `<div class="logitem">${t.jobDone[e.job]}</div>`; continue; }
     const c = CARD_BY_ID[e.id]; if (!c) continue;
     const [who] = speakerInfo(c);
-    html += `<div class="logitem">${fill(c.text[lang])}<small>${esc(who)} · <b>${esc(c[e.side].label[lang])}</b></small></div>`;
+    html += `<div class="logitem">${fill(c.text[lang], e.pair)}<small>${esc(who)} · <b>${fill(c[e.side].label[lang], e.pair)}</b></small></div>`;
   }
   return html;
 }

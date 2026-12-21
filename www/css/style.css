@@ -333,3 +333,16 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .flagsel .fe { position: absolute; left: 14px; font-size: 22px; pointer-events: none; }
 .flagsel select { width: 100%; height: 52px; padding: 0 14px 0 48px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); color: inherit; font: inherit; font-size: 16px; -webkit-appearance: none; appearance: none; }
 .flagsel select { padding-left: 14px; }
+
+/* Sabah raporunda söylenen söz, mürettebat kartında ilişkiler ve hafıza (0.24) */
+.grumble { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 4px; padding: 10px; border-radius: 12px; background: rgba(224, 120, 90, .1); border: 1px solid rgba(224, 120, 90, .25); }
+.grumble img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex: none; }
+.grumble small { display: block; opacity: .7; font-size: 12px; margin-bottom: 2px; }
+.grumble p { margin: 0; font-style: italic; }
+.rels { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 8px 0 2px; font-size: 12.5px; opacity: .9; }
+.rels .rg b { color: var(--ok); font-weight: 600; } .rels .rb b { color: var(--bad); font-weight: 600; }
+.mems { margin: 10px 0 4px; }
+.mems h4 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; opacity: .6; font-weight: 600; }
+.mems p { margin: 0 0 4px; font-size: 13.5px; padding-left: 10px; border-left: 3px solid var(--ok); }
+.mems p.bad { border-left-color: var(--bad); }
+.mems p span { opacity: .55; margin-right: 6px; font-size: 12px; }
