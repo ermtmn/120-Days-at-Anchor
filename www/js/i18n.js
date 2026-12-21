@@ -51,7 +51,7 @@ export const STR = {
       d_equal: 'Akşam yemeğini eşit paylaştır', d_rain: 'Yağmur suyu topla', d_engine: 'Makine dairesine in', d_bridge: 'Köprüüstüne çık', d_mess: 'Salona uğra', d_talk: 'İki kişiyle birebir konuş',
       w_jobs: 'Bu hafta 6 iş tamamla', w_cards: 'Bu hafta 10 olayı karara bağla', w_gen: '5 günü jeneratör açık bitir', w_fish: '3 kez balık tut', w_equal: '5 akşam eşit pay dağıt', w_talk: 'Bu hafta 12 birebir konuşma yap'
     },
-    records: 'Kayıtlar', gfx: 'Grafik', gfxOpt: { high: 'Yüksek', mid: 'Orta', low: 'Basit' }, gfxHelp: 'Telefon ısınırsa ya da yavaşlarsa Orta/Basit.', diag: 'Tanılama',
+    loading: 'Gemi hazırlanıyor…', records: 'Kayıtlar', gfx: 'Grafik', gfxOpt: { high: 'Yüksek', mid: 'Orta', low: 'Basit' }, gfxHelp: 'Telefon ısınırsa ya da yavaşlarsa Orta/Basit.', diag: 'Tanılama',
     crewHint: 'Bir kişiye dokun: ne düşündüğünü gör, onunla konuş. Her biriyle günde bir kez konuşabilirsin.',
     talkBtn: 'Konuş', talkDone: 'Bugün konuştunuz', talkNight: 'Herkes uyuyor', talkTitle: n => `${n} ile konuş`,
     whereL: 'Şu an', doingL: 'Yaptığı iş', moodL: 'Ruh hâli', needL: 'İhtiyacı',
@@ -174,7 +174,7 @@ export const STR = {
       d_equal: 'Share supper equally', d_rain: 'Collect rainwater', d_engine: 'Go down to the engine room', d_bridge: 'Go up to the bridge', d_mess: 'Drop by the mess', d_talk: 'Talk one-on-one with two crew members',
       w_jobs: 'Finish 6 jobs this week', w_cards: 'Settle 10 events this week', w_gen: 'End 5 days with the generator on', w_fish: 'Fish 3 times', w_equal: 'Share supper equally 5 evenings', w_talk: 'Have 12 one-on-one talks this week'
     },
-    records: 'Entries', gfx: 'Graphics', gfxOpt: { high: 'High', mid: 'Medium', low: 'Basic' }, gfxHelp: 'If the phone heats up or slows down, use Medium/Basic.', diag: 'Diagnostics',
+    loading: 'Preparing the ship…', records: 'Entries', gfx: 'Graphics', gfxOpt: { high: 'High', mid: 'Medium', low: 'Basic' }, gfxHelp: 'If the phone heats up or slows down, use Medium/Basic.', diag: 'Diagnostics',
     crewHint: 'Tap someone to see what they think and talk to them. You can talk to each of them once a day.',
     talkBtn: 'Talk', talkDone: 'Already talked today', talkNight: 'Everyone is asleep', talkTitle: n => `Talk to ${n}`,
     whereL: 'Now', doingL: 'Working on', moodL: 'Mood', needL: 'Needs',

@@ -7,7 +7,7 @@ import { icon } from './icons.js';
 import { createScene, diagRead, diagClear } from './scene.js';
 import * as Audio from './audio.js';
 
-const VERSION = '0.17.0 (3D prototip)';
+const VERSION = '0.18.0 (3D prototip)';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -88,10 +88,11 @@ function build() {
   app.className = '';
   app.innerHTML = `<header id="hdr" class="hdr"></header>
     <section class="main game">
-      <div id="world"><canvas id="cv"></canvas><div id="marks"></div><nav id="locbar" class="locbar"></nav>
+      <div id="world"><canvas id="cv"></canvas><div id="loading" class="loading"><div class="spin"></div><span>${T().loading}</span></div><div id="marks"></div><nav id="locbar" class="locbar"></nav>
         <button id="endday" class="endday"></button><div id="sheet"></div><div id="toast" class="toast"></div></div>
       <div id="tabc" class="tabc scroll"></div>
     </section><nav id="tabbar" class="tabbar"></nav>`;
+  $('#cv').addEventListener('sceneready', () => { const l = $('#loading'); if (l) { l.classList.add('gone'); setTimeout(() => l.remove(), 500); } }, { once: true });
   scene = createScene($('#cv'));
   // 0.17: siyah ekranın asıl nedeni (sis) giderildi; eski geçici seçimi bir kez Yüksek'e döndür
   if (prefs.gfxV !== 2) { prefs.gfx = 'high'; prefs.gfxV = 2; savePrefs(); }

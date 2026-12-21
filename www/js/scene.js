@@ -720,39 +720,35 @@ export function createScene(canvas) {
   // Çalışmıyorsa yüzeyler kararır (koyu boyalar simsiyah görünür). O zaman ortam yerine ışıklar güçlenir,
   // gölgeler kapanır. Sonuçlar Ayarlar > Tanılama'ya yazılır.
   let envComp = 1;
-  (function selfTest() {
-    try {
-      const rt = new THREE.WebGLRenderTarget(16, 16), px = new Uint8Array(4);
-      const tc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 20); tc.position.set(0, 5, 0); tc.lookAt(0, 0, 0);
-      const read = sc => { renderer.setRenderTarget(rt); renderer.clear(); renderer.render(sc, tc); renderer.readRenderTargetPixels(rt, 8, 8, 1, 1, px); renderer.setRenderTarget(null); return (px[0] + px[1] + px[2]) / 3; };
-      const pm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
-      const pg = new THREE.PlaneGeometry(4, 4); pg.rotateX(-Math.PI / 2);
-      const s1 = new THREE.Scene(); s1.environment = envFor('day'); s1.add(new THREE.Mesh(pg, pm));
-      const envV = read(s1);
-      const s2 = new THREE.Scene(), pl = new THREE.Mesh(pg, pm); pl.receiveShadow = true; s2.add(pl);
-      const dl = new THREE.DirectionalLight(0xffffff, 1.2); dl.position.set(0.3, 6, 0.2); dl.castShadow = true; dl.shadow.mapSize.set(64, 64);
-      Object.assign(dl.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 0.1, far: 20 }); s2.add(dl, dl.target);
-      const oc = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), pm); oc.position.set(1.8, 1, 1.8); oc.castShadow = true; s2.add(oc);
-      const shV = read(s2);
-      renderer.shadowMap.enabled = false; pm.needsUpdate = true; const noSh = read(s2); renderer.shadowMap.enabled = true; pm.needsUpdate = true;
-      const qs = (() => { try { return new URLSearchParams(location.search); } catch (e) { return new Map(); } })();
-      const envBad = envV < 10 || qs.has('noenv'), shBad = shV < noSh * 0.5 || qs.has('noshadow');
-      diagLog(`selftest env=${envV.toFixed(0)} shadow=${shV.toFixed(0)}/${noSh.toFixed(0)}` + (envBad ? ' ENV-OFF' : '') + (shBad ? ' SHADOW-OFF' : ''));
-      if (envBad) { NOENV = true; envComp = 2.6; skyMood = null; applySky('day'); seaMat.color.setHex(0x1d4f6c); farSeaMat.color.setHex(0x1d4f6c); bounce.intensity = 1.0; }
-      if (shBad) renderer.shadowMap.enabled = false;
-      rt.dispose(); pg.dispose(); pm.dispose();
-    } catch (e) { diagLog('selftest error ' + e.message); }
-  })();
+  // (Cihaz öz-testi kaldırıldı: açılışı yavaşlatıyordu; ortam ve gölge cihazda çalışıyor.)
 
   // Grafik kalitesi: high = tüm malzemeler; mid = normal haritası ve özel shader olmadan Standard;
   // low = Lambert (en sade). Işık saçan (emissive) ve iskeletli malzemelere dokunulmaz.
   let gfx = 'high'; const convCache = new Map();
+  // Orta: three.js ışık kodunu kullanmadan, normalden güneş + gök ışığını kendimiz hesaplarız (bazı iPhone'larda
+  // yerleşik ışık hesabı belirli yüzeyleri karartıyor). Işık değerleri her karede ruh hâline göre güncellenir.
+  const liteU = { uSunDir: { value: new THREE.Vector3(-0.5, 0.62, 0.42).normalize() }, uSun: { value: new THREE.Color(0.45, 0.43, 0.4) },
+    uAmb: { value: new THREE.Color(0.5, 0.52, 0.55) }, uSky: { value: new THREE.Color(0.12, 0.13, 0.15) } };
+  function liteMat(base, flat) {
+    const m = new THREE.MeshBasicMaterial({ ...base, toneMapped: false, color: flat ? new THREE.Color(0x0f3a57) : base.color });
+    m.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, liteU);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWN;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWN = normalize(mat3(modelMatrix) * normal);');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWN; uniform vec3 uSunDir, uSun, uAmb, uSky;')
+        .replace('#include <opaque_fragment>', `vec3 wn = normalize(vWN) * (gl_FrontFacing ? 1.0 : -1.0);
+        outgoingLight *= uAmb + uSun * max(dot(wn, uSunDir), 0.0) + uSky * (0.5 + 0.5 * wn.y);
+        #include <opaque_fragment>`);
+    };
+    m.customProgramCacheKey = () => 'lite' + (flat ? 'f' : '');
+    return m;
+  }
   function convMat(m, q, flat = false) {
     if (q === 'high') return m;
     const key = m.uuid + q + (flat ? 'f' : ''); if (convCache.has(key)) return convCache.get(key);
     const base = { color: m.color, map: m.map, side: m.side, transparent: m.transparent, opacity: m.opacity, vertexColors: m.vertexColors };
     const c = q === 'mid'
-      ? new THREE.MeshLambertMaterial(base)
+      ? liteMat(base, flat)
       : new THREE.MeshBasicMaterial({ ...base, vertexColors: !flat, toneMapped: false, color: flat ? new THREE.Color(0x0d3550) : m.color });
     convCache.set(key, c); return c;
   }
@@ -766,6 +762,7 @@ export function createScene(canvas) {
       }
       const flat = o === sea || o === farSea;
       o.material = convMat(o.userData.mat0, gfx, flat);
+      if (flat && gfx === 'low') return;
       if (flat) return;
       // Basit: ışık GPU'da hesaplanmaz; güneş yönüne göre gölgelendirme köşe renklerine önceden işlenir
       if (gfx === 'low') {
@@ -789,8 +786,16 @@ export function createScene(canvas) {
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     return g;
   }
+  // Yüksek: gemi geometrilerini bir kez taze kopyalarla değiştir (GPU tampon sorunu ihtimaline karşı)
+  let freshDone = false;
+  function freshGeometry() {
+    if (freshDone) return; freshDone = true;
+    ship.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && !o.userData.geo0) { const g = o.geometry.clone(); o.geometry = g; } });
+    const sg = sea.geometry.clone(); sea.geometry = sg;
+  }
   function setGfx(q) {
     gfx = ['high', 'mid', 'low'].includes(q) ? q : 'high';
+    if (gfx === 'high') freshGeometry();
     applyGfx(ship); applyGfx(sea); applyGfx(farSea);
     for (const [k, L] of Object.entries(LOC)) if (k !== 'deck') applyGfx(L.scene);
     diagLog('gfx ' + gfx);
@@ -936,13 +941,13 @@ export function createScene(canvas) {
     lightK += ((lightsOn ? 1 : 0) - lightK) * Math.min(1, dt * 2.5);
     if (active === 'deck') {
       // Dalgalar
-      const pa = seaGeo.attributes.position.array;
+      const sg = sea.geometry, pa = sg.attributes.position.array;
       for (let i = 0; i < pa.length; i += 3) {
         const x = seaBase[i], z = seaBase[i + 2];
         pa[i + 1] = Math.sin(x * 0.07 + t * 0.9) * 0.35 + Math.cos(z * 0.09 + t * 0.7) * 0.3 + Math.sin((x + z) * 0.15 + t * 1.6) * 0.12;
       }
-      seaGeo.attributes.position.needsUpdate = true;
-      seaGeo.computeVertexNormals();
+      sg.attributes.position.needsUpdate = true;
+      if (gfx !== 'low') sg.computeVertexNormals();
       foamU.uT.value = t;
       foamU.uLight.value += ((mood === 'night' ? 0.16 : mood === 'dusk' ? 0.62 : 1) - foamU.uLight.value) * Math.min(1, dt * 2);
       wetU.value += ((DBG_WET ?? wetTarget) - wetU.value) * Math.min(1, dt * 0.6);
@@ -959,6 +964,10 @@ export function createScene(canvas) {
       tmp.bot.lerp(domeMat.color, ovc * 0.85); fogObj.color.lerp(tmp.bot, Math.min(1, dt * 2));
       fogObj.near = 300 - ovc * 200; fogObj.far = 2600 - ovc * 1800 - rk * 300;
       for (const hm of hazeMats) hm.color.copy(fogObj.color);
+      { const nk = mood === 'night' ? 0.25 : mood === 'dusk' ? 0.65 : 1, sk2 = (1 - ovc * 0.7) * nk;
+        liteU.uSunDir.value.copy(sk.dir).normalize();
+        liteU.uSun.value.setRGB(0.45 * sk2, (mood === 'dusk' ? 0.33 : 0.43) * sk2, (mood === 'dusk' ? 0.24 : 0.4) * sk2);
+        liteU.uAmb.value.setRGB(0.5 * nk + 0.05, 0.52 * nk + 0.06, 0.55 * nk + 0.09); liteU.uSky.value.setRGB(0.12 * nk, 0.13 * nk, 0.15 * nk); }
       const pk = Math.min(0.92, 0.55 + ovc * 0.4);
       for (const p of portTint) p.m.color.copy(p.base).lerp(fogObj.color, pk);
       hemi.intensity += (sk.hemi * (1 + ovc * 0.35) * envComp - hemi.intensity) * dt * 2; sun.intensity += (sk.sun * (1 - ovc * 0.78) - sun.intensity) * dt * 2;
@@ -1004,13 +1013,13 @@ export function createScene(canvas) {
       }
       if (u.person && g.visible) { u.person.setClip(clip, clip === 'walk' ? 1.25 : 1); u.person.update(t); }
     }
-    renderer.render(L.scene, camera);
+    if (ready || active !== 'deck') { renderer.render(L.scene, camera); if (!firstFrame) { firstFrame = true; try { canvas.dispatchEvent(new Event('sceneready')); } catch (e) {} } }
     if (++frameNo % 30 === 0 && frameNo < 3000) guardShaders(L.scene);
   }
 
   // Koruma: bir cihazda derlenemeyen özel shader olursa o malzemeyi sade hâline çevir
   // (siyah/görünmez yüzey yerine düz boya) ve hatayı Ayarlar > Tanılama için sakla.
-  let frameNo = 0; const fixed = new Set();
+  let frameNo = 0, firstFrame = false; const fixed = new Set();
   function guardShaders(root) {
     root.traverse(o => {
       const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
@@ -1105,7 +1114,7 @@ export function createScene(canvas) {
 
   // Odaları açılışta arka planda bir kez küçük bir hedefe çiz: shader derlemesi ve doku yüklemesi
   // geçiş anında değil şimdi olsun (geçişteki donmayı önler)
-  function warmup() {
+  function warmupOld() {
     const rt = new THREE.WebGLRenderTarget(8, 8), keys = Object.keys(LOC).filter(k => k !== 'deck');
     const step = () => {
       const k = keys.shift(); if (!k) { rt.dispose(); return; }
@@ -1114,7 +1123,16 @@ export function createScene(canvas) {
     };
     setTimeout(step, 1500);
   }
-  warmup();
+  // Açılış: tüm güverte shader'larını arka planda derle (paralel derleme), hazır olunca çizmeye başla
+  let ready = false;
+  try {
+    renderer.compileAsync(scene, camera).then(() => { ready = true; }).catch(() => { ready = true; });
+  } catch (e) { ready = true; }
+  setTimeout(() => { ready = true; }, 6000);
+  // Odalar: oyun açıldıktan sonra sırayla arka planda derlenir (geçişte donma olmasın)
+  setTimeout(async () => {
+    for (const k of Object.keys(LOC)) if (k !== 'deck') { try { await renderer.compileAsync(LOC[k].scene, camera); } catch (e) {} }
+  }, 5000);
 
   resize(); window.addEventListener('resize', resize);
   frame();
@@ -1122,6 +1140,7 @@ export function createScene(canvas) {
   return {
     setState, resize, anchorOf, setLocation, locOfCrew, setGfx,
     get location() { return active; },
+    get ready() { return firstFrame; },
     get gpu() { try { const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); return (ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) + ' · WebGL' + (renderer.capabilities.isWebGL2 ? '2' : '1') + ' · ' + renderer.capabilities.precision; } catch (e) { return ''; } },
     pause() { running = false; cancelAnimationFrame(raf); },
     resume() { if (!running) { running = true; clock.getDelta(); frame(); } },
