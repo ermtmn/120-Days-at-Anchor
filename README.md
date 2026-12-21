@@ -7,7 +7,12 @@ Azaleasan mobil oyunu. Haciz konmuş 3.000 tonluk bir koster gemisi, Port Azalea
 - Yalnızca mobil, yalnızca dikey ekran. Web sürümü yayınlanmayacak; tarayıcı yalnızca geliştirme sırasında hızlı deneme için.
 - İlk etap yalnızca iOS (iPhone). Android şimdilik yok.
 
-## Durum: 0.24.0 — 120 gün, ilişkiler ve hafıza
+## Durum: 0.25.0 — 200 kart, kaptanın jurnali
+
+- **200 kart** (TR + EN): her evrenin kendi kartları (`www/js/cards_s1.js` düzen kurma, `cards_s2.js` kıtlık ve gruplaşma, `cards_s3.js` kış ve kriz), oyun boyunca aralıkla dönen gündelik kartlar (`cards_daily.js`: hava, jeneratör, kişilerin dertleri) ve 16 haftalık haber. Kart yazmak için `K(id, konuşan, seçenekler, [tr, en], [sol...], [sağ...])` yardımcısı.
+- **Kaptanın jurnali (oyun sonu):** sonuç, dayanılan gün, ortalama güven; kişi kişi son güven ve kimin hangi gün gittiği; en zor kararın ve onları sana en çok bağlayan kararın; istatistikler. "Jurnali paylaş" 1080×1350 bir görsel üretir ve iOS paylaşım menüsünü açar (`@capacitor/share`, `@capacitor/filesystem`).
+
+## 0.24.0 — 120 gün, ilişkiler ve hafıza
 
 - **120 gün:** oyun artık 120. günde biter. Gerilim üç evrede artar (1–30 düzen, 31–80 kıtlık ve gruplaşma, 81–120 kriz): moral kendiliğinden aşınır, balık azalır. Hikâyesi bir kez yaşanan kartlar dışındakiler 24 gün sonra yeniden çıkabilir.
 - **Haftalık haberler:** her 7. gün dış dünyadan bir haber (16 hafta): sendika, liman başkanlığı yardımı, ertelenen duruşma, iflas, avukat, basın, armatörün yarım maaş teklifi, açık artırma. Kararlar bayrak bırakır, sonraki haftanın sürümünü ve sonu belirler.
@@ -80,6 +85,4 @@ npm run simulate     # denge testi (Node gerekir)
 
 ## Sıradaki adımlar (Faz 4 — içerik)
 
-1. Kart sayısını ~200'e çıkar (şu an 73), evreye özel kartlar (kıtlık, kış, kriz)
-2. Son ekranında paylaşılabilir "kaptanın jurnali" özeti
-3. Faz 5: ilk 3 gün rehberli eğitim, ses cilası · Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
+1. Faz 5: ilk 3 gün rehberli eğitim, ses cilası · Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın

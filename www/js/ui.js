@@ -9,7 +9,7 @@ import { createScene, diagRead, diagClear } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.24.1';
+const VERSION = '0.25.0';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -567,15 +567,90 @@ function introView() {
 // ---------- Son ----------
 function endView() {
   destroy(); cancelAllNotifs();
-  const t = T(), e = S.ending, [title, text] = t.end[e.kind];
+  const t = T(), e = S.ending, [title, text] = t.end[e.kind], J = E.journal(S);
   app.className = 'full';
-  app.innerHTML = `<div class="intro"><div class="grow1"></div><div class="pane">
-    <h2>${title}</h2><div class="sub">${t.journal} · ${esc(S.captain)} · ${esc(mvName(S.ship))}</div><p>${text}</p>
-    <div class="stat"><span>${t.survived}</span><b>${e.day}</b></div>
-    <div class="stat"><span>${t.avgTrust}</span><b>${e.trust}</b></div>
-    <div class="stat"><span>${t.crewLeft}</span><b>${e.crew} / 5</b></div></div>
-    <div class="grow1"></div><button class="cta" id="again">${t.again}</button></div>`;
+  const crewRows = J.crew.map(c => {
+    const [name, role] = t.crew[c.id], col = c.trust < 25 ? 'var(--bad)' : c.trust < 50 ? 'var(--warn)' : 'var(--ok)';
+    return `<div class="jcrew ${c.onboard ? '' : 'gone'}"><div class="jph"><b>${name[0]}</b><img src="img/crew/${c.id}.jpg" alt="" onerror="this.remove()"></div>
+      <div class="grow"><strong>${name}</strong><small>${role} · ${c.onboard ? t.stayed : t.leftOn(c.leftDay ?? '?')}</small>
+      <div class="mb"><i style="width:${c.trust}%;background:${col}"></i></div></div><em>${c.trust}</em></div>`;
+  }).join('');
+  const dec = (d, label) => {
+    if (!d || !CARD_BY_ID[d.id]) return '';
+    const c = CARD_BY_ID[d.id];
+    return `<div class="jdec"><h4>${label}<span>${t.day} ${d.day}</span></h4><p>${fill(c.text[lang], d.pair)}</p><b>→ ${fill(c[d.side].label[lang], d.pair)}</b></div>`;
+  };
+  const st = J.stats;
+  const chips = Object.keys(t.statsL).filter(k => st[k]).map(k => `<span class="jchip"><b>${st[k]}</b>${t.statsL[k]}</span>`).join('');
+  app.innerHTML = `<div class="journalv">
+    <div class="jhead"><small>${t.journal} · ${flagEmoji(S.flag || 'TR')} ${esc(mvName(S.ship))} · ${esc(S.captain)}</small>
+      <h2>${title}</h2><p>${text}</p></div>
+    <div class="jnums"><div><b>${J.day}</b><span>${t.survived}</span></div><div><b>${J.trust}</b><span>${t.avgTrust}</span></div><div><b>${J.crew.filter(c => c.onboard).length}/5</b><span>${t.crewLeft}</span></div></div>
+    <h3 class="jh">${t.crewTitle}</h3>${crewRows}
+    ${dec(J.hardest && J.hardest.d < 0 ? J.hardest : null, t.endHardest)}
+    ${dec(J.best && J.best.d > 0 ? J.best : null, t.endBest)}
+    ${chips ? `<div class="jchips">${chips}</div>` : ''}
+    <button class="cta" id="share">${icon('share')}${t.shareJ}</button>
+    <button class="cta ghost" id="again">${t.again}</button></div>`;
   $('#again').onclick = () => { E.clearSave(); S = null; render(); };
+  $('#share').onclick = () => { haptic(); shareJournal(J, title).catch(() => toast(t.shareFail)); };
+}
+
+// Paylaşılabilir jurnal görseli (1080×1350): sonuç, gün, mürettebat, en zor karar
+function loadImg(src) { return new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; }); }
+function wrapText(x, text, maxW) {
+  const words = String(text).split(' '), lines = []; let ln = '';
+  for (const w of words) { const tt = ln ? ln + ' ' + w : w; if (x.measureText(tt).width > maxW && ln) { lines.push(ln); ln = w; } else ln = tt; }
+  if (ln) lines.push(ln); return lines;
+}
+async function journalImage(J, title) {
+  const t = T(), W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d'), F = '-apple-system, "SF Pro Display", Inter, sans-serif';
+  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0c1a2a'); g.addColorStop(1, '#13283d'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  // ufuk ve demirli gemi silueti
+  x.fillStyle = '#1d3a52'; x.fillRect(0, 300, W, 4);
+  x.fillStyle = '#0a1622'; x.beginPath(); x.moveTo(640, 300); x.lineTo(1000, 300); x.lineTo(985, 272); x.lineTo(940, 272); x.lineTo(940, 236); x.lineTo(905, 236); x.lineTo(905, 272); x.lineTo(660, 272); x.closePath(); x.fill();
+  x.fillStyle = '#e3b04b'; x.font = `600 30px ${F}`; x.fillText(`${t.journal.toLocaleUpperCase(lang)} · ${t.day.toLocaleUpperCase(lang)} ${J.day}`, 72, 110);
+  x.fillStyle = '#eef3f7'; x.font = `800 84px ${F}`; x.fillText(title, 72, 210);
+  x.fillStyle = '#9fb3c4'; x.font = `500 34px ${F}`; x.fillText(`${mvName(S.ship)} · ${countryName(S.flag || 'TR', lang)} · ${t.captainShort} ${S.captain}`, 72, 262);
+  // sayılar
+  const nums = [[J.day, t.survived], [J.trust, t.avgTrust], [`${J.crew.filter(q => q.onboard).length}/5`, t.crewLeft]];
+  nums.forEach(([v, l], i) => { const bx = 72 + i * 320; x.fillStyle = 'rgba(255,255,255,0.06)'; x.beginPath(); x.roundRect(bx, 350, 290, 160, 24); x.fill();
+    x.fillStyle = '#eef3f7'; x.font = `800 72px ${F}`; x.fillText(String(v), bx + 28, 440); x.fillStyle = '#9fb3c4'; x.font = `500 28px ${F}`; x.fillText(l, bx + 28, 486); });
+  // mürettebat
+  const imgs = await Promise.all(J.crew.map(q => loadImg(`img/crew/${q.id}.jpg`)));
+  J.crew.forEach((q, i) => { const cx = 72 + i * 192 + 80, cy = 640;
+    x.save(); x.beginPath(); x.arc(cx, cy, 72, 0, Math.PI * 2); x.closePath(); x.clip();
+    if (imgs[i]) { x.filter = q.onboard ? 'none' : 'grayscale(1) brightness(0.6)'; x.drawImage(imgs[i], cx - 72, cy - 72, 144, 144); x.filter = 'none'; } else { x.fillStyle = '#28415a'; x.fillRect(cx - 72, cy - 72, 144, 144); }
+    x.restore();
+    const col = q.trust < 25 ? '#e0705a' : q.trust < 50 ? '#e3b04b' : '#5cc28a';
+    x.strokeStyle = col; x.lineWidth = 8; x.beginPath(); x.arc(cx, cy, 78, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * q.trust / 100); x.stroke();
+    x.textAlign = 'center'; x.fillStyle = '#eef3f7'; x.font = `700 30px ${F}`; x.fillText(t.crew[q.id][0], cx, cy + 122);
+    x.fillStyle = q.onboard ? '#9fb3c4' : '#e0705a'; x.font = `500 24px ${F}`; x.fillText(q.onboard ? `${t.trust} ${q.trust}` : t.leftShort(q.leftDay ?? '?'), cx, cy + 156); x.textAlign = 'left'; });
+  // en zor karar
+  const hd = J.hardest && J.hardest.d < 0 && CARD_BY_ID[J.hardest.id] ? J.hardest : null;
+  let y = 900;
+  if (hd) { const card = CARD_BY_ID[hd.id], plain = s0 => fill(s0, hd.pair).replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+    x.fillStyle = '#e3b04b'; x.font = `700 30px ${F}`; x.fillText(`${t.endHardest.toLocaleUpperCase(lang)} · ${t.day} ${hd.day}`, 72, y); y += 52;
+    x.fillStyle = '#d9e3ea'; x.font = `italic 500 34px ${F}`; for (const ln of wrapText(x, plain(card.text[lang]), W - 144).slice(0, 4)) { x.fillText(ln, 72, y); y += 46; }
+    x.fillStyle = '#eef3f7'; x.font = `700 34px ${F}`; x.fillText('→ ' + plain(card[hd.side].label[lang]), 72, y + 8); y += 70; }
+  // istatistik
+  const st = J.stats, parts = Object.keys(t.statsL).filter(k => st[k]).map(k => `${st[k]} ${t.statsL[k]}`);
+  x.fillStyle = '#9fb3c4'; x.font = `500 30px ${F}`; for (const ln of wrapText(x, parts.join(' · '), W - 144).slice(0, 2)) { x.fillText(ln, 72, Math.max(y, 1180)); y = Math.max(y, 1180) + 42; }
+  x.fillStyle = '#5f7a90'; x.font = `600 28px ${F}`; x.fillText(`${t.title} · Azaleasan`, 72, H - 60);
+  return c;
+}
+async function shareJournal(J, title) {
+  const t = T(), c = await journalImage(J, title), data = c.toDataURL('image/png'), text = t.shareText(mvName(S.ship), J.day, title);
+  if (NATIVE) {
+    const FS = plugin('Filesystem'), Share = plugin('Share');
+    const w = await FS.writeFile({ path: `jurnal-${Date.now()}.png`, data: data.split(',')[1], directory: 'CACHE' });
+    await Share.share({ title: t.title, text, files: [w.uri], dialogTitle: t.shareJ });
+    return;
+  }
+  const blob = await (await fetch(data)).blob(), file = new File([blob], 'jurnal.png', { type: 'image/png' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text, title: t.title }); return; }
+  const a = document.createElement('a'); a.href = data; a.download = 'jurnal.png'; document.body.appendChild(a); a.click(); a.remove();
 }
 
 // Uygulama arka plandan dönünce süreleri hemen güncelle

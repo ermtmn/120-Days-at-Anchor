@@ -320,7 +320,7 @@ export function applyFx(s, fx, now = Date.now(), fromCard = false) {
   if (fx.r) for (const [k, v] of Object.entries(fx.r)) { const [a, b] = k.split('|'); SO.bump(s, a, b, v); }
   if (fx.pair && s.pair) pairFx(s, fx.pair);
   if (fx.end) s.pendingEnd = fx.end;
-  if (fx.leave) for (const id of fx.leave) if (s.crew[id]?.onboard) { s.crew[id].onboard = false; SO.onLeave(s, id); s.leftNow = [...(s.leftNow || []), id]; }
+  if (fx.leave) for (const id of fx.leave) if (s.crew[id]?.onboard) { s.crew[id].onboard = false; s.crew[id].leftDay = s.day; SO.onLeave(s, id); s.leftNow = [...(s.leftNow || []), id]; }
   if (fx.gen) s.gen = fx.gen;
   if (fx.set) s.flags[fx.set] = (s.flags[fx.set] || 0) + 1;
   if (fx.chain && !s.used.includes(fx.chain.id)) s.chains.push({ id: fx.chain.id, day: s.day + fx.chain.in });
@@ -346,6 +346,14 @@ function pairFx(s, kind) {
   }
 }
 
+// Jurnal için: kararın mürettebatın toplam güveninde ve moralinde bıraktığı iz
+const crewSum = s => onboard(s).reduce((a, id) => a + s.crew[id].trust + s.crew[id].morale * 0.5, 0);
+function noteDecision(s, id, side, before) {
+  const d = crewSum(s) - before; s.stats = s.stats || {};
+  if (!s.stats.hardest || d < s.stats.hardest.d) s.stats.hardest = { id, side, d: Math.round(d), day: s.day, pair: s.pair ? { ...s.pair } : undefined };
+  if (!s.stats.best || d > s.stats.best.d) s.stats.best = { id, side, d: Math.round(d), day: s.day, pair: s.pair ? { ...s.pair } : undefined };
+}
+
 export function hints(card, side) {
   const fx = card[side].fx, out = { res: [], crew: [] };
   for (const k of RES) if (fx[k]) out.res.push(k);
@@ -360,8 +368,9 @@ export function hints(card, side) {
 // ---------- Olaylar ----------
 export function resolveEvent(s, id, side, now = Date.now()) {
   if (s.phase !== 'day' || !s.events.includes(id)) return;
-  const c = CARD_BY_ID[id];
+  const c = CARD_BY_ID[id], b0 = crewSum(s);
   applyFx(s, c[side].fx, now, true);
+  noteDecision(s, id, side, b0);
   s.used.push(id); s.lastSeen = s.lastSeen || {}; s.lastSeen[id] = s.day; s.stats.cards++;
   s.events = s.events.filter(e => e !== id);
   s.log.push({ day: s.day, id, side });
@@ -452,8 +461,9 @@ export function evening(s, mode) {
 
 export function chooseNight(s, side) {
   if (s.phase !== 'night') return;
-  const c = CARD_BY_ID[s.nightCard];
+  const c = CARD_BY_ID[s.nightCard], b0 = crewSum(s);
   applyFx(s, c[side].fx, Date.now(), true);
+  noteDecision(s, c.id, side, b0);
   s.used.push(c.id); s.lastSeen = s.lastSeen || {}; s.lastSeen[c.id] = s.day; s.stats.cards++;
   s.log.push(s.pair ? { day: s.day, id: c.id, side, pair: { ...s.pair } } : { day: s.day, id: c.id, side });
   if (c.id === 'n_feud') { s.feud = null; s.lastFeud = s.day; }
@@ -492,7 +502,7 @@ function endOfDay(s) {
   const left = [...(s.leftNow || [])]; s.leftNow = [];
   for (const id of onboard(s)) {
     const p = s.crew[id];
-    if (p.trust <= 5 && p.morale <= 25) { p.onboard = false; left.push(id); }
+    if (p.trust <= 5 && p.morale <= 25) { p.onboard = false; p.leftDay = s.day; left.push(id); }
   }
   for (const id of left) SO.onLeave(s, id);
   s.jobs = s.jobs.filter(j => s.crew[JOBS[j.id].who].onboard);
@@ -511,6 +521,24 @@ function endOfDay(s) {
   }
   s.day++;
   startDay(s, before, left);
+}
+
+// Kaptanın jurnali: oyun sonu özeti
+export function journal(s) {
+  const L = s.log || [];
+  return {
+    kind: s.ending?.kind, day: s.ending?.day ?? s.day, trust: s.ending?.trust ?? Math.round(avgTrust(s)),
+    crew: CREW.map(id => ({ id, trust: Math.round(s.crew[id].trust), onboard: s.crew[id].onboard, leftDay: s.crew[id].leftDay })),
+    hardest: s.stats?.hardest || null, best: s.stats?.best || null,
+    stats: {
+      cards: s.stats?.cards || 0,
+      fish: L.filter(e => e.job === 'fish' && e.done).length,
+      talks: L.filter(e => e.talk).length,
+      fights: s.used.filter(x => x === 'n_feud').length,
+      half: L.filter(e => e.ration === 'half').length,
+      quests: L.filter(e => e.quest).length
+    }
+  };
 }
 
 function finish(s, kind) {
