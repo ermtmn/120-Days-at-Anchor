@@ -9,7 +9,7 @@ export const STR = {
     res: { f: 'Yiyecek', w: 'Su', u: 'Yakıt', c: 'Nakit', h: 'Gövde', m: 'Moral' },
     crew: {
       riza: ['Rıza', 'Başmakinist'], hamdi: ['Hamdi', 'Lostromo'], yasar: ['Yaşar', 'Aşçı'],
-      levan: ['Levan', 'Gemici'], deniz: ['Deniz', 'Stajyer']
+      levan: ['Levan', 'Gemici'], deniz: ['Deniz', '2. Zabit']
     },
     speakers: { agent: 'Acente (telsiz)', radio: 'Telsiz', deck: 'Güverte', captain: 'Kaptan kamarası' },
     cargo: { cement: 'çuvallı çimento', corn: 'dökme mısır', scrap: 'hurda demir', rebar: 'inşaat demiri' },
@@ -51,7 +51,7 @@ export const STR = {
       d_equal: 'Akşam yemeğini eşit paylaştır', d_rain: 'Yağmur suyu topla', d_engine: 'Makine dairesine in', d_bridge: 'Köprüüstüne çık', d_mess: 'Salona uğra', d_talk: 'İki kişiyle birebir konuş',
       w_jobs: 'Bu hafta 6 iş tamamla', w_cards: 'Bu hafta 10 olayı karara bağla', w_gen: '5 günü jeneratör açık bitir', w_fish: '3 kez balık tut', w_equal: '5 akşam eşit pay dağıt', w_talk: 'Bu hafta 12 birebir konuşma yap'
     },
-    records: 'Kayıtlar', diag: 'Tanılama',
+    records: 'Kayıtlar', gfx: 'Grafik', gfxOpt: { high: 'Yüksek', mid: 'Orta', low: 'Basit' }, gfxHelp: 'Gemi siyah görünüyorsa Orta ya da Basit\'i dene.', diag: 'Tanılama',
     crewHint: 'Bir kişiye dokun: ne düşündüğünü gör, onunla konuş. Her biriyle günde bir kez konuşabilirsin.',
     talkBtn: 'Konuş', talkDone: 'Bugün konuştunuz', talkNight: 'Herkes uyuyor', talkTitle: n => `${n} ile konuş`,
     whereL: 'Şu an', doingL: 'Yaptığı iş', moodL: 'Ruh hâli', needL: 'İhtiyacı',
@@ -69,7 +69,7 @@ export const STR = {
       hamdi: 'Lostromo. Güvertenin düzeni ondan sorulur. Sert görünür ama mürettebatı bir arada tutan odur.',
       yasar: 'Aşçı. Az malzemeyle mucize yaratır. Gemide en uzun süredir o var, herkesin derdini dinler.',
       levan: 'Gürcü gemici. Batum\'da annesine para gönderiyor. Az konuşur, çok çalışır; iyi balık tutar.',
-      deniz: 'Stajyer. İlk gemisi bu. Telefonu elinden düşmez, dışarıdakilere haber ulaştırmaya çalışır.'
+      deniz: '2. Zabit. Seyir ve haberleşme ondan sorulur; telsizi ve telefonu elinden düşmez, dışarıya haber ulaştırmaya çalışır. Zabit olarak ilk gemisi.'
     },
     replies: {
       riza: {
@@ -98,7 +98,7 @@ export const STR = {
       },
       deniz: {
         ask: ['"İyiyim kaptan! Paylaşım yine çok okundu, biri yardım edecek bence."', '"Annemler beni dönmem için ikna etmeye çalışıyor..."'],
-        family: ['"Babam da denizciydi. Bu gemiye binmeme o karar verdi. Şimdi çok pişman."', '"Pek konuşmak istemiyorum, kusura bakmayın."'],
+        family: ['"Babam da kaptandı. İlk zabitlik kontratımı bu gemiye o ayarladı. Şimdi çok pişman."', '"Pek konuşmak istemiyorum, kusura bakmayın."'],
         promise: ['"Size inanıyorum kaptan, gerçekten."', '"Hep aynı şeyi söylüyorsunuz ama hiçbir şey değişmiyor."'],
         share: ['"Olmaz kaptan... ama çok açım, sağ olun."', '"Teşekkürler."']
       }
@@ -132,7 +132,7 @@ export const STR = {
     res: { f: 'Food', w: 'Water', u: 'Fuel', c: 'Cash', h: 'Hull', m: 'Morale' },
     crew: {
       riza: ['Rıza', 'Chief engineer'], hamdi: ['Hamdi', 'Bosun'], yasar: ['Yaşar', 'Cook'],
-      levan: ['Levan', 'Deckhand'], deniz: ['Deniz', 'Cadet']
+      levan: ['Levan', 'Deckhand'], deniz: ['Deniz', '2nd Officer']
     },
     speakers: { agent: 'Agent (radio)', radio: 'Radio', deck: 'On deck', captain: 'Captain\'s cabin' },
     cargo: { cement: 'bagged cement', corn: 'bulk corn', scrap: 'scrap iron', rebar: 'rebar' },
@@ -174,7 +174,7 @@ export const STR = {
       d_equal: 'Share supper equally', d_rain: 'Collect rainwater', d_engine: 'Go down to the engine room', d_bridge: 'Go up to the bridge', d_mess: 'Drop by the mess', d_talk: 'Talk one-on-one with two crew members',
       w_jobs: 'Finish 6 jobs this week', w_cards: 'Settle 10 events this week', w_gen: 'End 5 days with the generator on', w_fish: 'Fish 3 times', w_equal: 'Share supper equally 5 evenings', w_talk: 'Have 12 one-on-one talks this week'
     },
-    records: 'Entries', diag: 'Diagnostics',
+    records: 'Entries', gfx: 'Graphics', gfxOpt: { high: 'High', mid: 'Medium', low: 'Basic' }, gfxHelp: 'If the ship looks black, try Medium or Basic.', diag: 'Diagnostics',
     crewHint: 'Tap someone to see what they think and talk to them. You can talk to each of them once a day.',
     talkBtn: 'Talk', talkDone: 'Already talked today', talkNight: 'Everyone is asleep', talkTitle: n => `Talk to ${n}`,
     whereL: 'Now', doingL: 'Working on', moodL: 'Mood', needL: 'Needs',
@@ -192,7 +192,7 @@ export const STR = {
       hamdi: 'The bosun. Order on deck is his business. Looks hard, but he is the one holding the crew together.',
       yasar: 'The cook. Works miracles with little. He has been aboard the longest and listens to everyone.',
       levan: 'Georgian seaman. Sends money to his mother in Batumi. Says little, works hard, catches fish well.',
-      deniz: 'The cadet. His first ship. Glued to his phone, trying to get word to the outside world.'
+      deniz: 'Second officer. In charge of navigation and communications; never far from the radio and his phone, trying to get word out. His first ship as an officer.'
     },
     replies: {
       riza: {
@@ -221,7 +221,7 @@ export const STR = {
       },
       deniz: {
         ask: ['"I am good, captain! The post got lots of views again, someone will help, I think."', '"My parents keep trying to convince me to come home..."'],
-        family: ['"My father was a seaman too. He decided I should join this ship. Now he really regrets it."', '"I would rather not talk about it, sorry."'],
+        family: ['"My father was a captain too. He arranged my first officer contract on this ship. Now he really regrets it."', '"I would rather not talk about it, sorry."'],
         promise: ['"I believe you, captain, I really do."', '"You keep saying the same thing, but nothing changes."'],
         share: ['"I cannot, captain... but I am starving, thank you."', '"Thanks."']
       }

@@ -7,7 +7,7 @@ import { icon } from './icons.js';
 import { createScene, diagRead, diagClear } from './scene.js';
 import * as Audio from './audio.js';
 
-const VERSION = '0.14.0 (3D prototip)';
+const VERSION = '0.15.0 (3D prototip)';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -93,6 +93,7 @@ function build() {
       <div id="tabc" class="tabc scroll"></div>
     </section><nav id="tabbar" class="tabbar"></nav>`;
   scene = createScene($('#cv'));
+  if (prefs.gfx && prefs.gfx !== 'high') scene.setGfx(prefs.gfx);
   try { window.__dbg = { scene, get S() { return S; } }; } catch (e) {}
   built = true;
   $('#endday').onclick = () => {
@@ -452,6 +453,7 @@ function settingsView() {
       <div class="set"><span>${t.haptics}</span><div class="seg"><button data-h="1" class="${prefs.haptics ? 'on' : ''}">${t.on}</button><button data-h="0" class="${!prefs.haptics ? 'on' : ''}">${t.off}</button></div></div>
       <div class="set"><span>${t.music}</span><div class="seg"><button data-mu="1" class="${prefs.music ? 'on' : ''}">${t.on}</button><button data-mu="0" class="${!prefs.music ? 'on' : ''}">${t.off}</button></div></div>
       <div class="set"><span>${t.ambience}</span><div class="seg"><button data-am="1" class="${prefs.ambience ? 'on' : ''}">${t.on}</button><button data-am="0" class="${!prefs.ambience ? 'on' : ''}">${t.off}</button></div></div>
+      <div class="set"><span>${t.gfx}<small class="sethelp">${t.gfxHelp}</small></span><div class="seg">${['high', 'mid', 'low'].map(q => `<button data-gfx="${q}" class="${(prefs.gfx || 'high') === q ? 'on' : ''}">${t.gfxOpt[q]}</button>`).join('')}</div></div>
       <div class="set"><a class="linkrow" href="https://azaleasan.com" target="_blank" rel="noopener">${t.privacy}</a></div>
       <div class="set"><span>${t.version}</span><span style="color:var(--mute)">${VERSION}</span></div>
     </div>
@@ -471,6 +473,7 @@ function bindTab() {
   });
   app.querySelectorAll('[data-claim]').forEach(b => b.onclick = () => { if (E.claimQuest(S, b.dataset.claim)) { E.save(S); haptic(); render(); } });
   if (tab !== 'settings') return;
+  app.querySelectorAll('[data-gfx]').forEach(b => b.onclick = () => { prefs.gfx = b.dataset.gfx; savePrefs(); if (scene) scene.setGfx(prefs.gfx); haptic(); render(); });
   const dc = $('#diagclr'); if (dc) dc.onclick = () => { diagClear(); render(); };
   app.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { lang = b.dataset.l; haptic(); render(); });
   app.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { prefs.haptics = b.dataset.h === '1'; savePrefs(); haptic(); render(); });

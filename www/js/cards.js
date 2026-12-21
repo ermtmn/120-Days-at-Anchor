@@ -108,11 +108,11 @@ export const CARDS = [
   {
     id: 'd_intern', speaker: 'deniz', minDay: 2,
     text: {
-      tr: 'Ben stajımı burada nasıl dolduracağım? Kimse bir şey öğretmiyor.',
-      en: 'How am I supposed to finish my traineeship here? Nobody teaches me anything.'
+      tr: 'Kaptan, burada boşa vakit geçiriyorum. Zabitlik böyle mi öğrenilir? Ne vardiya var ne seyir.',
+      en: 'Captain, I am wasting my time here. Is this how you learn to be an officer? No watches, no navigation.'
     },
-    left: { label: { tr: 'Sana seyir dersi vereyim', en: 'I will teach you navigation' }, fx: { t: { deniz: 8 }, mo: { deniz: 6 } } },
-    right: { label: { tr: 'Güverteyi sil o zaman', en: 'Then go scrub the deck' }, fx: { t: { deniz: -6 } } }
+    left: { label: { tr: 'Köprüüstü vardiyasını sana veriyorum', en: 'The bridge watch is yours' }, fx: { t: { deniz: 8 }, mo: { deniz: 6 } } },
+    right: { label: { tr: 'Gemi demirde, vardiya yok', en: 'We are at anchor, no watches' }, fx: { t: { deniz: -6 } } }
   },
   {
     id: 'd_challenge', speaker: 'hamdi', minDay: 4,

@@ -313,3 +313,4 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #app.deckmode .locbar { top: calc(var(--st) + 50px); }
 .hdr.over { background: linear-gradient(rgba(8, 15, 24, .88), rgba(8, 15, 24, .6) 65%, rgba(8, 15, 24, 0)); }
 .hdr.over .ship small { color: #c3d2de; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+.sethelp { display: block; color: var(--mute); font-size: 11.5px; margin-top: 2px; max-width: 150px; line-height: 1.3; }

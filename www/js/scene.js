@@ -770,8 +770,35 @@ export function createScene(canvas) {
       diagLog(`surface ${tag}: ${seen.size} malzeme, düzeltilen ${fixedL.length}` + (fixedL.length ? ' ' + fixedL.join(', ') : ''));
     } catch (e) { diagLog('surface error ' + e.message); }
   }
-  setTimeout(() => surfaceCheck([ship, sea, farSea], 'deck'), 3500);
-  setTimeout(() => surfaceCheck([ship, sea, farSea], 'deck2'), 12000);
+  // Grafik kalitesi: high = tüm malzemeler; mid = normal haritası ve özel shader olmadan Standard;
+  // low = Lambert (en sade). Işık saçan (emissive) ve iskeletli malzemelere dokunulmaz.
+  let gfx = 'high'; const convCache = new Map();
+  function convMat(m, q) {
+    if (q === 'high') return m;
+    const key = m.uuid + q; if (convCache.has(key)) return convCache.get(key);
+    const base = { color: m.color, map: m.map, side: m.side, transparent: m.transparent, opacity: m.opacity, vertexColors: m.vertexColors };
+    const c = q === 'mid'
+      ? new THREE.MeshStandardMaterial({ ...base, roughness: m.roughness, metalness: m.metalness, envMapIntensity: m.envMapIntensity })
+      : new THREE.MeshLambertMaterial(base);
+    convCache.set(key, c); return c;
+  }
+  function applyGfx(root) {
+    root.traverse(o => {
+      if (!o.isMesh || o.isSkinnedMesh) return;
+      if (!o.userData.mat0) {
+        const m = o.material;
+        if (!m || Array.isArray(m) || !m.isMeshStandardMaterial || (m.emissive && m.emissive.getHex() !== 0)) return;
+        o.userData.mat0 = m;
+      }
+      o.material = convMat(o.userData.mat0, gfx);
+    });
+  }
+  function setGfx(q) {
+    gfx = ['high', 'mid', 'low'].includes(q) ? q : 'high';
+    applyGfx(ship); applyGfx(sea); applyGfx(farSea);
+    for (const [k, L] of Object.entries(LOC)) if (k !== 'deck') applyGfx(L.scene);
+    diagLog('gfx ' + gfx);
+  }
 
   // ---------- Bölümler: güverte (dış sahne) + gemi içi odalar ----------
   const deckLoc = {
@@ -784,7 +811,7 @@ export function createScene(canvas) {
     if (interiorsBuilt) return; interiorsBuilt = true;
     initRoomEnv(renderer, RoomEnvironment, NOENV);
     const ins = buildInteriors(cargo);
-    for (const [k, v] of Object.entries(ins)) { v.root = v.scene.children.find(c => c.isGroup) || v.scene; v.cam.yaw0 = v.cam.yaw; LOC[k] = v; }
+    for (const [k, v] of Object.entries(ins)) { v.root = v.scene.children.find(c => c.isGroup) || v.scene; v.cam.yaw0 = v.cam.yaw; LOC[k] = v; if (gfx !== 'high') applyGfx(v.scene); }
   }
   let active = 'deck';
   let cam = deckLoc.cam;
@@ -1094,7 +1121,7 @@ export function createScene(canvas) {
   frame();
 
   return {
-    setState, resize, anchorOf, setLocation, locOfCrew,
+    setState, resize, anchorOf, setLocation, locOfCrew, setGfx,
     get location() { return active; },
     get gpu() { try { const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); return (ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) + ' · WebGL' + (renderer.capabilities.isWebGL2 ? '2' : '1') + ' · ' + renderer.capabilities.precision; } catch (e) { return ''; } },
     pause() { running = false; cancelAnimationFrame(raf); },
