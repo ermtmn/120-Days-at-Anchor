@@ -15,6 +15,7 @@ export const STR = {
     cargo: { cement: 'çuvallı çimento', corn: 'dökme mısır', scrap: 'hurda demir', rebar: 'inşaat demiri' },
     morning: 'Sabah raporu', anchorage: 'Port Azaleasan demir yeri', toDecisions: 'Güne başla',
     news: {
+      first: 'Haciz kararı dün tebliğ edildi. Gece jeneratör durdu, gemi karanlık. Rıza seni bekliyor.',
       calm: 'Deniz çarşaf gibi. Limanda hayat akıyor, sizin için akmıyor.',
       fog: 'Sabah sisi limanı yuttu. Siren sesleri geliyor.',
       gulls: 'Martılar güverteye dadandı. Yaşar onlara kızgın.',
@@ -43,7 +44,19 @@ export const STR = {
     logTitle: 'Kaptanın jurnali', logEmpty: 'Henüz bir karar yok.', rationLog: 'Akşam payı',
     settingsTitle: 'Ayarlar', language: 'Dil', haptics: 'Titreşim', on: 'Açık', off: 'Kapalı',
     restart: 'Yeni oyuna başla', restartQ: 'Mevcut oyun silinecek. Emin misin?', privacy: 'Gizlilik ve destek',
-    version: 'Sürüm', night: 'Gece', dayTime: 'Gündüz', backToDeck: 'Güverteye dön'
+    version: 'Sürüm', night: 'Gece', dayTime: 'Gündüz', backToDeck: 'Güverteye dön',
+    jobs: {
+      gen: ['Jeneratörü çalıştır', 'Rıza makine dairesine iner ve jeneratörü çalıştırır. Işıklar yanar, soğuk oda korunur; her gün yakıt harcar.'],
+      fish: ['Balık tut', 'Levan kıç küpeştesinden olta atar. Biraz yiyecek getirir. Günde bir kez.'],
+      rain: ['Yağmur suyu topla', 'Deniz ambar kapaklarına branda gerer, varilleri doldurur. Biraz su getirir. Günde bir kez.']
+    },
+    jobDone: { gen: 'Jeneratör çalıştı, ışıklar yandı.', fish: 'Levan balıkla döndü.', rain: 'Variller doldu.' },
+    duration: 'Süre', who: 'Kim', start2: 'Başlat', remainingL: 'Kalan', close: 'Kapat',
+    rush: ['Acele ettir', 'Süre yarıya iner, kaza riski var'], boost: ['Reklam izle', 'Süre yarıya iner (test: reklamsız)'],
+    state: { busy: 'Şu an başka bir işte', doneToday: 'Bugün yapıldı', unavailable: 'Şu an gerekmiyor', nocrew: 'Gemide değil' },
+    accident: n => `${n} acele ederken yaralandı.`,
+    endDay: 'Günü bitir', eventsWaiting: n => `${n} olay bekliyor`, ok: 'Tamam',
+    notifTitle: '120 Days at Anchor'
   },
   en: {
     title: '120 Days at Anchor',
@@ -60,6 +73,7 @@ export const STR = {
     cargo: { cement: 'bagged cement', corn: 'bulk corn', scrap: 'scrap iron', rebar: 'rebar' },
     morning: 'Morning report', anchorage: 'Port Azaleasan anchorage', toDecisions: 'Start the day',
     news: {
+      first: 'The arrest order was served yesterday. The generator died overnight and the ship is dark. Rıza is waiting for you.',
       calm: 'The sea is flat calm. Life goes on in the port, just not for you.',
       fog: 'Morning fog swallowed the port. Horns sound in the grey.',
       gulls: 'Gulls have taken over the deck. Yaşar is furious with them.',
@@ -88,7 +102,19 @@ export const STR = {
     logTitle: 'Captain\'s log', logEmpty: 'No decisions yet.', rationLog: 'Evening rations',
     settingsTitle: 'Settings', language: 'Language', haptics: 'Haptics', on: 'On', off: 'Off',
     restart: 'Start a new game', restartQ: 'The current game will be deleted. Are you sure?', privacy: 'Privacy and support',
-    version: 'Version', night: 'Night', dayTime: 'Day', backToDeck: 'Back to deck'
+    version: 'Version', night: 'Night', dayTime: 'Day', backToDeck: 'Back to deck',
+    jobs: {
+      gen: ['Start the generator', 'Rıza goes down to the engine room and starts the generator. Lights come on and the cold room is saved; it burns fuel every day.'],
+      fish: ['Go fishing', 'Levan casts a line from the stern rail. Brings back some food. Once a day.'],
+      rain: ['Collect rainwater', 'Deniz rigs tarps over the hatch covers and fills the barrels. Brings back some water. Once a day.']
+    },
+    jobDone: { gen: 'The generator is running, the lights are on.', fish: 'Levan is back with fish.', rain: 'The barrels are full.' },
+    duration: 'Time', who: 'Who', start2: 'Start', remainingL: 'Left', close: 'Close',
+    rush: ['Rush it', 'Halves the time, risk of injury'], boost: ['Watch an ad', 'Halves the time (test: no ad)'],
+    state: { busy: 'Busy with another job', doneToday: 'Done today', unavailable: 'Not needed now', nocrew: 'Not aboard' },
+    accident: n => `${n} got hurt while rushing.`,
+    endDay: 'End the day', eventsWaiting: n => `${n} events waiting`, ok: 'OK',
+    notifTitle: '120 Days at Anchor'
   }
 };
 

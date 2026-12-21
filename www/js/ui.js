@@ -1,127 +1,208 @@
-// 120 Days at Anchor — arayüz (yalnızca dikey mobil)
+// 120 Days at Anchor — arayüz (yalnızca dikey mobil). Ana ekran 3D gemi; olaylar ve işler sahnenin üstünde.
 import * as E from './engine.js';
 import { CARD_BY_ID } from './cards.js';
+import { JOBS, JOB_IDS } from './jobs.js';
 import { STR, defaultLang } from './i18n.js';
 import { icon } from './icons.js';
+import { createScene } from './scene.js';
 
-const VERSION = '0.2.0 (Faz 1)';
+const VERSION = '0.3.0 (3D prototip)';
 const app = document.getElementById('app');
+const NATIVE = !!window.Capacitor?.isNativePlatform?.();
+// Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
+const TS = NATIVE ? 1 : Math.max(1, Number(new URLSearchParams(location.search).get('ts')) || 1);
+const T0 = Date.now();
+const now = () => TS === 1 ? Date.now() : T0 + (Date.now() - T0) * TS;
+
 let S = E.load();
 let lang = S?.lang || defaultLang();
 let tab = 'deck';
+let sheet = null;            // { type: 'event'|'job', id }
 let confirmRestart = false;
 let prefs = loadPrefs();
 let form = { captain: '', gender: 'm', ship: '' };
+let scene = null, built = false, toastTimer = 0;
 const T = () => STR[lang];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = sel => app.querySelector(sel);
 
 function loadPrefs() { try { return JSON.parse(localStorage.getItem('anchor120.prefs')) || { haptics: true }; } catch (e) { return { haptics: true }; } }
 function savePrefs() { try { localStorage.setItem('anchor120.prefs', JSON.stringify(prefs)); } catch (e) {} }
 
-// iOS'ta Capacitor Haptics eklentisi varsa onu kullanır; yoksa sessizce geçer
+// ---------- Yerel eklentiler (iOS) ----------
+const plugin = name => { try { return NATIVE ? window.Capacitor.registerPlugin(name) : null; } catch (e) { return null; } };
+const Haptics = plugin('Haptics'), Notif = plugin('LocalNotifications');
 function haptic(kind = 'light') {
   if (!prefs.haptics) return;
+  try { if (Haptics) Haptics.impact({ style: kind === 'medium' ? 'MEDIUM' : 'LIGHT' }); else navigator.vibrate?.(kind === 'medium' ? 20 : 10); } catch (e) {}
+}
+const NOTIF_ID = { gen: 101, fish: 102, rain: 103 };
+async function scheduleJobNotif(j) {
+  if (!Notif) return;
   try {
-    const C = window.Capacitor;
-    if (C?.isNativePlatform?.()) {
-      haptic.p ||= C.registerPlugin('Haptics');
-      return haptic.p.impact({ style: kind === 'medium' ? 'MEDIUM' : 'LIGHT' });
-    }
-    navigator.vibrate?.(kind === 'medium' ? 20 : 10);
+    const p = await Notif.checkPermissions();
+    if (p.display !== 'granted') { const r = await Notif.requestPermissions(); if (r.display !== 'granted') return; }
+    await Notif.cancel({ notifications: [{ id: NOTIF_ID[j.id] }] });
+    await Notif.schedule({ notifications: [{ id: NOTIF_ID[j.id], title: T().notifTitle, body: T().jobDone[j.id], schedule: { at: new Date(j.end), allowWhileIdle: true } }] });
   } catch (e) {}
+}
+async function cancelAllNotifs() {
+  if (!Notif) return;
+  try { await Notif.cancel({ notifications: Object.values(NOTIF_ID).map(id => ({ id })) }); } catch (e) {}
 }
 
 function fill(text) {
   return esc(text).replaceAll('{captain}', esc(S.captain)).replaceAll('{ship}', esc(S.ship)).replaceAll('{cargo}', esc(T().cargo[S.cargo]));
 }
+function fmt(ms) {
+  const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`;
+}
+function fmtDur(sec) { const m = Math.round(sec / 60); return lang === 'tr' ? `${m} dk` : `${m} min`; }
 
+// ---------- Ana çizim ----------
 function render() {
   document.documentElement.lang = lang;
   if (!S) return introView();
   S.lang = lang;
   E.save(S);
   if (S.phase === 'end') return endView();
-  app.className = '';
-  const body = { deck: deckView, crew: crewView, hold: holdView, log: logView, settings: settingsView }[tab]();
-  app.innerHTML = body + tabbar();
+  if (!built) build();
+  $('#hdr').innerHTML = tab === 'deck' ? headerHtml() : `<div class="ttl">${tabTitle()}</div>`;
+  $('#hdr').className = 'hdr' + (tab === 'deck' ? '' : ' plain');
+  $('#tabbar').innerHTML = tabbarHtml();
+  const onDeck = tab === 'deck';
+  $('#world').style.display = onDeck ? '' : 'none';
+  $('#tabc').style.display = onDeck ? 'none' : '';
+  if (onDeck) { scene.resume(); scene.resize(); scene.setState(S); renderSheet(); }
+  else { scene.pause(); $('#tabc').innerHTML = { crew: crewView, hold: holdView, log: logView, settings: settingsView }[tab](); bindTab(); }
   bindTabbar();
-  bindTab();
 }
 
-// ---------- Alt sekme çubuğu ----------
-function tabbar() {
-  const t = T();
-  const lowRes = E.RES.some(k => S.res[k] < 25);
-  const lowTrust = E.onboard(S).some(id => S.crew[id].trust < 25);
-  const items = [['deck', 'deck'], ['crew', 'crew', lowTrust], ['hold', 'hold', lowRes], ['log', 'log'], ['settings', 'settings']];
-  return `<nav class="tabbar">${items.map(([id, ic, badge]) =>
-    `<button data-tab="${id}" class="${tab === id ? 'on' : ''}" aria-label="${t.tabs[id]}">${icon(ic)}${t.tabs[id]}${badge ? '<i class="badge"></i>' : ''}</button>`
-  ).join('')}</nav>`;
+function build() {
+  app.className = '';
+  app.innerHTML = `<header id="hdr" class="hdr"></header>
+    <section class="main game">
+      <div id="world"><canvas id="cv"></canvas><div id="marks"></div>
+        <button id="endday" class="endday"></button><div id="sheet"></div><div id="toast" class="toast"></div></div>
+      <div id="tabc" class="tabc scroll"></div>
+    </section><nav id="tabbar" class="tabbar"></nav>`;
+  scene = createScene($('#cv'));
+  built = true;
+  $('#endday').onclick = () => {
+    if (!E.canEndDay(S)) { haptic(); $('#marks').classList.add('pulse'); setTimeout(() => $('#marks')?.classList.remove('pulse'), 900); return; }
+    haptic('medium'); sheet = null; E.endDay(S); render();
+  };
+  requestAnimationFrame(loop);
 }
-function bindTabbar() {
-  app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
-    if (tab === b.dataset.tab) return;
-    tab = b.dataset.tab; confirmRestart = false; haptic(); render();
-  });
+function destroy() { if (scene) scene.dispose(); scene = null; built = false; }
+
+// Konuşmacı → sahnedeki yer
+function anchorKey(speaker) {
+  if (E.CREW.includes(speaker)) return speaker;
+  return { agent: 'bridge', radio: 'bridge', captain: 'bridge', deck: 'hatch' }[speaker] || 'bridge';
 }
 
-// ---------- Üst bilgi (güverte) ----------
-function ring(v) {
-  const r = 19, c = 2 * Math.PI * r, col = v < 25 ? 'var(--bad)' : v < 50 ? 'var(--warn)' : 'var(--ok)';
-  return `<svg class="ring" viewBox="0 0 44 44"><circle cx="22" cy="22" r="${r}" fill="none" stroke="#1b2e40" stroke-width="3.5"/>
-    <circle cx="22" cy="22" r="${r}" fill="none" stroke="${col}" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="${c * v / 100} ${c}"/></svg>`;
-}
-function header() {
-  const t = T(), night = S.phase === 'card' && E.currentCard(S)?.night;
-  const res = E.RES.map(k => {
-    const v = Math.round(S.res[k]);
-    return `<div class="rc ${v < 25 ? 'low' : v < 50 ? 'mid' : ''}" data-k="${k}" aria-label="${t.res[k]} ${v}"><span class="dot"></span>${icon(k)}<div class="mb"><i style="width:${v}%"></i></div></div>`;
-  }).join('');
-  const crew = E.CREW.map(id => {
-    const p = S.crew[id], [name] = t.crew[id];
-    return `<div class="cf ${p.onboard ? '' : 'gone'}" data-c="${id}"><span class="dot"></span>
-      <div class="av">${ring(p.onboard ? p.trust : 0)}<b>${name[0]}</b></div><span class="nm">${name}</span></div>`;
-  }).join('');
-  return `<header class="hdr">
-    <div class="hrow"><div class="ship">${esc(S.ship)}<small>${t.anchorage}</small></div>
-      <div class="daypill">${icon(night ? 'moon' : 'sun')}${S.day}<span>/120</span></div></div>
-    <div class="res">${res}</div><div class="crewrow">${crew}</div></header>`;
-}
-
-// ---------- Güverte sekmesi ----------
-function deckView() {
-  const t = T();
-  if (S.phase === 'morning') {
-    const r = S.report;
-    const chips = r.delta ? E.RES.filter(k => r.delta[k]).map(k =>
-      `<span class="chip ${r.delta[k] < 0 ? 'neg' : 'pos'}">${icon(k)}${r.delta[k] > 0 ? '+' : ''}${r.delta[k]}</span>`).join('') : '';
-    const left = (r.left || []).map(id => `<p><b>${t.leftShip(t.crew[id][0])}</b></p>`).join('');
-    return header() + `<section class="main"><div class="morning"><div class="pane">
-      <div class="weather">${icon('sun')}<h2>${t.morning}</h2></div>
-      <p>${t.news[r.news]}</p>${left}
-      ${chips ? `<div class="sub">${t.changes}</div><div class="chips">${chips}</div>` : ''}</div></div>
-      <button class="cta" id="go">${t.toDecisions}</button></section>`;
+// ---------- Döngü: işaretler + sayaçlar ----------
+let lastTick = 0;
+function loop() {
+  if (!built) return;
+  requestAnimationFrame(loop);
+  if (!S || S.phase === 'end' || tab !== 'deck') return;
+  const t = now();
+  if (t - lastTick > 500) {
+    lastTick = t;
+    const done = E.tick(S, t);
+    if (done.length) {
+      for (const d of done) toast(T().jobDone[d.id]);
+      haptic('medium'); render();
+    }
   }
-  if (S.phase === 'evening') {
-    const ic = { equal: 'bowl', half: 'f', workers: 'crew' };
-    return header() + `<section class="main"><div class="morning"><div class="pane">
-      <div class="weather">${icon('moon')}<h2>${t.eveningTitle}</h2></div><div class="sub">${t.eveningText}</div>
-      <div class="ration">${['equal', 'half', 'workers'].map(m =>
-        `<button data-m="${m}"><span class="ico">${icon(ic[m])}</span><span><b>${t[m][0]}</b><span>${t[m][1]}</span></span></button>`).join('')}</div>
-      </div></div></section>`;
+  drawMarks(t);
+}
+
+function drawMarks(t) {
+  const box = $('#marks'); if (!box) return;
+  const items = [];
+  if (S.phase === 'day') {
+    for (const id of S.events) {
+      const c = CARD_BY_ID[id];
+      items.push({ key: 'ev-' + id, html: '!', cls: 'mk ev', at: scene.anchorOf(anchorKey(c.speaker)), data: `data-ev="${id}"` });
+    }
+    for (const id of JOB_IDS) {
+      const st = E.jobState(S, id);
+      if (st === 'unavailable' || st === 'nocrew') continue;
+      const run = S.jobs.find(j => j.id === id);
+      const label = run ? fmt(E.remaining(run, t)) : st === 'doneToday' ? '✓' : '';
+      items.push({ key: 'job-' + id, html: `${icon(JOBS[id].icon)}${label ? `<span>${label}</span>` : ''}`,
+        cls: `mk job ${st}`, at: scene.anchorOf(JOBS[id].loc), data: `data-job="${id}"` });
+    }
   }
-  const c = E.currentCard(S);
-  const [who, role] = speakerInfo(c);
-  return header() + `<section class="main ${c.night ? 'night' : ''}">
-    <div class="stage"><div class="card" id="card">
-      <div class="choice" id="choice"></div>
-      <div class="who"><b>${esc(who[0] || '?')}</b><div><strong>${esc(who)}</strong><small>${esc(role)}</small></div></div>
-      <div class="txt">${fill(c.text[lang])}</div>
-      <div class="tag">${icon(c.night ? 'moon' : 'sun')}${c.night ? t.night : t.dayTime}</div>
-    </div></div>
-    <div class="acts"><button data-s="left"><span class="ar">←</span>${esc(c.left.label[lang])}</button>
-      <button data-s="right" class="r">${esc(c.right.label[lang])}<span class="ar">→</span></button></div>
-  </section>`;
+  // Var olan düğümleri koru, yalnızca konum ve metni güncelle (dokunma kaybolmasın)
+  const seen = new Set();
+  for (const it of items) {
+    seen.add(it.key);
+    let el = box.querySelector(`[data-k="${it.key}"]`);
+    if (!el) {
+      box.insertAdjacentHTML('beforeend', `<button data-k="${it.key}" ${it.data} class="${it.cls}">${it.html}</button>`);
+      el = box.lastElementChild;
+      el.onclick = () => onMark(el);
+    } else {
+      if (el.className !== it.cls) el.className = it.cls;
+      if (el.innerHTML !== it.html) el.innerHTML = it.html;
+    }
+    const p = scene.project(it.at);
+    el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
+    el.style.visibility = p.behind ? 'hidden' : '';
+  }
+  for (const el of [...box.children]) if (!seen.has(el.dataset.k)) el.remove();
+}
+
+function onMark(el) {
+  haptic();
+  if (el.dataset.ev) sheet = { type: 'event', id: el.dataset.ev };
+  else if (el.dataset.job) sheet = { type: 'job', id: el.dataset.job };
+  renderSheet();
+}
+
+function toast(msg) {
+  const el = $('#toast'); if (!el) return;
+  el.textContent = msg; el.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 2600);
+}
+
+// ---------- Alt paneller (sahnenin üstünde) ----------
+function renderSheet() {
+  const box = $('#sheet'), t = T();
+  let html = '';
+  if (S.phase === 'evening') html = eveningSheet();
+  else if (S.phase === 'night') html = cardSheet(CARD_BY_ID[S.nightCard], true);
+  else if (!S.report.seen) html = reportSheet();
+  else if (sheet?.type === 'event' && S.events.includes(sheet.id)) html = cardSheet(CARD_BY_ID[sheet.id], false);
+  else if (sheet?.type === 'job') html = jobSheet(sheet.id);
+  else sheet = null;
+  box.innerHTML = html;
+  box.className = html ? 'on' : '';
+  // Günü bitir butonu
+  const ed = $('#endday');
+  const show = S.phase === 'day' && !html;
+  ed.style.display = show ? '' : 'none';
+  if (show) {
+    const n = S.events.length;
+    ed.className = 'endday' + (n ? ' wait' : '');
+    ed.innerHTML = n ? `<b class="exc">!</b>${t.eventsWaiting(n)}` : `${icon('moon')}${t.endDay}`;
+  }
+  bindSheet();
+}
+
+function reportSheet() {
+  const t = T(), r = S.report;
+  const chips = r.delta ? E.RES.filter(k => r.delta[k]).map(k =>
+    `<span class="chip ${r.delta[k] < 0 ? 'neg' : 'pos'}">${icon(k)}${r.delta[k] > 0 ? '+' : ''}${r.delta[k]}</span>`).join('') : '';
+  const left = (r.left || []).map(id => `<p><b>${t.leftShip(t.crew[id][0])}</b></p>`).join('');
+  return `<div class="sh"><div class="shh">${icon('sun')}<b>${t.morning}</b><span>${t.day} ${S.day}</span></div>
+    <p>${t.news[r.news]}</p>${left}${chips ? `<div class="chips">${chips}</div>` : ''}
+    <button class="cta" data-act="report">${t.ok}</button></div>`;
 }
 
 function speakerInfo(c) {
@@ -130,94 +211,120 @@ function speakerInfo(c) {
   if (c.speaker === 'captain') return [S.captain, t.speakers.captain];
   return [t.speakers[c.speaker] || '', ''];
 }
+function cardSheet(c, night) {
+  const [who, role] = speakerInfo(c);
+  return `<div class="sh card2 ${night ? 'nightc' : ''}">
+    <div class="who"><b>${esc(who[0] || '?')}</b><div><strong>${esc(who)}</strong><small>${esc(role)}</small></div>
+      ${night ? '' : `<button class="x" data-act="close" aria-label="${T().close}">×</button>`}</div>
+    <p class="txt">${fill(c.text[lang])}</p>
+    <div class="acts"><button data-side="left">${esc(c.left.label[lang])}</button><button data-side="right">${esc(c.right.label[lang])}</button></div></div>`;
+}
 
-function bindTab() {
-  if (tab === 'deck') {
-    app.querySelector('#go')?.addEventListener('click', () => { haptic(); E.beginDay(S); render(); });
-    app.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { haptic('medium'); E.evening(S, b.dataset.m); render(); });
-    const card = app.querySelector('#card');
-    if (card) {
-      const c = E.currentCard(S);
-      app.querySelectorAll('[data-s]').forEach(b => {
-        b.addEventListener('pointerdown', () => showHints(c, b.dataset.s));
-        b.addEventListener('pointerleave', () => showHints(c, null));
-        b.onclick = () => decide(b.dataset.s);
-      });
-      bindSwipe(card, c);
+function jobSheet(id) {
+  const t = T(), def = JOBS[id], st = E.jobState(S, id), run = S.jobs.find(j => j.id === id);
+  const [name, desc] = t.jobs[id], [who] = t.crew[def.who];
+  let foot;
+  if (run) {
+    foot = `<div class="timer" id="jobtimer">${fmt(E.remaining(run, now()))}</div>
+      <div class="acts">
+        <button data-act="rush" ${run.rushed ? 'disabled' : ''}><b>${t.rush[0]}</b><small>${t.rush[1]}</small></button>
+        <button data-act="boost" ${run.boosted ? 'disabled' : ''}><b>${t.boost[0]}</b><small>${t.boost[1]}</small></button></div>`;
+  } else if (st === 'ready') foot = `<button class="cta" data-act="start">${t.start2} · ${fmtDur(def.dur)}</button>`;
+  else foot = `<p class="muted">${t.state[st] || ''}</p>`;
+  return `<div class="sh"><div class="shh">${icon(def.icon)}<b>${name}</b><button class="x" data-act="close" aria-label="${t.close}">×</button></div>
+    <p>${desc}</p>
+    <div class="chips"><span class="chip">${icon('crew')}${who}</span><span class="chip">${icon('sun')}${fmtDur(def.dur)}</span></div>${foot}</div>`;
+}
+
+function eveningSheet() {
+  const t = T(), ic = { equal: 'bowl', half: 'f', workers: 'crew' };
+  return `<div class="sh"><div class="shh">${icon('moon')}<b>${t.eveningTitle}</b></div><p class="muted">${t.eveningText}</p>
+    <div class="ration">${['equal', 'half', 'workers'].map(m =>
+      `<button data-m="${m}"><span class="ico">${icon(ic[m])}</span><span><b>${t[m][0]}</b><span>${t[m][1]}</span></span></button>`).join('')}</div></div>`;
+}
+
+function bindSheet() {
+  const box = $('#sheet');
+  box.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
+    const a = b.dataset.act; haptic();
+    if (a === 'report') { S.report.seen = true; E.save(S); }
+    if (a === 'close') sheet = null;
+    if (a === 'start') { const j = E.startJob(S, sheet.id, now()); if (j) { scheduleJobNotif(j); sheet = null; haptic('medium'); } }
+    if (a === 'rush') {
+      const r = E.rush(S, sheet.id, now());
+      if (r?.accident) toast(T().accident(T().crew[JOBS[sheet.id].who][0]));
+      const j = S.jobs.find(x => x.id === sheet.id); if (j) scheduleJobNotif(j);
     }
-  }
-  if (tab === 'settings') {
-    app.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { lang = b.dataset.l; haptic(); render(); });
-    app.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { prefs.haptics = b.dataset.h === '1'; savePrefs(); haptic(); render(); });
-    app.querySelector('#restart').onclick = () => {
-      if (!confirmRestart) { confirmRestart = true; haptic('medium'); return render(); }
-      E.clearSave(); S = null; tab = 'deck'; confirmRestart = false; render();
-    };
-  }
-}
-
-function showHints(c, side) {
-  app.querySelectorAll('.hint').forEach(e => e.classList.remove('hint'));
-  const ch = app.querySelector('#choice');
-  if (!side) { if (ch) ch.style.opacity = 0; return; }
-  const h = E.hints(c, side);
-  h.res.forEach(k => app.querySelector(`.rc[data-k="${k}"]`)?.classList.add('hint'));
-  const crew = h.res.includes('m') ? E.CREW : h.crew;
-  crew.forEach(id => app.querySelector(`.cf[data-c="${id}"]`)?.classList.add('hint'));
-}
-
-function decide(side) {
-  const card = app.querySelector('#card');
-  if (card) { card.classList.remove('drag'); card.style.transform = `translateX(${side === 'left' ? -140 : 140}%) rotate(${side === 'left' ? -16 : 16}deg)`; }
-  haptic('medium');
-  setTimeout(() => { E.choose(S, side); render(); }, 230);
-}
-
-function bindSwipe(el, c) {
-  let x0 = null, y0 = 0, dx = 0, lastSide = null;
-  const ch = el.querySelector('#choice');
-  el.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; dx = 0; el.classList.add('drag'); el.setPointerCapture(e.pointerId); });
-  el.addEventListener('pointermove', e => {
-    if (x0 === null) return;
-    dx = e.clientX - x0;
-    const dy = (e.clientY - y0) * 0.15;
-    el.style.transform = `translate(${dx}px, ${dy}px) rotate(${dx / 20}deg)`;
-    const side = Math.abs(dx) > 24 ? (dx < 0 ? 'left' : 'right') : null;
-    if (side) { ch.textContent = c[side].label[lang]; ch.style.opacity = Math.min(1, Math.abs(dx) / 80); }
-    else ch.style.opacity = 0;
-    if (side !== lastSide) { if (side) haptic(); showHints(c, side); lastSide = side; }
+    if (a === 'boost') { E.boost(S, sheet.id, now()); const j = S.jobs.find(x => x.id === sheet.id); if (j) scheduleJobNotif(j); }
+    render();
   });
-  const up = () => {
-    if (x0 === null) return;
-    x0 = null; el.classList.remove('drag');
-    if (Math.abs(dx) > Math.min(110, window.innerWidth * 0.26)) return decide(dx < 0 ? 'left' : 'right');
-    el.style.transform = ''; ch.style.opacity = 0; showHints(c, null); lastSide = null;
-  };
-  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  box.querySelectorAll('[data-side]').forEach(b => b.onclick = () => {
+    haptic('medium');
+    if (S.phase === 'night') E.chooseNight(S, b.dataset.side);
+    else { E.resolveEvent(S, sheet.id, b.dataset.side, now()); for (const j of S.jobs) scheduleJobNotif(j); sheet = null; }
+    render();
+  });
+  box.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { haptic('medium'); E.evening(S, b.dataset.m); render(); });
+  const tm = box.querySelector('#jobtimer');
+  if (tm) {
+    const id = sheet.id;
+    const upd = () => { const j = S.jobs.find(x => x.id === id); if (!j || !box.contains(tm)) return; tm.textContent = fmt(E.remaining(j, now())); requestAnimationFrame(upd); };
+    upd();
+  }
 }
 
-// ---------- Mürettebat sekmesi ----------
+// ---------- Üst bilgi ve sekmeler ----------
+function ring(v) {
+  const r = 19, c = 2 * Math.PI * r, col = v < 25 ? 'var(--bad)' : v < 50 ? 'var(--warn)' : 'var(--ok)';
+  return `<svg class="ring" viewBox="0 0 44 44"><circle cx="22" cy="22" r="${r}" fill="none" stroke="#1b2e40" stroke-width="3.5"/>
+    <circle cx="22" cy="22" r="${r}" fill="none" stroke="${col}" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="${c * v / 100} ${c}"/></svg>`;
+}
+function headerHtml() {
+  const t = T(), night = S.phase !== 'day';
+  const res = E.RES.map(k => {
+    const v = Math.round(S.res[k]);
+    return `<div class="rc ${v < 25 ? 'low' : v < 50 ? 'mid' : ''}" data-k="${k}" aria-label="${t.res[k]} ${v}">${icon(k)}<div class="mb"><i style="width:${v}%"></i></div></div>`;
+  }).join('');
+  const crew = E.CREW.map(id => {
+    const p = S.crew[id], [name] = t.crew[id];
+    return `<div class="cf ${p.onboard ? '' : 'gone'}" data-c="${id}"><div class="av">${ring(p.onboard ? p.trust : 0)}<b>${name[0]}</b></div><span class="nm">${name}</span></div>`;
+  }).join('');
+  return `<div class="hrow"><div class="ship">${esc(S.ship)}<small>${t.anchorage}</small></div>
+      <div class="daypill">${icon(night ? 'moon' : 'sun')}${S.day}<span>/120</span></div></div>
+    <div class="res">${res}</div><div class="crewrow">${crew}</div>`;
+}
+function tabTitle() { const t = T(); return { crew: t.crewTitle, hold: t.holdTitle, log: t.logTitle, settings: t.settingsTitle }[tab]; }
+function tabbarHtml() {
+  const t = T();
+  const lowRes = E.RES.some(k => S.res[k] < 25);
+  const lowTrust = E.onboard(S).some(id => S.crew[id].trust < 25);
+  const items = [['deck', 'deck', S.events.length > 0 && tab !== 'deck'], ['crew', 'crew', lowTrust], ['hold', 'hold', lowRes], ['log', 'log'], ['settings', 'settings']];
+  return items.map(([id, ic, badge]) =>
+    `<button data-tab="${id}" class="${tab === id ? 'on' : ''}" aria-label="${t.tabs[id]}">${icon(ic)}${t.tabs[id]}${badge ? '<i class="badge"></i>' : ''}</button>`).join('');
+}
+function bindTabbar() {
+  app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+    if (tab === b.dataset.tab) return;
+    tab = b.dataset.tab; confirmRestart = false; haptic(); render();
+  });
+}
+
 function meter(ic, v) {
   const col = v < 25 ? 'var(--bad)' : v < 50 ? 'var(--warn)' : 'var(--ok)';
   return `<div class="meter">${icon(ic)}<div class="mb"><i style="width:${v}%;background:${col}"></i></div><em>${Math.round(v)}</em></div>`;
 }
 function crewView() {
   const t = T();
-  const rows = E.CREW.map(id => {
+  return E.CREW.map(id => {
     const p = S.crew[id], [name, role] = t.crew[id];
-    return `<div class="row ${p.onboard ? '' : 'gone'}" style="${p.onboard ? '' : 'opacity:.45'}">
+    const job = S.jobs.find(j => JOBS[j.id].who === id);
+    return `<div class="row" style="${p.onboard ? '' : 'opacity:.45'}">
       <div class="av">${ring(p.onboard ? p.trust : 0)}<b>${name[0]}</b></div>
-      <div class="grow"><strong>${name}</strong><small>${p.onboard ? role : t.leftTag}</small>
+      <div class="grow"><strong>${name}</strong><small>${p.onboard ? role + (job ? ' · ' + t.jobs[job.id][0] : '') : t.leftTag}</small>
       ${p.onboard ? `<div class="meters">${meter('trust', p.trust)}${meter('m', p.morale)}${meter('health', p.health)}</div>` : ''}</div></div>`;
-  }).join('');
-  return `<header class="hdr"><div class="ttl">${t.crewTitle}</div></header>
-    <section class="main scroll">${rows}
-    <div class="chips" style="justify-content:center;margin-top:6px;color:var(--mute)">
-      <span class="chip">${icon('trust')}${t.trust}</span><span class="chip">${icon('m')}${t.morale}</span><span class="chip">${icon('health')}${t.health}</span></div>
-    </section>`;
+  }).join('') + `<div class="chips" style="justify-content:center;margin-top:6px;color:var(--mute)">
+      <span class="chip">${icon('trust')}${t.trust}</span><span class="chip">${icon('m')}${t.morale}</span><span class="chip">${icon('health')}${t.health}</span></div>`;
 }
-
-// ---------- Ambar sekmesi ----------
 function holdView() {
   const t = T();
   const cells = E.RES.map(k => {
@@ -225,40 +332,41 @@ function holdView() {
     return `<div class="row">${icon(k)}<span class="val" style="color:${v < 25 ? 'var(--bad)' : 'inherit'}">${v}</span><small>${t.res[k]}</small>
       <div class="meter" style="width:100%;grid-template-columns:1fr"><div class="mb"><i style="width:${v}%;background:${v < 25 ? 'var(--bad)' : v < 50 ? 'var(--warn)' : '#6fa7cc'}"></i></div></div></div>`;
   }).join('');
-  return `<header class="hdr"><div class="ttl">${t.holdTitle}</div></header>
-    <section class="main scroll">
-      <div class="row">${icon('hold')}<div class="grow"><small>${t.cargoLabel}</small><strong>${esc(t.cargo[S.cargo])}</strong></div></div>
-      <div class="bigres">${cells}</div>
-    </section>`;
+  return `<div class="row">${icon('hold')}<div class="grow"><small>${t.cargoLabel}</small><strong>${esc(t.cargo[S.cargo])}</strong></div></div>
+    <div class="bigres">${cells}</div>`;
 }
-
-// ---------- Jurnal sekmesi ----------
 function logView() {
   const t = T(), log = S.log || [];
-  if (!log.length) return `<header class="hdr"><div class="ttl">${t.logTitle}</div></header><section class="main"><p class="empty">${t.logEmpty}</p></section>`;
+  if (!log.length) return `<p class="empty">${t.logEmpty}</p>`;
   let html = '', lastDay = null;
   for (const e of [...log].reverse()) {
     if (e.day !== lastDay) { html += `<div class="logday">${t.day} ${e.day}</div>`; lastDay = e.day; }
     if (e.ration) { html += `<div class="logitem">${t.rationLog}: <b>${t[e.ration][0]}</b></div>`; continue; }
+    if (e.job) { if (e.done) html += `<div class="logitem">${t.jobDone[e.job]}</div>`; continue; }
     const c = CARD_BY_ID[e.id]; if (!c) continue;
     const [who] = speakerInfo(c);
     html += `<div class="logitem">${fill(c.text[lang])}<small>${esc(who)} · <b>${esc(c[e.side].label[lang])}</b></small></div>`;
   }
-  return `<header class="hdr"><div class="ttl">${t.logTitle}</div></header><section class="main scroll">${html}</section>`;
+  return html;
 }
-
-// ---------- Ayarlar sekmesi ----------
 function settingsView() {
   const t = T();
-  return `<header class="hdr"><div class="ttl">${t.settingsTitle}</div></header>
-    <section class="main scroll"><div class="pane">
+  return `<div class="pane">
       <div class="set"><span>${t.language}</span><div class="seg">${['tr', 'en'].map(l => `<button data-l="${l}" class="${lang === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</div></div>
       <div class="set"><span>${t.haptics}</span><div class="seg"><button data-h="1" class="${prefs.haptics ? 'on' : ''}">${t.on}</button><button data-h="0" class="${!prefs.haptics ? 'on' : ''}">${t.off}</button></div></div>
       <div class="set"><a class="linkrow" href="https://azaleasan.com" target="_blank" rel="noopener">${t.privacy}</a></div>
       <div class="set"><span>${t.version}</span><span style="color:var(--mute)">${VERSION}</span></div>
     </div>
-    <button class="cta ghost danger" id="restart">${confirmRestart ? t.restartQ : t.restart}</button>
-    </section>`;
+    <button class="cta ghost danger" id="restart">${confirmRestart ? t.restartQ : t.restart}</button>`;
+}
+function bindTab() {
+  if (tab !== 'settings') return;
+  app.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { lang = b.dataset.l; haptic(); render(); });
+  app.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { prefs.haptics = b.dataset.h === '1'; savePrefs(); haptic(); render(); });
+  $('#restart').onclick = () => {
+    if (!confirmRestart) { confirmRestart = true; haptic('medium'); return render(); }
+    E.clearSave(); cancelAllNotifs(); S = null; tab = 'deck'; sheet = null; confirmRestart = false; destroy(); render();
+  };
 }
 
 // ---------- Giriş ----------
@@ -272,6 +380,7 @@ function hullSvg() {
     <path d="M0 96 Q20 92 40 96 T80 96 T120 96 T160 96 T200 96 T240 96 T280 96 T320 96 T360 96 V110 H0 Z" fill="#1d3a52"/></svg>`;
 }
 function introView() {
+  destroy();
   const t = T(), saved = E.load();
   app.className = 'full';
   app.innerHTML = `<div class="intro">
@@ -285,25 +394,23 @@ function introView() {
     <button class="cta" id="go">${t.start}</button>
     ${saved && saved.phase !== 'end' ? `<button class="cta ghost" id="cont">${t.cont}</button>` : ''}
     <p class="note">${t.proto}</p></div>`;
-  const cap = app.querySelector('#cap'), ship = app.querySelector('#ship');
+  const cap = $('#cap'), ship = $('#ship');
   cap.oninput = () => form.captain = cap.value; ship.oninput = () => form.ship = ship.value;
   ship.onkeydown = e => { if (e.key === 'Enter') ship.blur(); };
   app.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { lang = b.dataset.l; render(); });
   app.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { form.gender = b.dataset.g; haptic(); render(); });
-  app.querySelector('#go').onclick = () => {
-    haptic('medium');
-    S = E.newGame({
-      captain: form.captain.trim() || (lang === 'tr' ? 'Kaptan' : 'Captain'),
-      gender: form.gender, ship: form.ship.trim() || 'Lodos', lang
-    });
-    tab = 'deck'; render();
+  $('#go').onclick = () => {
+    haptic('medium'); cancelAllNotifs();
+    S = E.newGame({ captain: form.captain.trim() || (lang === 'tr' ? 'Kaptan' : 'Captain'), gender: form.gender, ship: form.ship.trim() || 'Lodos', lang, now: now() });
+    tab = 'deck'; sheet = null; render();
   };
-  const c = app.querySelector('#cont');
+  const c = $('#cont');
   if (c) c.onclick = () => { S = saved; lang = S.lang; tab = 'deck'; render(); };
 }
 
 // ---------- Son ----------
 function endView() {
+  destroy(); cancelAllNotifs();
   const t = T(), e = S.ending, [title, text] = t.end[e.kind];
   app.className = 'full';
   app.innerHTML = `<div class="intro"><div class="grow1"></div><div class="pane">
@@ -312,7 +419,15 @@ function endView() {
     <div class="stat"><span>${t.avgTrust}</span><b>${e.trust}</b></div>
     <div class="stat"><span>${t.crewLeft}</span><b>${e.crew} / 5</b></div></div>
     <div class="grow1"></div><button class="cta" id="again">${t.again}</button></div>`;
-  app.querySelector('#again').onclick = () => { E.clearSave(); S = null; render(); };
+  $('#again').onclick = () => { E.clearSave(); S = null; render(); };
 }
+
+// Uygulama arka plandan dönünce süreleri hemen güncelle
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !S || S.phase === 'end' || !built) return;
+  const done = E.tick(S, now());
+  for (const d of done) toast(T().jobDone[d.id]);
+  render();
+});
 
 render();

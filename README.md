@@ -7,21 +7,27 @@ Azaleasan mobil oyunu. Haciz konmuş 3.000 tonluk bir koster gemisi, Port Azalea
 - Yalnızca mobil, yalnızca dikey ekran. Web sürümü yayınlanmayacak; tarayıcı yalnızca geliştirme sırasında hızlı deneme için.
 - İlk etap yalnızca iOS (iPhone). Android şimdilik yok.
 
-## Durum: Faz 1 prototipi
+## Durum: 3D prototip (0.3.0)
 
-Bu sürüm 3D içermeyen bir kart motoru prototipi. Amacı oyunun kart döngüsünün eğlenceli olup olmadığını test etmek.
+Ana ekran 3D koster gemisi (Three.js). Kararlar ve işler gemide görünür; işler gerçek zamanlı sürer.
 
-- Giriş ekranı: kaptan adı, cinsiyet, gemi adı, TR/EN seçimi (telefon Türkçe ise Türkçe açılır)
-- Ambardaki yük her oyunda rastgele seçilir
-- Gün döngüsü: sabah raporu → 2 gündüz kartı → akşam payı (eşit / yarım / çalışana öncelik) → 1 gece kartı
-- 36 kart (22 gündüz, 6 zincir, 8 gece); kartı sağa/sola kaydırarak ya da butonlarla karar verilir
-- Kaynaklar: yiyecek, su, yakıt, nakit, gövde. Karakterler: Rıza, Hamdi, Yaşar, Levan, Deniz (güven, moral, sağlık)
-- Kart sürüklenince etkilenecek kaynak ve kişilerin üstünde nokta çıkar (miktar gösterilmez)
-- Sonlar: prototip sonu (10. gün), isyan, tahliye, yalnız kaptan, karaçarşı
-- Oyun her adımda cihaza otomatik kaydedilir
-- Dikey mobil arayüz: ikonlu kaynak göstergeleri, güven halkalı mürettebat, başparmak bölgesinde karar butonları
-- Alt sekme çubuğu: Güverte, Mürettebat (güven/moral/sağlık), Ambar (yük ve stoklar), Jurnal (kararlar), Ayarlar (dil, titreşim, yeni oyun)
-- Titreşim: iOS'ta `@capacitor/haptics` ile
+- **Gün akışı:** sabah raporu → gün içinde olaylar ve işler → oyuncu "Günü bitir" der → akşam payı (eşit / yarım / çalışana öncelik) → gece olayı → yeni gün. Olaylar bitmeden gün bitmez.
+- **Olaylar:** konuşan kişinin başında "!" balonu çıkar. Dokununca sahnenin üstünde küçük bir kart açılır. Bazı kararlar doğrudan bir iş başlatır (ör. "Rıza makineye insin").
+- **Gerçek zamanlı işler** (`www/js/jobs.js`):
+
+  | İş | Kim | Süre | Sonuç | Sahnede |
+  | --- | --- | --- | --- | --- |
+  | Jeneratörü çalıştır | Rıza | 5 dk | Işıklar yanar, her gün yakıt yer | Kapı önünde alet çantası, kıvılcım; sonra pencereler yanar, bacadan duman |
+  | Balık tut (günde 1) | Levan | 20 dk | Yiyecek | İskele küpeştesinde olta; sonra kova |
+  | Yağmur suyu topla (günde 1) | Deniz | 10 dk | Su | Ambar kapaklarında branda ve variller |
+
+- **Acele ettir:** süre yarıya iner, %30 kaza riski. **Reklam izle:** süre yarıya iner (prototipte reklam yok, doğrudan çalışır).
+- **Bildirim:** iş bitince iOS yerel bildirimi gelir (`@capacitor/local-notifications`). Uygulama kapalıyken de süre işler.
+- 1. gün jeneratör durmuş, gemi karanlık başlar.
+- Alt sekmeler: Güverte (3D), Mürettebat, Ambar, Jurnal, Ayarlar.
+- Prototip 10 gün sürer; sonlar: prototip sonu, isyan, tahliye, yalnız kaptan, karaçarşı.
+
+Tarayıcıda hızlı deneme: `http://localhost:8080/?ts=60` süreleri 60 kat hızlandırır (yalnızca tarayıcıda; iPhone'da çalışmaz).
 
 ## Dosyalar
 
@@ -29,7 +35,10 @@ Bu sürüm 3D içermeyen bir kart motoru prototipi. Amacı oyunun kart döngüs�
 | --- | --- |
 | `www/js/cards.js` | Tüm kartlar (TR + EN). Yeni kart eklemek için yalnızca bu dosya |
 | `www/js/engine.js` | Oyun kuralları, tüketim, sonlar, kayıt (arayüzden bağımsız) |
-| `www/js/ui.js` | Ekranlar ve kaydırma |
+| `www/js/ui.js` | Ekranlar, sahne üstü kartlar, iş sayaçları, bildirimler |
+| `www/js/scene.js` | 3D sahne: gemi, deniz, liman, mürettebat, iş görselleri |
+| `www/js/jobs.js` | Gerçek zamanlı işler (süre, kim, sonuç) |
+| `www/vendor/` | Three.js (MIT) |
 | `www/js/i18n.js` | Arayüz metinleri |
 | `www/js/icons.js` | Arayüz ikonları (SVG) |
 | `tools/simulate.mjs` | Motoru binlerce kez rastgele oynatıp sonların dağılımını gösterir |

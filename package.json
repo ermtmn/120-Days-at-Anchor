@@ -1,20 +1,23 @@
 {
   "name": "120-days-at-anchor",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "120 Days at Anchor (Demirde) — Azaleasan mobil hayatta kalma oyunu",
   "scripts": {
     "serve": "npx --yes http-server www -p 8080 -c-1",
-    "simulate": "node tools/simulate.mjs"
+    "simulate": "node tools/simulate.mjs",
+    "vendor": "cp node_modules/three/build/three.module.js node_modules/three/build/three.core.js www/vendor/"
   },
   "dependencies": {
     "@capacitor/core": "^9.2.0",
+    "@capacitor/haptics": "^9.0.0",
     "@capacitor/ios": "^9.2.0",
-    "@capacitor/haptics": "^9.0.0"
+    "@capacitor/local-notifications": "^9.0.1"
   },
   "devDependencies": {
-    "@capacitor/cli": "^9.2.0"
+    "@capacitor/cli": "^9.2.0",
+    "three": "^0.188.0"
   },
   "engines": {
     "node": ">=24"

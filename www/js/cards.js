@@ -1,7 +1,7 @@
 // 120 Days at Anchor — Faz 1 kart verisi (TR + EN)
 // fx anahtarları: f=yiyecek, w=su, u=yakıt, c=nakit, h=gövde, m=herkesin morali
 // t={kişi:değer | all:değer} güven, mo={...} moral, hp={...} sağlık
-// set="bayrak" , chain={id, in:gün}
+// set="bayrak" , chain={id, in:gün}, gen='on'|'off' jeneratör, job='id' gerçek zamanlı işi başlatır
 // Metinlerde {captain}, {ship}, {cargo} yer tutucuları kullanılabilir.
 
 export const CARDS = [
@@ -25,7 +25,7 @@ export const CARDS = [
     right: { label: { tr: 'Listeyi ben yaparım', en: 'I will make the roster' }, fx: { t: { hamdi: -6 }, m: 2 } }
   },
   {
-    id: 'd_gen_night', speaker: 'riza', minDay: 1,
+    id: 'd_gen_night', speaker: 'riza', minDay: 1, gen: 'on',
     text: {
       tr: 'Jeneratörü gece kapatırsak yakıt iki kat dayanır. Ama soğuk oda bozulur.',
       en: 'If we shut the generator at night the fuel lasts twice as long. But the cold room will spoil.'
@@ -102,7 +102,7 @@ export const CARDS = [
       tr: 'Bulutlar toplanıyor. Güverteye branda gerip yağmur suyu toplayabilirsiniz.',
       en: 'Clouds are gathering. You could rig tarps on deck to catch rainwater.'
     },
-    left: { label: { tr: 'Herkes güverteye', en: 'All hands on deck' }, fx: { w: 18, hp: { all: -2 } } },
+    left: { label: { tr: 'Brandaları gerin', en: 'Rig the tarps' }, fx: { job: 'rain', mo: { deniz: 2 } } },
     right: { label: { tr: 'Yorgunuz, boş ver', en: 'We are tired, skip it' }, fx: { m: 3 } }
   },
   {
@@ -133,7 +133,7 @@ export const CARDS = [
     right: { label: { tr: 'Saklayın', en: 'Save it' }, fx: { m: -3 } }
   },
   {
-    id: 'd_gen_oil', speaker: 'riza', minDay: 3,
+    id: 'd_gen_oil', speaker: 'riza', minDay: 3, gen: 'on',
     text: {
       tr: 'Jeneratörün yağı bitiyor. Değiştirmezsem bir haftaya kalmaz yatar.',
       en: 'The generator is low on oil. If I do not change it, it will die within a week.'
@@ -257,8 +257,8 @@ export const CARDS = [
       tr: 'Jeneratör durdu. Karanlıktayız.',
       en: 'The generator has died. We are in the dark.'
     },
-    left: { label: { tr: 'Bütün gün tamire uğraş', en: 'Spend the day repairing it' }, fx: { u: -10, hp: { riza: -10 }, m: -4 } },
-    right: { label: { tr: 'Soğuk odayı boşaltın', en: 'Empty the cold room' }, fx: { f: -15, m: 4 } }
+    left: { label: { tr: 'Rıza makineye insin', en: 'Send Rıza below' }, fx: { gen: 'off', job: 'gen' } },
+    right: { label: { tr: 'Soğuk odayı boşaltın', en: 'Empty the cold room' }, fx: { gen: 'off', f: -12, m: 4 } }
   },
 
   // ---------- GECE KARTLARI ----------
