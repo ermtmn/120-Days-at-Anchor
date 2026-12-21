@@ -100,14 +100,14 @@ export function createScene(canvas) {
     Array.from({ length: 900 }, () => { const v = new THREE.Vector3().randomDirection(); v.y = Math.abs(v.y) * 0.9 + 0.05; return v.normalize().multiplyScalar(3800).toArray(); }).flat(), 3)),
     new THREE.PointsMaterial({ color: 0xffffff, size: 6, sizeAttenuation: true, transparent: true, opacity: 0, fog: false, depthWrite: false }));
   scene.add(stars);
-  let skyMood = null;
+  let skyMood = null, NOENV = false;
   function applySky(m) {
     if (skyMood === m) return; skyMood = m;
     const k = SKY[m];
     SU.sunPosition.value.copy(k.dir).normalize();
     sun.position.copy(k.dir).normalize().multiplyScalar(90).add(sun.target.position);
     sun.color.setHex(k.sunCol);
-    scene.environment = envFor(m); scene.environmentIntensity = k.env;
+    scene.environment = NOENV ? null : envFor(m); scene.environmentIntensity = k.env;
     sky.visible = m !== 'night';
     scene.background = m === 'night' ? new THREE.Color(0x05080d) : null;
   }
@@ -696,16 +696,44 @@ export function createScene(canvas) {
   enableShadows(ship);
   applySky('day');
 
+  // Cihaz öz-testi: yansıma ortamı (PMREM) ve gölge haritası bu GPU'da gerçekten çalışıyor mu?
+  // Çalışmıyorsa yüzeyler kararır (koyu boyalar simsiyah görünür). O zaman ortam yerine ışıklar güçlenir,
+  // gölgeler kapanır. Sonuçlar Ayarlar > Tanılama'ya yazılır.
+  let envComp = 1;
+  (function selfTest() {
+    try {
+      const rt = new THREE.WebGLRenderTarget(16, 16), px = new Uint8Array(4);
+      const tc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 20); tc.position.set(0, 5, 0); tc.lookAt(0, 0, 0);
+      const read = sc => { renderer.setRenderTarget(rt); renderer.clear(); renderer.render(sc, tc); renderer.readRenderTargetPixels(rt, 8, 8, 1, 1, px); renderer.setRenderTarget(null); return (px[0] + px[1] + px[2]) / 3; };
+      const pm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
+      const pg = new THREE.PlaneGeometry(4, 4); pg.rotateX(-Math.PI / 2);
+      const s1 = new THREE.Scene(); s1.environment = envFor('day'); s1.add(new THREE.Mesh(pg, pm));
+      const envV = read(s1);
+      const s2 = new THREE.Scene(), pl = new THREE.Mesh(pg, pm); pl.receiveShadow = true; s2.add(pl);
+      const dl = new THREE.DirectionalLight(0xffffff, 1.2); dl.position.set(0.3, 6, 0.2); dl.castShadow = true; dl.shadow.mapSize.set(64, 64);
+      Object.assign(dl.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 0.1, far: 20 }); s2.add(dl, dl.target);
+      const oc = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), pm); oc.position.set(1.8, 1, 1.8); oc.castShadow = true; s2.add(oc);
+      const shV = read(s2);
+      renderer.shadowMap.enabled = false; pm.needsUpdate = true; const noSh = read(s2); renderer.shadowMap.enabled = true; pm.needsUpdate = true;
+      const qs = (() => { try { return new URLSearchParams(location.search); } catch (e) { return new Map(); } })();
+      const envBad = envV < 10 || qs.has('noenv'), shBad = shV < noSh * 0.5 || qs.has('noshadow');
+      diagLog(`selftest env=${envV.toFixed(0)} shadow=${shV.toFixed(0)}/${noSh.toFixed(0)}` + (envBad ? ' ENV-OFF' : '') + (shBad ? ' SHADOW-OFF' : ''));
+      if (envBad) { NOENV = true; envComp = 2.6; skyMood = null; applySky('day'); seaMat.color.setHex(0x1d4f6c); farSeaMat.color.setHex(0x1d4f6c); bounce.intensity = 1.0; }
+      if (shBad) renderer.shadowMap.enabled = false;
+      rt.dispose(); pg.dispose(); pm.dispose();
+    } catch (e) { diagLog('selftest error ' + e.message); }
+  })();
+
   // ---------- Bölümler: güverte (dış sahne) + gemi içi odalar ----------
   const deckLoc = {
-    scene, root: ship, cam: { target, dist: 30, yaw: Math.PI + 0.55, pitch: 0.24, yawR: null, pitchR: [0.12, 0.95] },
+    scene, root: ship, cam: { target, dist: 30, yaw: Math.PI + 0.55, pitch: 0.24, yawR: null, pitchR: [0.03, 1.45] },
     idle: IDLE, work: WORK, spots: SPOTS
   };
   const LOC = { deck: deckLoc };
   let interiorsBuilt = false;
   function ensureInteriors(cargo) {
     if (interiorsBuilt) return; interiorsBuilt = true;
-    initRoomEnv(renderer, RoomEnvironment);
+    initRoomEnv(renderer, RoomEnvironment, NOENV);
     const ins = buildInteriors(cargo);
     for (const [k, v] of Object.entries(ins)) { v.root = v.scene.children.find(c => c.isGroup) || v.scene; v.cam.yaw0 = v.cam.yaw; LOC[k] = v; }
   }
@@ -803,7 +831,7 @@ export function createScene(canvas) {
     if (c === deckLoc.cam) { c.distNow = 16 / k; return; }
     // Oda ekranı doldursun: genişliğin ~%60'ı görünür, kalanına parmakla kaydırarak bakılır
     const hf = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(46) / 2) * (w / h));
-    c.distNow = Math.max(1.6, (c.fitW * 0.26 + 0.1) / Math.tan(hf / 2) + 0.4);
+    c.distNow = Math.max(1.4, (c.fitW * 0.2 + 0.1) / Math.tan(hf / 2) + 0.4);
     c.halfView = Math.tan(hf / 2) * c.distNow;
   }
   function resize() {
@@ -817,7 +845,7 @@ export function createScene(canvas) {
     if (!LOC[k]) return;
     active = k; cam = LOC[k].cam; camFit(cam);
     if (!cam.base) cam.base = { target: cam.target.clone(), pitch: cam.pitch, yaw: cam.yaw };
-    if (k !== 'deck') { cam.yaw = cam.yaw0 ?? 0; cam.target.copy(cam.base.target); cam.pitch = cam.base.pitch; cam.zoom = 1; }
+    if (k !== 'deck') { cam.yaw = cam.yaw0 ?? 0; cam.target.copy(cam.base.target); cam.pitch = cam.base.pitch; cam.zoom = 1; cam.yawFree = k === 'cabins' ? 0.55 : 1.4; cam.pitchR = [0.08, 1.45]; }
     camera.fov = k === 'deck' ? 38 : 46; camera.updateProjectionMatrix();
   }
 
@@ -858,10 +886,10 @@ export function createScene(canvas) {
       domeMat.opacity = Math.min(0.97, ovc * 1.05); domeMat.color.copy(DOME_COL[mood === 'dusk' ? 'dusk' : mood === 'night' ? 'night' : 'day']);
       tmp.bot.lerp(domeMat.color, ovc * 0.85); scene.fog.color.lerp(tmp.bot, Math.min(1, dt * 2));
       scene.fog.near = 300 - ovc * 200; scene.fog.far = 2600 - ovc * 1800 - rk * 300;
-      hemi.intensity += (sk.hemi * (1 + ovc * 0.35) - hemi.intensity) * dt * 2; sun.intensity += (sk.sun * (1 - ovc * 0.78) - sun.intensity) * dt * 2;
+      hemi.intensity += (sk.hemi * (1 + ovc * 0.35) * envComp - hemi.intensity) * dt * 2; sun.intensity += (sk.sun * (1 - ovc * 0.78) - sun.intensity) * dt * 2;
       moon.intensity += ((mood === 'night' ? 0.35 : 0) - moon.intensity) * dt * 2;
-      bounce.intensity += ((mood === 'night' ? 0.05 : mood === 'dusk' ? 0.25 : 0.45) - bounce.intensity) * dt * 2;
-      renderer.toneMappingExposure += (sk.exp - renderer.toneMappingExposure) * dt * 2;
+      bounce.intensity += ((mood === 'night' ? 0.05 : mood === 'dusk' ? 0.25 : 0.45) * envComp - bounce.intensity) * dt * 2;
+      renderer.toneMappingExposure += (sk.exp * (NOENV ? 1.3 : 1) - renderer.toneMappingExposure) * dt * 2;
       const dark = mood === 'night' ? 1 : mood === 'dusk' ? 0.55 : 0;
       stars.material.opacity += ((mood === 'night' ? 0.9 * (1 - ovc) : 0) - stars.material.opacity) * dt * 1.5;
       for (const n of seaNormals) { n.offset.x += dt * 0.006; n.offset.y += dt * 0.004; }
@@ -881,6 +909,7 @@ export function createScene(canvas) {
       renderer.toneMappingExposure = 1.0;
       const busy = Object.values(crew).some(g => g.userData.loc === active && g.userData.mode === 'job');
       L.update(t, lastState, lightK, dt, busy);
+      for (const wl of (L.scene.userData.walls || [])) wl.g.visible = !(camera.position[wl.axis] * wl.sign > Math.abs(wl.lim) + 0.05);
     }
     // Mürettebat (yalnız bu bölümdekiler)
     for (const [id, g] of Object.entries(crew)) {
@@ -942,7 +971,7 @@ export function createScene(canvas) {
   // İki parmak: parmakların arasındaki noktaya doğru yakınlaştırır ve kaydırır. Çift dokunuş görünümü sıfırlar.
   let drag = null; const touches = new Map(); let pinch = null, lastTap = 0;
   const zoomOf = c => c.zoom || 1;
-  const ZR = () => active === 'deck' ? [0.16, 3.2] : [0.35, 1.5];
+  const ZR = () => active === 'deck' ? [0.12, 3.5] : [0.3, 2.2];
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
   function groundAt(px, py) {           // ekran noktasının, hedef yüksekliğindeki yatay düzlemle kesiştiği yer
     const r = canvas.getBoundingClientRect();
@@ -955,8 +984,7 @@ export function createScene(canvas) {
     if (active === 'deck') {
       cam.target.x = Math.max(-9, Math.min(9, cam.target.x)); cam.target.z = Math.max(-24, Math.min(24, cam.target.z));
     } else {
-      const free = Math.max(0, cam.fitW / 2 - (cam.halfView || 1) * zoomOf(cam) * 0.85) + 0.25;
-      cam.target.x = Math.max(b.x - free, Math.min(b.x + free, cam.target.x));
+      cam.target.x = Math.max(b.x - cam.fitW / 2, Math.min(b.x + cam.fitW / 2, cam.target.x));
       cam.target.z = Math.max(b.z - 1.2, Math.min(b.z + 1.2, cam.target.z));
     }
   }
@@ -993,12 +1021,8 @@ export function createScene(canvas) {
       return;
     }
     if (!drag) return;
-    if (active === 'deck') {
-      cam.yaw = Math.max(Math.PI - 0.3, Math.min(Math.PI + 1.2, drag.yaw - (e.clientX - drag.x) * 0.006));
-    } else {
-      const perPx = (cam.halfView || 1) * 2 * zoomOf(cam) / Math.max(1, canvas.clientWidth);
-      cam.target.x = drag.tx - (e.clientX - drag.x) * perPx; clampTarget();
-    }
+    if (active === 'deck') cam.yaw = drag.yaw - (e.clientX - drag.x) * 0.006;                 // güverte: 360° serbest
+    else { const y0 = cam.yaw0 ?? 0; cam.yaw = Math.max(y0 - cam.yawFree, Math.min(y0 + cam.yawFree, drag.yaw - (e.clientX - drag.x) * 0.006)); }
     cam.pitch = Math.max(cam.pitchR[0], Math.min(cam.pitchR[1], drag.pitch + (e.clientY - drag.y) * 0.004));
   });
   const up = e => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; drag = null; };

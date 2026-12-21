@@ -8,9 +8,11 @@ const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const b = new THREE.Mesh(new 
 const cyl = (r, h, m, x = 0, y = 0, z = 0, seg = 16) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), m); c.position.set(x, y, z); return c; };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-let _env = null;
+let _env = null, _comp = 1;
 function roomEnv() { return _env; }
-export function initRoomEnv(renderer, RoomEnvironment) {
+// noEnv: cihazda yansıma ortamı çalışmıyorsa ortam yerine ışıklar güçlendirilir
+export function initRoomEnv(renderer, RoomEnvironment, noEnv = false) {
+  if (noEnv) { _comp = 3.6; return; }
   if (_env) return;
   const pm = new THREE.PMREMGenerator(renderer);
   _env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -41,13 +43,13 @@ function backdrop() {
 
 // Gemi odası ayrıntıları: postalar (dikey takviyeler), süpürgelik, kablo tavası, havalandırma ızgarası,
 // su geçirmez kapı, yangın tüpü, çıkış levhası. Her odada aynı gemi dili, odanın ölçüsüne göre.
-function shipDetails(g, w, d, h, wallCol, { door = true } = {}) {
+function shipDetails(g, w, d, h, wallCol, { door = true, gB = g, gL = g, gR = g } = {}) {
   const dark = new THREE.Color(wallCol).multiplyScalar(0.78).getHex();
   const frameM = texMat('paint', dark, 1, 2, { metalness: 0.3 }), steel = M(0x7d868c, { metalness: 0.6, roughness: 0.45 });
-  for (let x = -w / 2 + 0.9; x < w / 2 - 0.3; x += 1.1) g.add(box(0.07, h, 0.05, frameM, x, h / 2, -d / 2 + 0.065));
-  for (let z = -d / 2 + 0.9; z < d / 2 - 0.3; z += 1.1) { g.add(box(0.05, h, 0.07, frameM, -w / 2 + 0.065, h / 2, z)); g.add(box(0.05, h, 0.07, frameM, w / 2 - 0.065, h / 2, z)); }
+  for (let x = -w / 2 + 0.9; x < w / 2 - 0.3; x += 1.1) gB.add(box(0.07, h, 0.05, frameM, x, h / 2, -d / 2 + 0.065));
+  for (let z = -d / 2 + 0.9; z < d / 2 - 0.3; z += 1.1) { gL.add(box(0.05, h, 0.07, frameM, -w / 2 + 0.065, h / 2, z)); gR.add(box(0.05, h, 0.07, frameM, w / 2 - 0.065, h / 2, z)); }
   const base = M(0x2a2f33, { roughness: 0.6 });
-  g.add(box(w, 0.09, 0.03, base, 0, 0.045, -d / 2 + 0.055), box(0.03, 0.09, d, base, -w / 2 + 0.055, 0.045, 0), box(0.03, 0.09, d, base, w / 2 - 0.055, 0.045, 0));
+  gB.add(box(w, 0.09, 0.03, base, 0, 0.045, -d / 2 + 0.055)); gL.add(box(0.03, 0.09, d, base, -w / 2 + 0.055, 0.045, 0)); gR.add(box(0.03, 0.09, d, base, w / 2 - 0.055, 0.045, 0));
   // kablo tavası + kablolar
   g.add(box(w - 0.3, 0.03, 0.16, steel, 0, h - 0.16, -d / 2 + 0.14));
   const cab = M(0x1a1a1a, { roughness: 0.7 });
@@ -60,16 +62,16 @@ function shipDetails(g, w, d, h, wallCol, { door = true } = {}) {
   if (door && d > 2.1) {
     const dz = -d / 2 + 0.75, dh = Math.min(1.3, h - 0.25);
     const dm = texMat('paint', 0x8c9aa3, 1, 2, { metalness: 0.4 });
-    g.add(box(0.06, dh + 0.12, 0.84, steel, -w / 2 + 0.07, dh / 2 + 0.05, dz));
-    g.add(box(0.05, dh, 0.7, dm, -w / 2 + 0.1, dh / 2 + 0.08, dz));
-    for (const yy of [0.3, dh - 0.2]) { const lv = box(0.05, 0.03, 0.16, steel, -w / 2 + 0.14, yy, dz + 0.27); lv.rotation.x = 0.5; g.add(lv); }
-    const hd = cyl(0.03, 0.06, steel, -w / 2 + 0.15, dh * 0.55, dz + 0.24, 8); hd.rotation.z = Math.PI / 2; g.add(hd);
-    const sign = label('ÇIKIŞ · EXIT', 0.42, 0.1, '#1f8a4c', '#ffffff'); sign.position.set(-w / 2 + 0.085, dh + 0.22, dz); sign.rotation.y = Math.PI / 2; g.add(sign);
+    gL.add(box(0.06, dh + 0.12, 0.84, steel, -w / 2 + 0.07, dh / 2 + 0.05, dz));
+    gL.add(box(0.05, dh, 0.7, dm, -w / 2 + 0.1, dh / 2 + 0.08, dz));
+    for (const yy of [0.3, dh - 0.2]) { const lv = box(0.05, 0.03, 0.16, steel, -w / 2 + 0.14, yy, dz + 0.27); lv.rotation.x = 0.5; gL.add(lv); }
+    const hd = cyl(0.03, 0.06, steel, -w / 2 + 0.15, dh * 0.55, dz + 0.24, 8); hd.rotation.z = Math.PI / 2; gL.add(hd);
+    const sign = label('ÇIKIŞ · EXIT', 0.42, 0.1, '#1f8a4c', '#ffffff'); sign.position.set(-w / 2 + 0.085, dh + 0.22, dz); sign.rotation.y = Math.PI / 2; gL.add(sign);
   }
   // yangın tüpü (sağ duvar)
   const ext = M(0xc62b22, { roughness: 0.35, metalness: 0.2 });
-  const tube = cyl(0.075, 0.42, ext, w / 2 - 0.16, 0.5, d / 2 - 0.5, 14); g.add(tube);
-  g.add(cyl(0.03, 0.06, M(0x222222), w / 2 - 0.16, 0.74, d / 2 - 0.5, 8), box(0.04, 0.18, 0.12, steel, w / 2 - 0.08, 0.55, d / 2 - 0.5));
+  const tube = cyl(0.075, 0.42, ext, w / 2 - 0.16, 0.5, d / 2 - 0.5, 14); gR.add(tube);
+  gR.add(cyl(0.03, 0.06, M(0x222222), w / 2 - 0.16, 0.74, d / 2 - 0.5, 8), box(0.04, 0.18, 0.12, steel, w / 2 - 0.08, 0.55, d / 2 - 0.5));
 }
 
 // Ortak oda kabuğu + ışık düzeni (jeneratör kapalıyken yalnız kırmızımsı acil durum ışığı)
@@ -123,11 +125,14 @@ function shell(w, d, h, { floor = 0x4a4f52, wall = 0xd9dcd6, ceil = false, floor
   const fl = box(w, 0.1, d, grime(texMat(floorTex, floor, w / 1.4, d / 1.4), 'floor', w, d, dirt), 0, -0.05, 0); g.add(fl);
   const wB = grime(texMat(wallTex, wall, w / 1.6, h / 1.6), 'wall', w, d, dirt), wS = grime(texMat(wallTex, wall, d / 1.6, h / 1.6), 'wall', w, d, dirt);
   wB.side = wS.side = THREE.DoubleSide;
-  g.add(box(w, h, 0.08, wB, 0, h / 2, -d / 2));             // arka duvar
-  g.add(box(0.08, h, d, wS, -w / 2, h / 2, 0));             // sol duvar
-  g.add(box(0.08, h, d, wS, w / 2, h / 2, 0));              // sağ duvar
+  // Yan duvarlar ayrı gruplarda: kamera bir duvarın dışına geçince o duvar gizlenir (maket ev görünümü)
+  const gB = new THREE.Group(), gL = new THREE.Group(), gR = new THREE.Group(); g.add(gB, gL, gR);
+  gB.add(box(w, h, 0.08, wB, 0, h / 2, -d / 2));            // arka duvar
+  gL.add(box(0.08, h, d, wS, -w / 2, h / 2, 0));            // sol duvar
+  gR.add(box(0.08, h, d, wS, w / 2, h / 2, 0));             // sağ duvar
+  scene.userData.walls = [{ g: gL, axis: 'x', lim: -w / 2, sign: -1 }, { g: gR, axis: 'x', lim: w / 2, sign: 1 }, { g: gB, axis: 'z', lim: -d / 2, sign: -1 }];
   if (ceil) g.add(box(w, 0.08, d, M(0xbfc3bd), 0, h, 0));
-  shipDetails(g, w, d, h, wall, { door: wallTex !== 'lambri' || true });
+  shipDetails(g, w, d, h, wall, { gB, gL, gR });
   // kesit kenarı (koyu çerçeve)
   const frame = M(0x1d2b3a);
   g.add(box(w + 0.2, 0.12, 0.12, frame, 0, -0.06, d / 2), box(0.12, h + 0.2, 0.12, frame, -w / 2 - 0.04, h / 2, d / 2), box(0.12, h + 0.2, 0.12, frame, w / 2 + 0.04, h / 2, d / 2));
@@ -142,7 +147,7 @@ function shell(w, d, h, { floor = 0x4a4f52, wall = 0xd9dcd6, ceil = false, floor
   const lights = (k, t) => {
     lamp.intensity = 16 * k; lampMesh.material.emissiveIntensity = 1.5 * k;
     emer.intensity = (1 - k) * (3 + Math.sin(t * 2) * 0.5);
-    hemi.intensity = 0.07 + 0.6 * k; fill.intensity = 0.05 + 0.35 * k;
+    hemi.intensity = (0.16 + 0.55 * k) * _comp; fill.intensity = (0.1 + 0.35 * k) * _comp;
   };
   return { scene, g, lights };
 }
