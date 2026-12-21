@@ -4,10 +4,10 @@ import { CARD_BY_ID } from './cards.js';
 import { JOBS, JOB_IDS } from './jobs.js';
 import { STR, defaultLang } from './i18n.js';
 import { icon } from './icons.js';
-import { createScene } from './scene.js';
+import { createScene, diagRead, diagClear } from './scene.js';
 import * as Audio from './audio.js';
 
-const VERSION = '0.10.0 (3D prototip)';
+const VERSION = '0.11.0 (3D prototip)';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -92,6 +92,7 @@ function build() {
       <div id="tabc" class="tabc scroll"></div>
     </section><nav id="tabbar" class="tabbar"></nav>`;
   scene = createScene($('#cv'));
+  try { window.__dbg = { scene, get S() { return S; } }; } catch (e) {}
   built = true;
   $('#endday').onclick = () => {
     if (!E.canEndDay(S)) {
@@ -116,7 +117,12 @@ function eventLoc(c) {
   if (E.CREW.includes(c.speaker)) return scene.locOfCrew(c.speaker);
   return { agent: 'bridge', radio: 'bridge', captain: 'captain', deck: 'deck' }[c.speaker] || 'bridge';
 }
-function goLoc(k) { if (scene.location === k) return; scene.setLocation(k); $('#marks').innerHTML = ''; renderLocbar(); }
+function glInfo() { try { return scene ? scene.gpu : ''; } catch (e) { return ''; } }
+function goLoc(k) {
+  if (scene.location === k) return; scene.setLocation(k); $('#marks').innerHTML = ''; renderLocbar();
+  const before = E.claimable(S); E.visit(S, k); E.save(S);
+  if (E.claimable(S) > before) { $('#tabbar').innerHTML = tabbarHtml(); bindTabbar(); const qn = T().quests[[...S.quests.daily].find(q => q.prog && E.QUESTS[q.id].metric === 'v_' + k)?.id]; if (qn) toast('✓ ' + qn); }
+}
 function renderLocbar() {
   const bar = $('#locbar'); if (!bar || !S) return;
   const t = T(), cur = scene.location;
@@ -319,14 +325,14 @@ function headerHtml() {
   }).join('');
   return `<div class="hrow"><div class="ship">${esc(S.ship)}<small>${t.anchorage}</small></div>
       <div class="daypill">${icon(S.weather === 'rain' ? 'rain' : S.weather === 'cloudy' ? 'cloud' : night ? 'moon' : 'sun')}${S.day}<span>/120</span></div></div>
-    <div class="res">${res}</div><div class="crewrow">${crew}</div>`;
+    <div class="res">${res}</div>`;
 }
 function tabTitle() { const t = T(); return { crew: t.crewTitle, hold: t.holdTitle, log: t.logTitle, settings: t.settingsTitle }[tab]; }
 function tabbarHtml() {
   const t = T();
   const lowRes = E.RES.some(k => S.res[k] < 25);
   const lowTrust = E.onboard(S).some(id => S.crew[id].trust < 25);
-  const items = [['deck', 'deck', S.events.length > 0 && tab !== 'deck'], ['crew', 'crew', lowTrust], ['hold', 'hold', lowRes], ['log', 'log'], ['settings', 'settings']];
+  const items = [['deck', 'deck', S.events.length > 0 && tab !== 'deck'], ['crew', 'crew', lowTrust], ['hold', 'f', lowRes], ['log', 'log', E.claimable(S) > 0], ['settings', 'settings']];
   return items.map(([id, ic, badge]) =>
     `<button data-tab="${id}" class="${tab === id ? 'on' : ''}" aria-label="${t.tabs[id]}">${icon(ic)}${t.tabs[id]}${badge ? '<i class="badge"></i>' : ''}</button>`).join('');
 }
@@ -347,28 +353,56 @@ function crewView() {
     const p = S.crew[id], [name, role] = t.crew[id];
     const job = S.jobs.find(j => JOBS[j.id].who === id);
     return `<div class="row" style="${p.onboard ? '' : 'opacity:.45'}">
-      <div class="av">${ring(p.onboard ? p.trust : 0)}<b>${name[0]}</b></div>
+      <div class="av">${ring(p.onboard ? p.trust : 0)}<b>${name[0]}</b><img class="ph" src="img/crew/${id}.jpg" alt="" onerror="this.remove()"></div>
       <div class="grow"><strong>${name}</strong><small>${p.onboard ? role + (job ? ' · ' + t.jobs[job.id][0] : '') : t.leftTag}</small>
       ${p.onboard ? `<div class="meters">${meter('trust', p.trust)}${meter('m', p.morale)}${meter('health', p.health)}</div>` : ''}</div></div>`;
   }).join('') + `<div class="chips" style="justify-content:center;margin-top:6px;color:var(--mute)">
       <span class="chip">${icon('trust')}${t.trust}</span><span class="chip">${icon('m')}${t.morale}</span><span class="chip">${icon('health')}${t.health}</span></div>`;
 }
 function holdView() {
-  const t = T();
-  const cells = E.RES.map(k => {
-    const v = Math.round(S.res[k]);
-    return `<div class="row">${icon(k)}<span class="val" style="color:${v < 25 ? 'var(--bad)' : 'inherit'}">${v}</span><small>${t.res[k]}</small>
-      <div class="meter" style="width:100%;grid-template-columns:1fr"><div class="mb"><i style="width:${v}%;background:${v < 25 ? 'var(--bad)' : v < 50 ? 'var(--warn)' : '#6fa7cc'}"></i></div></div></div>`;
-  }).join('');
-  return `<div class="row">${icon('hold')}<div class="grow"><small>${t.cargoLabel}</small><strong>${esc(t.cargo[S.cargo])}</strong></div></div>
-    <div class="bigres">${cells}</div>`;
+  const t = T(), P = S.pantry || {}, n = E.onboard(S).length + 1;
+  const fmtQ = (v, u) => (u === 'pcs' ? Math.round(v) : v < 10 ? (Math.round(v * 10) / 10).toLocaleString(lang) : Math.round(v).toLocaleString(lang)) + ' ' + t.units[u];
+  const maxOf = id => ({ fish: 25, potato: 30, onion: 12, rice: 40, pasta: 35, flour: 30, bulgur: 20, lentil: 20, cans: 70, oil: 8, sugar: 6, tea: 5 }[id] || 20);
+  const line = id => {
+    const d = E.PANTRY[id], v = P[id] || 0, pct = Math.min(100, v / maxOf(id) * 100);
+    const col = v <= 0 ? 'var(--bad)' : pct < 20 ? 'var(--warn)' : '#6fa7cc';
+    return `<div class="pline ${v <= 0 ? 'out' : ''}"><span class="pn">${t.pantry[id]}</span><span class="pq">${fmtQ(v, d.unit)}</span>
+      <div class="mb"><i style="width:${pct}%;background:${col}"></i></div></div>`;
+  };
+  const days = Math.max(0, Math.floor(E.foodDays(S)));
+  const tank = (k, label) => {
+    const lit = Math.round(S.res[k] / 100 * E.TANKS[k]), per = k === 'w' ? 1.25 / 100 * E.TANKS.w * n : 5 / 100 * E.TANKS.u;
+    return `<div class="pline"><span class="pn">${label}</span><span class="pq">${lit.toLocaleString(lang)} ${t.units.l} · ${t.daysLeft(Math.floor(lit / per))}</span>
+      <div class="mb"><i style="width:${S.res[k]}%;background:${S.res[k] < 25 ? 'var(--bad)' : '#6fa7cc'}"></i></div></div>`;
+  };
+  return `<div class="row">${icon('f')}<div class="grow"><strong style="color:${days < 4 ? 'var(--bad)' : 'inherit'}">${t.foodDays(days)}</strong><small>${n} ${t.aboard}</small></div></div>
+    ${S.gen !== 'on' ? `<div class="warnrow">${t.coldOff}</div>` : ''}
+    ${(P.tea || 0) <= 0 ? `<div class="warnrow">${t.noTea}</div>` : ''}
+    <div class="pgroup"><h3>${t.fresh}</h3>${['fish', 'potato', 'onion'].map(line).join('')}</div>
+    <div class="pgroup"><h3>${t.dry}</h3>${['rice', 'pasta', 'flour', 'bulgur', 'lentil', 'cans', 'oil', 'sugar', 'tea'].map(line).join('')}</div>
+    <div class="pgroup"><h3>${t.tanks}</h3>${tank('w', t.waterTank)}${tank('u', t.fuelTank)}</div>
+    <div class="row">${icon('hold')}<div class="grow"><small>${t.cargoLabel}</small><strong>${esc(t.cargo[S.cargo])}</strong></div></div>`;
+}
+function questsHtml() {
+  const t = T(), Q = S.quests; if (!Q) return '';
+  const item = q => {
+    const d = E.QUESTS[q.id], done = E.questDone(q);
+    const rw = Object.entries(d.fx).map(([k, v]) => typeof v === 'number' ? `${icon(k)}+${v}` : `${icon('crew')}+${Object.values(v)[0]}`).join(' ');
+    return `<div class="quest ${q.claimed ? 'claimed' : done ? 'done' : ''}"><div class="grow"><b>${t.quests[q.id]}</b>
+      <div class="qbar"><i style="width:${q.prog / d.goal * 100}%"></i></div><small>${q.prog}/${d.goal} · <span class="rw">${rw}</span></small></div>
+      ${q.claimed ? `<span class="qok">${t.claimed}</span>` : done ? `<button class="qbtn" data-claim="${q.id}">${t.claim}</button>` : ''}</div>`;
+  };
+  const left = 7 - ((S.day - 1) % 7);
+  return `<h3 class="qh">${t.daily}<small>${t.resetDaily}</small></h3>${Q.daily.map(item).join('')}
+    <h3 class="qh">${t.weekly} · ${t.weekN(Q.week)}<small>${t.resetWeekly(left)}</small></h3>${Q.weekly.map(item).join('')}`;
 }
 function logView() {
   const t = T(), log = S.log || [];
-  if (!log.length) return `<p class="empty">${t.logEmpty}</p>`;
-  let html = '', lastDay = null;
+  let html = questsHtml() + `<h3 class="qh">${t.records}</h3>`, lastDay = null;
+  if (!log.length) return html + `<p class="empty">${t.logEmpty}</p>`;
   for (const e of [...log].reverse()) {
     if (e.day !== lastDay) { html += `<div class="logday">${t.day} ${e.day}</div>`; lastDay = e.day; }
+    if (e.quest) { html += `<div class="logitem">✓ ${t.quests[e.quest]}</div>`; continue; }
     if (e.ration) { html += `<div class="logitem">${t.rationLog}: <b>${t[e.ration][0]}</b></div>`; continue; }
     if (e.job) { if (e.done) html += `<div class="logitem">${t.jobDone[e.job]}</div>`; continue; }
     const c = CARD_BY_ID[e.id]; if (!c) continue;
@@ -387,10 +421,14 @@ function settingsView() {
       <div class="set"><a class="linkrow" href="https://azaleasan.com" target="_blank" rel="noopener">${t.privacy}</a></div>
       <div class="set"><span>${t.version}</span><span style="color:var(--mute)">${VERSION}</span></div>
     </div>
+    <div class="pane diag"><div class="set"><span>${t.diag}</span><button class="mini" id="diagclr">${t.diagClear}</button></div>
+      ${(() => { const d = diagRead(); return d.length ? d.map(x => `<code>${esc(x)}</code>`).join('') : `<small>${t.diagEmpty} · ${esc(glInfo())}</small>`; })()}</div>
     <button class="cta ghost danger" id="restart">${confirmRestart ? t.restartQ : t.restart}</button>`;
 }
 function bindTab() {
+  app.querySelectorAll('[data-claim]').forEach(b => b.onclick = () => { if (E.claimQuest(S, b.dataset.claim)) { E.save(S); haptic(); render(); } });
   if (tab !== 'settings') return;
+  const dc = $('#diagclr'); if (dc) dc.onclick = () => { diagClear(); render(); };
   app.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { lang = b.dataset.l; haptic(); render(); });
   app.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { prefs.haptics = b.dataset.h === '1'; savePrefs(); haptic(); render(); });
   app.querySelectorAll('[data-mu]').forEach(b => b.onclick = () => { prefs.music = b.dataset.mu === '1'; savePrefs(); Audio.setPrefs(prefs); haptic(); render(); });

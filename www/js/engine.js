@@ -19,6 +19,132 @@ function rng(s) {
 }
 const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 
+// ---------- Kumanya (kiler) ----------
+// Yiyecek göstergesi (res.f, %) kilerdeki kalemlerin toplam kalorisinden hesaplanır.
+// %100 = 6 kişinin ~15 günlük erzakı. Taze olanlar (balık, patates, soğan) önce tüketilir ve önce bozulur.
+export const PANTRY = {
+  fish:    { unit: 'kg',  kcal: 1000, fresh: true },
+  potato:  { unit: 'kg',  kcal: 770,  fresh: true },
+  onion:   { unit: 'kg',  kcal: 400,  fresh: true },
+  rice:    { unit: 'kg',  kcal: 3600, share: 0.22 },
+  pasta:   { unit: 'kg',  kcal: 3700, share: 0.20 },
+  flour:   { unit: 'kg',  kcal: 3640, share: 0.15 },
+  bulgur:  { unit: 'kg',  kcal: 3420, share: 0.10 },
+  lentil:  { unit: 'kg',  kcal: 3400, share: 0.10 },
+  cans:    { unit: 'pcs', kcal: 600,  share: 0.08 },
+  oil:     { unit: 'l',   kcal: 8200, share: 0.08 },
+  sugar:   { unit: 'kg',  kcal: 4000, share: 0.02 },
+  tea:     { unit: 'kg',  kcal: 0 }
+};
+export const PANTRY_IDS = Object.keys(PANTRY);
+const FULL_KCAL = 227000;
+export const TANKS = { w: 12000, u: 8000 };          // litre: tatlı su ve yakıt tankı kapasitesi
+const kcalOf = s => PANTRY_IDS.reduce((a, id) => a + (s.pantry[id] || 0) * PANTRY[id].kcal, 0);
+function syncFood(s) { s.res.f = clamp(kcalOf(s) / FULL_KCAL * 100); }
+function initPantry(s, pct) {
+  s.pantry = {};
+  const kcal = FULL_KCAL * pct / 100;
+  for (const id of PANTRY_IDS) { const d = PANTRY[id]; s.pantry[id] = d.share ? Math.round(kcal * d.share / d.kcal * 10) / 10 : 0; }
+  s.pantry.potato = Math.round(kcal * 0.04 / 770); s.pantry.onion = Math.round(kcal * 0.01 / 400 * 10) / 10;
+  s.pantry.tea = 3.5;
+  syncFood(s);
+}
+// Yiyecek değişimi (% cinsinden). Eksi: önce taze olanlar, sonra kuru erzak oranlı. Artı: kind verilmişse o kalem, yoksa karışık erzak.
+function foodDelta(s, df, kind) {
+  if (!s.pantry) initPantry(s, s.res.f);
+  let k = df / 100 * FULL_KCAL;
+  if (k > 0) {
+    const room = FULL_KCAL - kcalOf(s); k = Math.min(k, Math.max(0, room));
+    if (kind && PANTRY[kind]) s.pantry[kind] = (s.pantry[kind] || 0) + k / PANTRY[kind].kcal;
+    else for (const id of PANTRY_IDS) { const d = PANTRY[id]; if (d.share) s.pantry[id] += k * d.share / d.kcal; }
+  } else if (k < 0) {
+    let need = -k;
+    for (const id of ['fish', 'potato', 'onion']) {                    // taze olanlar önce (en çok ihtiyacın yarısı kadar)
+      const have = (s.pantry[id] || 0) * PANTRY[id].kcal, take = Math.min(have, need * 0.5);
+      s.pantry[id] -= take / PANTRY[id].kcal; need -= take;
+    }
+    for (let pass = 0; pass < 4 && need > 1; pass++) {               // kuru erzak: kalanla orantılı
+      const dry = PANTRY_IDS.filter(id => PANTRY[id].share && s.pantry[id] > 0);
+      const tot = dry.reduce((a, id) => a + s.pantry[id] * PANTRY[id].kcal, 0); if (tot <= 0) break;
+      const want = Math.min(need, tot);
+      for (const id of dry) { const part = want * (s.pantry[id] * PANTRY[id].kcal) / tot; s.pantry[id] -= part / PANTRY[id].kcal; }
+      need -= want;
+    }
+    for (const id of ['fish', 'potato', 'onion']) {
+      if (need <= 1) break;
+      const have = (s.pantry[id] || 0) * PANTRY[id].kcal, take = Math.min(have, need);
+      s.pantry[id] -= take / PANTRY[id].kcal; need -= take;
+    }
+    for (const id of PANTRY_IDS) if (s.pantry[id] < 0.05) s.pantry[id] = 0;
+  }
+  syncFood(s);
+}
+// Taze yiyeceğin bozulması (jeneratör kapalıyken soğuk oda çalışmaz)
+function spoil(s, rate) {
+  for (const id of ['fish', 'potato', 'onion']) s.pantry[id] = Math.max(0, (s.pantry[id] || 0) * (1 - rate * (id === 'fish' ? 2 : 1)));
+  syncFood(s);
+}
+// Günlük tüketim tahmini (kişi başı) — kumanya ekranında "kaç gün yeter" için
+export function foodDays(s) { const n = onboard(s).length + 1; return kcalOf(s) / (FULL_KCAL / 100 * FOOD_PER * n); }
+
+// ---------- Görevler ----------
+// metric: ilerlemeyi artıran olay. Günlük 3 görev her sabah, haftalık 2 görev her 7 günde bir yenilenir.
+export const QUESTS = {
+  d_cards:   { kind: 'daily',  metric: 'cards',     goal: 2, fx: { m: 2 } },
+  d_job:     { kind: 'daily',  metric: 'jobStart',  goal: 1, fx: { t: { all: 1 } } },
+  d_fish:    { kind: 'daily',  metric: 'fish',      goal: 1, fx: { m: 2 } },
+  d_gen:     { kind: 'daily',  metric: 'genEnd',    goal: 1, fx: { t: { riza: 3 } } },
+  d_equal:   { kind: 'daily',  metric: 'equal',     goal: 1, fx: { t: { all: 2 } } },
+  d_rain:    { kind: 'daily',  metric: 'rainJob',   goal: 1, fx: { w: 2 }, wx: 'rain' },
+  d_engine:  { kind: 'daily',  metric: 'v_engine',  goal: 1, fx: { u: 1 } },
+  d_bridge:  { kind: 'daily',  metric: 'v_bridge',  goal: 1, fx: { m: 1, t: { deniz: 2 } } },
+  d_mess:    { kind: 'daily',  metric: 'v_mess',    goal: 1, fx: { t: { yasar: 3 } } },
+  w_jobs:    { kind: 'weekly', metric: 'jobDone',   goal: 6, fx: { f: 5 } },
+  w_cards:   { kind: 'weekly', metric: 'cards',     goal: 10, fx: { t: { all: 3 }, m: 3 } },
+  w_gen:     { kind: 'weekly', metric: 'genEnd',    goal: 5, fx: { u: 6 } },
+  w_fish:    { kind: 'weekly', metric: 'fish',      goal: 3, fx: { m: 5, mo: { levan: 6 } } },
+  w_equal:   { kind: 'weekly', metric: 'equal',     goal: 5, fx: { t: { all: 4 } } }
+};
+function rollQuests(s) {
+  if (!s.quests) s.quests = { daily: [], weekly: [], week: 0 };
+  const okWx = q => !q.wx || q.wx === (s.weather || 'clear');
+  const draw = (kind, n) => {
+    let pool = Object.keys(QUESTS).filter(id => QUESTS[id].kind === kind && okWx(QUESTS[id]));
+    if (kind === 'daily' && s.weather === 'rain') pool = ['d_rain', ...pool.filter(x => x !== 'd_rain')];
+    const out = [];
+    while (out.length < n && pool.length) {
+      const id = kind === 'daily' && s.weather === 'rain' && !out.length ? pool[0] : pool[Math.floor(rng(s) * pool.length)];
+      out.push({ id, prog: 0, claimed: false }); pool = pool.filter(x => x !== id);
+    }
+    return out;
+  };
+  s.quests.daily = draw('daily', 3);
+  const week = Math.floor((s.day - 1) / 7) + 1;
+  if (s.quests.week !== week) { s.quests.week = week; s.quests.weekly = draw('weekly', 2); }
+}
+export function qbump(s, metric, n = 1) {
+  if (!s.quests) return;
+  for (const q of [...s.quests.daily, ...s.quests.weekly]) if (QUESTS[q.id].metric === metric && !q.claimed) q.prog = Math.min(QUESTS[q.id].goal, q.prog + n);
+}
+export function questDone(q) { return q.prog >= QUESTS[q.id].goal; }
+export function claimQuest(s, id) {
+  const q = s.quests && [...s.quests.daily, ...s.quests.weekly].find(x => x.id === id);
+  if (!q || q.claimed || !questDone(q)) return null;
+  q.claimed = true; applyFx(s, QUESTS[id].fx); s.log.push({ day: s.day, quest: id });
+  return QUESTS[id].fx;
+}
+export function claimable(s) { return s.quests ? [...s.quests.daily, ...s.quests.weekly].filter(q => !q.claimed && questDone(q)).length : 0; }
+// Oyuncunun gemide gezdiği bölümler (görevler için)
+export function visit(s, loc) { if (s.phase === 'day' || s.phase === 'evening') qbump(s, 'v_' + loc); }
+// Eski kayıtları yeni alanlarla tamamla
+export function migrate(s) {
+  if (!s) return s;
+  if (!s.pantry) initPantry(s, s.res.f);
+  if (!s.quests) rollQuests(s);
+  if (!s.weather) s.weather = 'clear';
+  return s;
+}
+
 export function newGame({ captain, gender, ship, lang, seed, now = Date.now() }) {
   const s = {
     v: 2, lang, captain, gender, ship,
@@ -29,6 +155,7 @@ export function newGame({ captain, gender, ship, lang, seed, now = Date.now() })
     nightCard: null, report: null, ending: null, log: [], stats: { cards: 0, jobs: 0 }
   };
   for (const id of CREW) s.crew[id] = { trust: 55, morale: 60, health: 90, onboard: true };
+  initPantry(s, s.res.f);
   s.cargo = CARGOS[Math.floor(rng(s) * CARGOS.length)];
   startDay(s, null, [], ['c_gen_fail']);   // 1. gün: jeneratör durmuş olarak başlar
   return s;
@@ -83,6 +210,7 @@ function startDay(s, before, left, forced = []) {
   }
   s.events = ev;
   s.jobsToday = [];
+  rollQuests(s);
   s.phase = 'day';
   const news = s.weather === 'rain' ? ['rain'] : s.weather === 'cloudy' ? ['cloudy', 'fog', 'ferry', 'radio'] : ['calm', 'gulls', 'heat', 'ferry', 'radio'];
   s.report = {
@@ -94,7 +222,7 @@ function startDay(s, before, left, forced = []) {
 
 // ---------- Etkiler ----------
 export function applyFx(s, fx, now = Date.now()) {
-  for (const k of RES) if (fx[k]) s.res[k] = clamp(s.res[k] + fx[k]);
+  for (const k of RES) if (fx[k]) { if (k === 'f') foodDelta(s, fx.f, fx.fKind); else s.res[k] = clamp(s.res[k] + fx[k]); }
   if (fx.m) for (const id of onboard(s)) s.crew[id].morale = clamp(s.crew[id].morale + fx.m);
   for (const [key, field] of [['t', 'trust'], ['mo', 'morale'], ['hp', 'health']]) {
     const map = fx[key]; if (!map) continue;
@@ -128,6 +256,7 @@ export function resolveEvent(s, id, side, now = Date.now()) {
   s.used.push(id); s.stats.cards++;
   s.events = s.events.filter(e => e !== id);
   s.log.push({ day: s.day, id, side });
+  qbump(s, 'cards');
 }
 
 // ---------- Gerçek zamanlı işler ----------
@@ -147,6 +276,7 @@ export function startJob(s, id, now = Date.now(), force = false) {
   const j = { id, start: now, end: now + JOBS[id].dur * 1000, boosted: false, rushed: false };
   s.jobs.push(j);
   s.log.push({ day: s.day, job: id, start: true });
+  qbump(s, 'jobStart');
   return j;
 }
 export function remaining(j, now = Date.now()) { return Math.max(0, j.end - now); }
@@ -178,6 +308,7 @@ export function tick(s, now = Date.now()) {
     if (!s.jobsToday.includes(j.id)) s.jobsToday.push(j.id);
     s.stats.jobs++;
     s.log.push({ day: s.day, job: j.id, done: true });
+    qbump(s, 'jobDone'); if (j.id === 'fish') qbump(s, 'fish'); if (j.id === 'rain') qbump(s, 'rainJob');
     done.push({ id: j.id, fx });
   }
   return done;
@@ -192,7 +323,10 @@ export function evening(s, mode) {
   if (s.phase !== 'evening') return;
   const n = onboard(s).length + 1;
   const mult = mode === 'half' ? 0.6 : 1;
-  s.res.f = clamp(s.res.f - FOOD_PER * n * mult);
+  foodDelta(s, -FOOD_PER * n * mult);
+  s.pantry.tea = Math.max(0, s.pantry.tea - 0.012 * n);
+  if (s.pantry.tea <= 0) applyFx(s, { m: -2 });
+  if (mode === 'equal') qbump(s, 'equal');
   s.res.w = clamp(s.res.w - WATER_PER * n * (mode === 'half' ? 0.8 : 1));
   if (mode === 'half') applyFx(s, { m: -6, hp: { all: -3 } });
   if (mode === 'workers') applyFx(s, { t: { hamdi: 4, levan: 4, yasar: -4, deniz: -4 } });
@@ -208,6 +342,7 @@ export function chooseNight(s, side) {
   applyFx(s, c[side].fx);
   s.used.push(c.id); s.stats.cards++;
   s.log.push({ day: s.day, id: c.id, side });
+  qbump(s, 'cards');
   s.nightCard = null;
   endOfDay(s);
 }
@@ -217,9 +352,13 @@ function endOfDay(s) {
   // Jeneratör: açıksa yakıt yer ve moral verir; kapalıysa soğuk oda bozulur
   if (s.gen === 'on') {
     s.res.u = clamp(s.res.u - FUEL_DAY);
+    qbump(s, 'genEnd');
     if (s.res.u <= 0) s.gen = 'off';
+    spoil(s, 0.02);
   } else {
-    applyFx(s, { m: -4, f: -3 });
+    applyFx(s, { m: -4 });
+    spoil(s, 0.35);
+    foodDelta(s, -1.2);
   }
   if (s.res.w <= 0) applyFx(s, { hp: { all: -15 }, m: -10 });
   if (s.res.f <= 0) applyFx(s, { hp: { all: -8 }, m: -10 });
@@ -249,6 +388,6 @@ function finish(s, kind) {
 const KEY = 'anchor120.save.v2';
 export function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
 export function load() {
-  try { const t = localStorage.getItem(KEY); return t ? JSON.parse(t) : null; } catch (e) { return null; }
+  try { const t = localStorage.getItem(KEY); return t ? migrate(JSON.parse(t)) : null; } catch (e) { return null; }
 }
 export function clearSave() { try { localStorage.removeItem(KEY); } catch (e) {} }

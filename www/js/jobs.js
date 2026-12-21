@@ -9,7 +9,7 @@ export const JOBS = {
   fish: {
     who: 'levan', loc: 'stern', dur: 20 * 60, icon: 'f', once: true,
     avail: () => true,
-    done: (s, r) => ({ f: 3 + Math.floor(r() * 6), hp: { levan: -2 } })
+    done: (s, r) => ({ f: 3 + Math.floor(r() * 6), fKind: 'fish', hp: { levan: -2 } })
   },
   rain: {
     who: 'deniz', loc: 'hatch', dur: 10 * 60, icon: 'w', once: true,

@@ -24,6 +24,54 @@ function label(text, w = 1.2, h = 0.26, bg = '#e9eef3', fg = '#1c2630') {
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t }));
 }
 
+// Oda dışını dolduran zemin: koyu çelik perde levhaları (siyah boşluk yerine)
+let _bg = null;
+function backdrop() {
+  if (_bg) return _bg;
+  const c = document.createElement('canvas'); c.width = 256; c.height = 512; const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, 512); g.addColorStop(0, '#1d2833'); g.addColorStop(0.55, '#121a23'); g.addColorStop(1, '#090e14');
+  x.fillStyle = g; x.fillRect(0, 0, 256, 512);
+  x.strokeStyle = 'rgba(255,255,255,0.035)'; x.lineWidth = 2;
+  for (let y = 40; y < 512; y += 96) { x.beginPath(); x.moveTo(0, y); x.lineTo(256, y); x.stroke(); }
+  for (let i = 0; i < 6; i++) { x.beginPath(); x.moveTo(i * 52 + 10, 0); x.lineTo(i * 52 + 10, 512); x.stroke(); }
+  x.fillStyle = 'rgba(255,255,255,0.05)'; for (let y = 40; y < 512; y += 96) for (let xx = 6; xx < 256; xx += 14) x.fillRect(xx, y - 6, 2, 2);
+  _bg = new THREE.CanvasTexture(c); _bg.colorSpace = THREE.SRGBColorSpace;
+  return _bg;
+}
+
+// Gemi odası ayrıntıları: postalar (dikey takviyeler), süpürgelik, kablo tavası, havalandırma ızgarası,
+// su geçirmez kapı, yangın tüpü, çıkış levhası. Her odada aynı gemi dili, odanın ölçüsüne göre.
+function shipDetails(g, w, d, h, wallCol, { door = true } = {}) {
+  const dark = new THREE.Color(wallCol).multiplyScalar(0.78).getHex();
+  const frameM = texMat('paint', dark, 1, 2, { metalness: 0.3 }), steel = M(0x7d868c, { metalness: 0.6, roughness: 0.45 });
+  for (let x = -w / 2 + 0.9; x < w / 2 - 0.3; x += 1.1) g.add(box(0.07, h, 0.05, frameM, x, h / 2, -d / 2 + 0.065));
+  for (let z = -d / 2 + 0.9; z < d / 2 - 0.3; z += 1.1) { g.add(box(0.05, h, 0.07, frameM, -w / 2 + 0.065, h / 2, z)); g.add(box(0.05, h, 0.07, frameM, w / 2 - 0.065, h / 2, z)); }
+  const base = M(0x2a2f33, { roughness: 0.6 });
+  g.add(box(w, 0.09, 0.03, base, 0, 0.045, -d / 2 + 0.055), box(0.03, 0.09, d, base, -w / 2 + 0.055, 0.045, 0), box(0.03, 0.09, d, base, w / 2 - 0.055, 0.045, 0));
+  // kablo tavası + kablolar
+  g.add(box(w - 0.3, 0.03, 0.16, steel, 0, h - 0.16, -d / 2 + 0.14));
+  const cab = M(0x1a1a1a, { roughness: 0.7 });
+  for (let i = 0; i < 3; i++) { const c = cyl(0.016, w - 0.32, cab, 0, h - 0.13, -d / 2 + 0.09 + i * 0.045, 6); c.rotation.z = Math.PI / 2; g.add(c); }
+  for (let x = -w / 2 + 0.5; x < w / 2; x += 0.8) g.add(box(0.03, 0.12, 0.03, steel, x, h - 0.1, -d / 2 + 0.07));
+  // havalandırma ızgarası
+  const vent = box(0.42, 0.24, 0.03, steel, w / 2 - 0.55, h - 0.45, -d / 2 + 0.06); g.add(vent);
+  for (let i = 0; i < 5; i++) g.add(box(0.38, 0.018, 0.035, M(0x3b4247), w / 2 - 0.55, h - 0.54 + i * 0.045, -d / 2 + 0.075));
+  // su geçirmez kapı (sol duvarda): yuvarlak köşeli kasa, kollar
+  if (door && d > 2.1) {
+    const dz = -d / 2 + 0.75, dh = Math.min(1.3, h - 0.25);
+    const dm = texMat('paint', 0x8c9aa3, 1, 2, { metalness: 0.4 });
+    g.add(box(0.06, dh + 0.12, 0.84, steel, -w / 2 + 0.07, dh / 2 + 0.05, dz));
+    g.add(box(0.05, dh, 0.7, dm, -w / 2 + 0.1, dh / 2 + 0.08, dz));
+    for (const yy of [0.3, dh - 0.2]) { const lv = box(0.05, 0.03, 0.16, steel, -w / 2 + 0.14, yy, dz + 0.27); lv.rotation.x = 0.5; g.add(lv); }
+    const hd = cyl(0.03, 0.06, steel, -w / 2 + 0.15, dh * 0.55, dz + 0.24, 8); hd.rotation.z = Math.PI / 2; g.add(hd);
+    const sign = label('ÇIKIŞ · EXIT', 0.42, 0.1, '#1f8a4c', '#ffffff'); sign.position.set(-w / 2 + 0.085, dh + 0.22, dz); sign.rotation.y = Math.PI / 2; g.add(sign);
+  }
+  // yangın tüpü (sağ duvar)
+  const ext = M(0xc62b22, { roughness: 0.35, metalness: 0.2 });
+  const tube = cyl(0.075, 0.42, ext, w / 2 - 0.16, 0.5, d / 2 - 0.5, 14); g.add(tube);
+  g.add(cyl(0.03, 0.06, M(0x222222), w / 2 - 0.16, 0.74, d / 2 - 0.5, 8), box(0.04, 0.18, 0.12, steel, w / 2 - 0.08, 0.55, d / 2 - 0.5));
+}
+
 // Ortak oda kabuğu + ışık düzeni (jeneratör kapalıyken yalnız kırmızımsı acil durum ışığı)
 // Yıpranma: duvar diplerinde kir ve sürtme izi, tavandan inen pas akıntıları, köşelerde küf;
 // zeminde ayak izi lekeleri, kenarlarda birikmiş kir (makine dairesinde yağ lekeleri)
@@ -70,7 +118,7 @@ function grime(m, kind, w, d, amt) {
 
 function shell(w, d, h, { floor = 0x4a4f52, wall = 0xd9dcd6, ceil = false, floorTex = 'concrete', wallTex = 'paint', dirt = 0.6 } = {}) {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x05090e);
+  scene.background = backdrop();
   const g = new THREE.Group(); scene.add(g);
   const fl = box(w, 0.1, d, grime(texMat(floorTex, floor, w / 1.4, d / 1.4), 'floor', w, d, dirt), 0, -0.05, 0); g.add(fl);
   const wB = grime(texMat(wallTex, wall, w / 1.6, h / 1.6), 'wall', w, d, dirt), wS = grime(texMat(wallTex, wall, d / 1.6, h / 1.6), 'wall', w, d, dirt);
@@ -79,6 +127,7 @@ function shell(w, d, h, { floor = 0x4a4f52, wall = 0xd9dcd6, ceil = false, floor
   g.add(box(0.08, h, d, wS, -w / 2, h / 2, 0));             // sol duvar
   g.add(box(0.08, h, d, wS, w / 2, h / 2, 0));              // sağ duvar
   if (ceil) g.add(box(w, 0.08, d, M(0xbfc3bd), 0, h, 0));
+  shipDetails(g, w, d, h, wall, { door: wallTex !== 'lambri' || true });
   // kesit kenarı (koyu çerçeve)
   const frame = M(0x1d2b3a);
   g.add(box(w + 0.2, 0.12, 0.12, frame, 0, -0.06, d / 2), box(0.12, h + 0.2, 0.12, frame, -w / 2 - 0.04, h / 2, d / 2), box(0.12, h + 0.2, 0.12, frame, w / 2 + 0.04, h / 2, d / 2));
@@ -196,7 +245,7 @@ function captain() {
 
 // ---------- Mürettebat kamaraları: iki katlı kesit (üstte 3, altta 2 kamara + duş) ----------
 function cabins() {
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x05090e);
+  const scene = new THREE.Scene(); scene.background = backdrop();
   const g = new THREE.Group(); scene.add(g);
   const CW = 1.7, D = 2.2, H = 1.55, wall = grime(texMat('lambri', 0xf1ebdf, 1, 1), 'wall', 99, D, 0.35); wall.side = THREE.DoubleSide;
   const cabFloor = grime(texMat('sole', 0xc9a77e, 1.2, 1.6), 'floor', 99, D, 0.35), bedWood = texMat('ash', 0x9a6c40, 1, 1);

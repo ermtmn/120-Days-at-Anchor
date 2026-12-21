@@ -34,10 +34,28 @@ const WORK = {
   hatch: new THREE.Vector3(2.65, DECK, 5.6)
 };
 
+// Tanılama günlüğü: cihazda görülen render hataları (Ayarlar > Tanılama)
+export function diagLog(msg) {
+  try {
+    const k = 'anchor120.diag', a = JSON.parse(localStorage.getItem(k) || '[]');
+    a.push(new Date().toISOString().slice(5, 19) + ' ' + String(msg).slice(0, 600));
+    localStorage.setItem(k, JSON.stringify(a.slice(-12)));
+  } catch (e) {}
+}
+export function diagRead() { try { return JSON.parse(localStorage.getItem('anchor120.diag') || '[]'); } catch (e) { return []; } }
+export function diagClear() { try { localStorage.removeItem('anchor120.diag'); } catch (e) {} }
+
 export function createScene(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  // Bağlam kaybı (iOS uygulamayı arka plana alınca olabilir): yansıma ortamları yeniden üretilsin
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); diagLog('context lost'); });
+  canvas.addEventListener('webglcontextrestored', () => { diagLog('context restored'); for (const k in envCache) delete envCache[k]; skyMood = null; });
+  try {
+    const oe = console.error.bind(console);
+    console.error = (...a) => { try { const m = a.map(String).join(' '); if (/THREE|WebGL|shader/i.test(m)) diagLog(m); } catch (e) {} oe(...a); };
+  } catch (e) {}
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.9;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -783,9 +801,10 @@ export function createScene(canvas) {
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
     const k = Math.min(1, Math.max(0.42, (w / h) * 1.15));
     if (c === deckLoc.cam) { c.distNow = 16 / k; return; }
-    // Odayı ekran genişliğine sığdır (dikey ekranda yatay görüş açısı dar)
+    // Oda ekranı doldursun: genişliğin ~%60'ı görünür, kalanına parmakla kaydırarak bakılır
     const hf = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(46) / 2) * (w / h));
-    c.distNow = Math.max(c.dist, (c.fitW / 2 + 0.15) / Math.tan(hf / 2) + 0.6);
+    c.distNow = Math.max(1.6, (c.fitW * 0.26 + 0.1) / Math.tan(hf / 2) + 0.4);
+    c.halfView = Math.tan(hf / 2) * c.distNow;
   }
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -797,7 +816,8 @@ export function createScene(canvas) {
   function setLocation(k) {
     if (!LOC[k]) return;
     active = k; cam = LOC[k].cam; camFit(cam);
-    if (k !== 'deck') { cam.yaw = cam.yaw0 ?? 0; cam.pitch = cam.pitch; }
+    if (!cam.base) cam.base = { target: cam.target.clone(), pitch: cam.pitch, yaw: cam.yaw };
+    if (k !== 'deck') { cam.yaw = cam.yaw0 ?? 0; cam.target.copy(cam.base.target); cam.pitch = cam.base.pitch; cam.zoom = 1; }
     camera.fov = k === 'deck' ? 38 : 46; camera.updateProjectionMatrix();
   }
 
@@ -881,8 +901,27 @@ export function createScene(canvas) {
       if (u.person && g.visible) { u.person.setClip(clip, clip === 'walk' ? 1.25 : 1); u.person.update(t); }
     }
     renderer.render(L.scene, camera);
+    if (++frameNo % 30 === 0 && frameNo < 3000) guardShaders(L.scene);
   }
 
+  // Koruma: bir cihazda derlenemeyen özel shader olursa o malzemeyi sade hâline çevir
+  // (siyah/görünmez yüzey yerine düz boya) ve hatayı Ayarlar > Tanılama için sakla.
+  let frameNo = 0; const fixed = new Set();
+  function guardShaders(root) {
+    root.traverse(o => {
+      const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      for (const m of mats) {
+        if (fixed.has(m)) continue;
+        const prog = renderer.properties.get(m).currentProgram;
+        const dg = prog && prog.diagnostics;
+        if (!dg || dg.runnable) continue;
+        fixed.add(m);
+        diagLog('shader:' + (m.name || m.type) + ' ' + ((dg.fragmentShader && dg.fragmentShader.log) || '') + ' ' + ((dg.vertexShader && dg.vertexShader.log) || '') + ' ' + (dg.programLog || ''));
+        if (m.isShaderMaterial) { o.visible = false; continue; }
+        m.onBeforeCompile = () => {}; m.customProgramCacheKey = () => 'plain-' + m.uuid; m.needsUpdate = true;
+      }
+    });
+  }
   function turnTo(g, a, k) {
     let d = a - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
     g.rotation.y += d * Math.min(1, k);
@@ -899,29 +938,84 @@ export function createScene(canvas) {
     return { x: (v.x * 0.5 + 0.5) * canvas.clientWidth, y: (-v.y * 0.5 + 0.5) * canvas.clientHeight, behind: v.z > 1 };
   }
 
-  // Tek parmakla hafif döndürme (sınırlı), iki parmakla yakınlaştırma
-  let drag = null; const touches = new Map(); let pinch = null;
+  // Dokunma: güvertede tek parmak döndürür; odalarda tek parmak odada gezdirir (sağa-sola kaydırma, yukarı-aşağı eğim).
+  // İki parmak: parmakların arasındaki noktaya doğru yakınlaştırır ve kaydırır. Çift dokunuş görünümü sıfırlar.
+  let drag = null; const touches = new Map(); let pinch = null, lastTap = 0;
   const zoomOf = c => c.zoom || 1;
+  const ZR = () => active === 'deck' ? [0.16, 3.2] : [0.35, 1.5];
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
+  function groundAt(px, py) {           // ekran noktasının, hedef yüksekliğindeki yatay düzlemle kesiştiği yer
+    const r = canvas.getBoundingClientRect();
+    ndc.set(((px - r.left) / r.width) * 2 - 1, -((py - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera); plane.constant = -cam.target.y;
+    return ray.ray.intersectPlane(plane, hit) ? hit.clone() : null;
+  }
+  function clampTarget() {
+    const b = cam.base ? cam.base.target : cam.target;
+    if (active === 'deck') {
+      cam.target.x = Math.max(-9, Math.min(9, cam.target.x)); cam.target.z = Math.max(-24, Math.min(24, cam.target.z));
+    } else {
+      const free = Math.max(0, cam.fitW / 2 - (cam.halfView || 1) * zoomOf(cam) * 0.85) + 0.25;
+      cam.target.x = Math.max(b.x - free, Math.min(b.x + free, cam.target.x));
+      cam.target.z = Math.max(b.z - 1.2, Math.min(b.z + 1.2, cam.target.z));
+    }
+  }
+  function setZoom(z, px, py) {
+    const [lo, hi] = ZR(), old = zoomOf(cam), nz = Math.max(lo, Math.min(hi, z));
+    if (px != null) {
+      const p = groundAt(px, py);
+      if (p) cam.target.lerp(p, Math.max(-1, Math.min(1, 1 - nz / old)));
+    }
+    cam.zoom = nz; clampTarget();
+  }
   canvas.addEventListener('pointerdown', e => {
+    if (!cam.base) cam.base = { target: cam.target.clone(), pitch: cam.pitch, yaw: cam.yaw };
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (touches.size === 2) { const [a, b] = [...touches.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: zoomOf(cam) }; drag = null; return; }
-    drag = { x: e.clientX, y: e.clientY, yaw: cam.yaw, pitch: cam.pitch };
+    if (touches.size === 2) {
+      const [a, b] = [...touches.values()];
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: zoomOf(cam), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; drag = null; return;
+    }
+    const now = performance.now();
+    if (now - lastTap < 280 && cam.base) { cam.target.copy(cam.base.target); cam.zoom = 1; cam.pitch = cam.base.pitch; if (active === 'deck') cam.yaw = cam.base.yaw; }
+    lastTap = now;
+    drag = { x: e.clientX, y: e.clientY, yaw: cam.yaw, pitch: cam.pitch, tx: cam.target.x };
   });
-  canvas.addEventListener('wheel', e => { e.preventDefault(); cam.zoom = Math.max(0.6, Math.min(active === 'deck' ? 3.2 : 1.6, zoomOf(cam) * (1 + e.deltaY * 0.001))); }, { passive: false });
+  canvas.addEventListener('wheel', e => { e.preventDefault(); setZoom(zoomOf(cam) * (1 + e.deltaY * 0.001), e.clientX, e.clientY); }, { passive: false });
   window.addEventListener('pointermove', e => {
     if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch && touches.size === 2) {
-      const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
-      cam.zoom = Math.max(0.6, Math.min(active === 'deck' ? 3.2 : 1.6, pinch.z * pinch.d / Math.max(20, d)));
+      const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      setZoom(pinch.z * pinch.d / Math.max(20, d), mx, my);
+      // iki parmağı birlikte kaydırınca görüntü de kayar
+      const p0 = groundAt(pinch.mx, pinch.my), p1 = groundAt(mx, my);
+      if (p0 && p1) { cam.target.add(p0.sub(p1)); clampTarget(); }
+      pinch.mx = mx; pinch.my = my;
       return;
     }
     if (!drag) return;
-    const y0 = active === 'deck' ? [Math.PI - 0.3, Math.PI + 1.2] : [(cam.yaw0 ?? 0) - cam.yawR, (cam.yaw0 ?? 0) + cam.yawR];
-    cam.yaw = Math.max(y0[0], Math.min(y0[1], drag.yaw - (e.clientX - drag.x) * 0.006));
+    if (active === 'deck') {
+      cam.yaw = Math.max(Math.PI - 0.3, Math.min(Math.PI + 1.2, drag.yaw - (e.clientX - drag.x) * 0.006));
+    } else {
+      const perPx = (cam.halfView || 1) * 2 * zoomOf(cam) / Math.max(1, canvas.clientWidth);
+      cam.target.x = drag.tx - (e.clientX - drag.x) * perPx; clampTarget();
+    }
     cam.pitch = Math.max(cam.pitchR[0], Math.min(cam.pitchR[1], drag.pitch + (e.clientY - drag.y) * 0.004));
   });
   const up = e => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; drag = null; };
   window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+
+  // Odaları açılışta arka planda bir kez küçük bir hedefe çiz: shader derlemesi ve doku yüklemesi
+  // geçiş anında değil şimdi olsun (geçişteki donmayı önler)
+  function warmup() {
+    const rt = new THREE.WebGLRenderTarget(8, 8), keys = Object.keys(LOC).filter(k => k !== 'deck');
+    const step = () => {
+      const k = keys.shift(); if (!k) { rt.dispose(); return; }
+      if (k !== active) { try { renderer.setRenderTarget(rt); renderer.render(LOC[k].scene, camera); } catch (e) {} renderer.setRenderTarget(null); }
+      setTimeout(step, 120);
+    };
+    setTimeout(step, 1500);
+  }
+  warmup();
 
   resize(); window.addEventListener('resize', resize);
   frame();
@@ -929,6 +1023,7 @@ export function createScene(canvas) {
   return {
     setState, resize, anchorOf, setLocation, locOfCrew,
     get location() { return active; },
+    get gpu() { try { const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); return (ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) + ' · WebGL' + (renderer.capabilities.isWebGL2 ? '2' : '1') + ' · ' + renderer.capabilities.precision; } catch (e) { return ''; } },
     pause() { running = false; cancelAnimationFrame(raf); },
     resume() { if (!running) { running = true; clock.getDelta(); frame(); } },
     dispose() { running = false; cancelAnimationFrame(raf); renderer.dispose(); }
