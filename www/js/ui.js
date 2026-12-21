@@ -7,7 +7,7 @@ import { icon } from './icons.js';
 import { createScene, diagRead, diagClear } from './scene.js';
 import * as Audio from './audio.js';
 
-const VERSION = '0.11.0 (3D prototip)';
+const VERSION = '0.11.1 (3D prototip)';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -248,7 +248,7 @@ function speakerInfo(c) {
 function cardSheet(c, night) {
   const [who, role] = speakerInfo(c);
   return `<div class="sh card2 ${night ? 'nightc' : ''}">
-    <div class="who"><b>${esc(who[0] || '?')}</b><div><strong>${esc(who)}</strong><small>${esc(role)}</small></div>
+    <div class="who"><b>${esc(who[0] || '?')}${E.CREW.includes(c.speaker) ? `<img class="ph" src="img/crew/${c.speaker}.jpg" alt="" onerror="this.remove()">` : ''}</b><div><strong>${esc(who)}</strong><small>${esc(role)}</small></div>
       ${night ? '' : `<button class="x" data-act="close" aria-label="${T().close}">×</button>`}</div>
     <p class="txt">${fill(c.text[lang])}</p>
     <div class="acts"><button data-side="left">${esc(c.left.label[lang])}</button><button data-side="right">${esc(c.right.label[lang])}</button></div></div>`;

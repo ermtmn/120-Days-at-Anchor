@@ -11,3 +11,7 @@
 Gemi, deniz, liman, ikon ve müzik bu proje için kodla üretildi (Azaleasan'a ait). Müzik ve ortam sesleri Web Audio ile oyun içinde sentezlenir; ses dosyası kullanılmaz.
 
 Karakter dosyaları `tools/extract_crew.mjs` ile Catch & Capital deposundan çıkarılır.
+
+## Mürettebat portreleri
+
+`www/img/crew/*.jpg` — proje sahibinin yapay zekâ ile ürettiği ve sağladığı görsellerden kırpılmıştır (gerçek kişiler değildir).
