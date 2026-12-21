@@ -2,7 +2,10 @@
 // Gemi z ekseni boyunca uzanır: pruva -z (ekranın üstü), kıç +z (kameraya yakın).
 import * as THREE from 'three';
 import { createCrew } from './crew3d.js';
-import { buildInteriors } from './interiors.js';
+import { buildInteriors, initRoomEnv } from './interiors.js';
+import { RoomEnvironment } from '../vendor/addons/RoomEnvironment.js';
+import { texMat, enableShadows } from './tex.js';
+import { Sky } from '../vendor/addons/Sky.js';
 
 const FACE_CAM = -2.6;          // kameraya dönük bakış
 const JOB_FACE = { gen: 0, fish: -Math.PI / 2, rain: -Math.PI / 2 };
@@ -44,39 +47,77 @@ export function createScene(canvas) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 0.9;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 5000);
   const target = new THREE.Vector3(0.2, 3.6, 8.0);
   let camDist = 30, camYaw = Math.PI + 0.55, camPitch = 0.34;
 
-  // Gökyüzü: dikey renk geçişli büyük küre
-  const skyMat = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false,
-    uniforms: { top: { value: new THREE.Color(0x5b8db8) }, bot: { value: new THREE.Color(0xd9e4ea) } },
-    vertexShader: 'varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-    fragmentShader: 'uniform vec3 top; uniform vec3 bot; varying float h; void main(){ gl_FragColor = vec4(mix(bot, top, clamp(h*2.2,0.0,1.0)),1.0); }'
-  });
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 24, 12), skyMat);
-  scene.add(sky);
-  scene.fog = new THREE.Fog(0xd9e4ea, 260, 1700);
-
-  const hemi = new THREE.HemisphereLight(0xdfefff, 0x2a3a48, 1.1);
-  const sun = new THREE.DirectionalLight(0xfff1dc, 2.2);
-  sun.position.set(-40, 60, 30);
-  scene.add(hemi, sun);
+  // Fiziksel gökyüzü (Preetham) + ondan üretilen yansıma ortamı; gece yıldızlar
+  const sky = new Sky(); sky.scale.setScalar(4500); scene.add(sky);
+  const SU = sky.material.uniforms;
+  SU.rayleigh.value = 1.8; SU.mieCoefficient.value = 0.008; SU.mieDirectionalG.value = 0.86;
+  scene.fog = new THREE.Fog(0xb9cbd8, 300, 2600);
+  const hemi = new THREE.HemisphereLight(0xdfefff, 0x2a3a48, 0.55);
+  const sun = new THREE.DirectionalLight(0xfff1dc, 2.6);
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 220 });
+  sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
+  sun.target.position.set(0, 0, 4);
+  scene.add(hemi, sun, sun.target);
+  const SKY = {
+    day: { dir: new THREE.Vector3(-0.5, 0.62, 0.42), fog: 0x9fb6c6, sun: 3.0, hemi: 0.45, sunCol: 0xfff1dc, exp: 0.42, env: 0.45 },
+    dusk: { dir: new THREE.Vector3(-0.92, 0.07, 0.38), fog: 0xa86e52, sun: 1.6, hemi: 0.3, sunCol: 0xffb27a, exp: 0.5, env: 0.5 },
+    night: { dir: new THREE.Vector3(-0.85, -0.1, 0.5), fog: 0x0a1420, sun: 0.0, hemi: 0.14, sunCol: 0x9fb8ff, exp: 0.85, env: 0.3 }
+  };
+  const moon = new THREE.DirectionalLight(0x9fb8ff, 0); moon.position.set(30, 60, -40); scene.add(moon);
+  const pmrem = new THREE.PMREMGenerator(renderer), envCache = {};
+  function envFor(m) {
+    if (envCache[m]) return envCache[m];
+    const sc = new THREE.Scene(), s2 = new Sky(); s2.scale.setScalar(1000);
+    for (const k of ['rayleigh', 'mieCoefficient', 'mieDirectionalG']) s2.material.uniforms[k].value = SU[k].value;
+    s2.material.uniforms.sunPosition.value.copy(SKY[m].dir).normalize();
+    sc.add(s2);
+    if (m === 'night') sc.background = new THREE.Color(0x05080d);
+    return (envCache[m] = pmrem.fromScene(sc, 0.04).texture);
+  }
+  // Yıldızlar
+  const stars = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(
+    Array.from({ length: 900 }, () => { const v = new THREE.Vector3().randomDirection(); v.y = Math.abs(v.y) * 0.9 + 0.05; return v.normalize().multiplyScalar(3800).toArray(); }).flat(), 3)),
+    new THREE.PointsMaterial({ color: 0xffffff, size: 6, sizeAttenuation: true, transparent: true, opacity: 0, fog: false, depthWrite: false }));
+  scene.add(stars);
+  let skyMood = null;
+  function applySky(m) {
+    if (skyMood === m) return; skyMood = m;
+    const k = SKY[m];
+    SU.sunPosition.value.copy(k.dir).normalize();
+    sun.position.copy(k.dir).normalize().multiplyScalar(90).add(sun.target.position);
+    sun.color.setHex(k.sunCol);
+    scene.environment = envFor(m); scene.environmentIntensity = k.env;
+    sky.visible = m !== 'night';
+    scene.background = m === 'night' ? new THREE.Color(0x05080d) : null;
+  }
 
   // ---------- Deniz ----------
   const SEG = 72, SIZE = 520;
   const seaGeo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG); seaGeo.rotateX(-Math.PI / 2);
-  const seaMat = new THREE.MeshStandardMaterial({ color: 0x1f4a63, roughness: 0.35, metalness: 0.1, flatShading: true });
+  const seaMat = new THREE.MeshStandardMaterial({ color: 0x0b2a3c, roughness: 0.22, metalness: 0.0, envMapIntensity: 0.8 });
+  const farSeaMat = new THREE.MeshStandardMaterial({ color: 0x0b2a3c, roughness: 0.28, metalness: 0.0, envMapIntensity: 0.7 });
+  const seaNormals = [];
+  new THREE.TextureLoader().loadAsync('tex/water_n.jpg').then(t => {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    const a = t.clone(); a.repeat.set(48, 48); a.needsUpdate = true; seaMat.normalMap = a; seaMat.normalScale.set(0.55, 0.55); seaMat.needsUpdate = true;
+    const b = t.clone(); b.repeat.set(500, 500); b.needsUpdate = true; farSeaMat.normalMap = b; farSeaMat.normalScale.set(0.4, 0.4); farSeaMat.needsUpdate = true;
+    seaNormals.push(a, b);
+  }).catch(() => {});
   const sea = new THREE.Mesh(seaGeo, seaMat); scene.add(sea);
   const seaBase = seaGeo.attributes.position.array.slice();
 
   // ---------- Uzaktaki liman: Port Azaleasan (ufukta, ~2 km) ----------
   // Varsayılan kamera bakış yönünde (kıç-sancak omzu) uzakta durur.
-  const PORT_DIR = new THREE.Vector3(0.52, 0, 0.85).normalize(), PORT_DIST = 900;
+  const PORT_DIR = new THREE.Vector3(0.52, 0, 0.85).normalize(), PORT_DIST = 1500;
   const port = new THREE.Group();
   port.position.copy(PORT_DIR).multiplyScalar(PORT_DIST);
   port.rotation.y = Math.atan2(PORT_DIR.x, PORT_DIR.z);       // limanın cephesi gemiye dönük
@@ -109,15 +150,15 @@ export function createScene(canvas) {
   port.add(portLights);
   scene.add(port);
   // Uzak deniz (dalgasız büyük düzlem; yakın dalgalı düzlemin altında)
-  const farSea = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), seaMat); farSea.rotation.x = -Math.PI / 2; farSea.position.y = -0.4; scene.add(farSea);
+  const farSea = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), farSeaMat); farSea.rotation.x = -Math.PI / 2; farSea.position.y = -0.4; scene.add(farSea);
 
   // ---------- Gemi ----------
   const navLights = [];
   const ship = new THREE.Group(); scene.add(ship);
   const mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.75, metalness: 0.15 });
   // Pas: nesne uzayında dikey akıntılar (bordada) ve lekeler (güvertede). Doku dosyası gerektirmez.
-  function rusty(hex, amount, patches = false) {
-    const m = mat(hex);
+  function rusty(hex, amount, patches = false, tex = null, rx = 1, ry = 1) {
+    const m = tex ? texMat(tex, hex, rx, ry, { metalness: 0.15, envMapIntensity: 0.6 }) : mat(hex);
     m.onBeforeCompile = sh => {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vL;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvL = position;');
@@ -155,9 +196,9 @@ export function createScene(canvas) {
     g.rotateX(Math.PI / 2); // şekil x/z düzlemine yatar, aşağı doğru uzanır
     const me = new THREE.Mesh(g, m); me.position.y = y; return me;
   };
-  ship.add(ext(1.6, mat(0x7c2a20), 0.1));            // su altı: kırmızı boya
-  ship.add(ext(2.5, rusty(0x1d2b3a, 0.5), DECK));      // borda: koyu lacivert, pas akıntılı
-  const deckMat = rusty(0x34433a, 0.4, true); deckMat.side = THREE.DoubleSide;
+  ship.add(ext(1.6, texMat('paint', 0x7c2a20, 0.3, 0.3, { metalness: 0.3 }), 0.1));            // su altı: kırmızı boya
+  ship.add(ext(2.5, rusty(0x16212d, 0.5, false, 'paint', 0.28, 0.28), DECK));      // borda: koyu lacivert, pas akıntılı
+  const deckMat = rusty(0x56685a, 0.4, true, 'metal', 0.7, 0.7); deckMat.side = THREE.DoubleSide;
   const deck = new THREE.Mesh(new THREE.ShapeGeometry(outline), deckMat);
   deck.geometry.rotateX(Math.PI / 2); deck.position.y = DECK + 0.02; ship.add(deck);
   // Küpeşte duvarı (bordanın devamı) + üst trabzan
@@ -171,7 +212,7 @@ export function createScene(canvas) {
     ship.add(top);
   }
   // Ambar kapakları
-  const hatchMat = mat(0x3c5a48);
+  const hatchMat = texMat('shutter', 0x5a7a62, 1, 3, { metalness: 0.35 });
   for (let i = 0; i < 4; i++) {
     const h = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.8, 5.2), hatchMat);
     h.position.set(0, DECK + 0.4, -10.6 + i * 5.5); ship.add(h);
@@ -184,7 +225,7 @@ export function createScene(canvas) {
     fs.moveTo(-3.1, -13.2); fs.lineTo(3.1, -13.2);
     fs.bezierCurveTo(3.1, -17, 1.6, -20, 0, -21.5); fs.bezierCurveTo(-1.6, -20, -3.1, -17, -3.1, -13.2);
     const g = new THREE.ExtrudeGeometry(fs, { depth: 1.2, bevelEnabled: false, curveSegments: 14 }); g.rotateX(Math.PI / 2);
-    const fc = new THREE.Mesh(g, rusty(0x1d2b3a, 0.8)); fc.position.y = DECK + 1.2; ship.add(fc);
+    const fc = new THREE.Mesh(g, rusty(0x1d2b3a, 0.8, false, 'paint', 0.28, 0.28)); fc.position.y = DECK + 1.2; ship.add(fc);
     const fcd = new THREE.Mesh(new THREE.ShapeGeometry(fs), deckMat); fcd.geometry.rotateX(Math.PI / 2); fcd.position.y = DECK + 1.22; ship.add(fcd);
     // Irgat (demir zinciri makarası) ve çapalar
     const dark = mat(0x2b3138), red = mat(0x7c2a20);
@@ -196,12 +237,12 @@ export function createScene(canvas) {
   }
   const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 7), mat(0xe9eef3)); mast.position.set(0, DECK + 4, -14.5); ship.add(mast);
   // Kıç köşk (yaşam mahalli + köprüüstü)
-  const white = mat(0xeef1f3);
+  const white = texMat('paint', 0xf2f4f5, 2, 1, { metalness: 0.2 });
   const lv1 = new THREE.Mesh(new THREE.BoxGeometry(5.8, 2.1, 7.2), white); lv1.position.set(0, DECK + 1.05, 15.6); ship.add(lv1);
   const lv2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, 2.0, 5.6), white); lv2.position.set(0, DECK + 3.1, 15.8); ship.add(lv2);
   const br = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.8, 3.4), white); br.position.set(0, DECK + 5.0, 14.6); ship.add(br);
-  const brRoof = new THREE.Mesh(new THREE.BoxGeometry(7.4, 0.15, 3.8), mat(0x8e9aa3)); brRoof.position.set(0, DECK + 5.95, 14.6); ship.add(brRoof);
-  const funnel = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.4, 1.8), mat(0x1d2b3a)); funnel.position.set(0, DECK + 5.4, 17.4); ship.add(funnel);
+  const brRoof = new THREE.Mesh(new THREE.BoxGeometry(7.4, 0.15, 3.8), texMat('metal', 0x9aa5ad, 3, 2)); brRoof.position.set(0, DECK + 5.95, 14.6); ship.add(brRoof);
+  const funnel = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.4, 1.8), texMat('paint', 0x1d2b3a, 1, 1, { metalness: 0.3 })); funnel.position.set(0, DECK + 5.4, 17.4); ship.add(funnel);
   const band = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.5, 1.82), mat(0xe0a943)); band.position.set(0, DECK + 5.9, 17.4); ship.add(band);
   const radarMast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.2), white); radarMast.position.set(0, DECK + 7.0, 14.6); ship.add(radarMast);
   const radar = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.12, 0.2), mat(0x333a40)); radar.position.set(0, DECK + 8.1, 14.6); ship.add(radar);
@@ -312,6 +353,9 @@ export function createScene(canvas) {
   props.spark = new THREE.PointLight(0x9fd0ff, 0, 6, 2); props.spark.position.set(1.6, DECK + 1.2, 12.3); props.gen.add(props.spark);
   props.gen.visible = false; ship.add(props.gen);
 
+  enableShadows(ship);
+  applySky('day');
+
   // ---------- Bölümler: güverte (dış sahne) + gemi içi odalar ----------
   const deckLoc = {
     scene, root: ship, cam: { target, dist: 30, yaw: Math.PI + 0.55, pitch: 0.24, yawR: null, pitchR: [0.12, 0.95] },
@@ -321,6 +365,7 @@ export function createScene(canvas) {
   let interiorsBuilt = false;
   function ensureInteriors(cargo) {
     if (interiorsBuilt) return; interiorsBuilt = true;
+    initRoomEnv(renderer, RoomEnvironment);
     const ins = buildInteriors(cargo);
     for (const [k, v] of Object.entries(ins)) { v.root = v.scene.children.find(c => c.isGroup) || v.scene; v.cam.yaw0 = v.cam.yaw; LOC[k] = v; }
   }
@@ -366,10 +411,7 @@ export function createScene(canvas) {
 
   // ---------- Durum ----------
   let mood = 'day', lightsOn = false, lightK = 0, moodK = 0, lastState = null;
-  const DAY = { top: new THREE.Color(0x5b8db8), bot: new THREE.Color(0xd9e4ea), sea: new THREE.Color(0x1f4a63), hemi: 1.1, sun: 2.2 };
-  const DUSK = { top: new THREE.Color(0x1d2540), bot: new THREE.Color(0xd98b5f), sea: new THREE.Color(0x1a2d40), hemi: 0.55, sun: 0.9 };
-  const NIGHT = { top: new THREE.Color(0x050b16), bot: new THREE.Color(0x1a2a3d), sea: new THREE.Color(0x0b1824), hemi: 0.22, sun: 0.12 };
-  const tmp = { top: new THREE.Color(), bot: new THREE.Color(), sea: new THREE.Color() };
+  const tmp = { bot: new THREE.Color() };
 
   function setState(s, opts = {}) {
     lastState = s;
@@ -455,13 +497,15 @@ export function createScene(canvas) {
       seaGeo.attributes.position.needsUpdate = true;
       seaGeo.computeVertexNormals();
       ship.rotation.z = Math.sin(t * 0.5) * 0.012; ship.rotation.x = Math.sin(t * 0.37) * 0.006; ship.position.y = Math.sin(t * 0.6) * 0.08;
-      const m = mood === 'night' ? NIGHT : mood === 'dusk' ? DUSK : DAY;
-      tmp.top.copy(skyMat.uniforms.top.value).lerp(m.top, dt * 2); skyMat.uniforms.top.value.copy(tmp.top);
-      tmp.bot.copy(skyMat.uniforms.bot.value).lerp(m.bot, dt * 2); skyMat.uniforms.bot.value.copy(tmp.bot);
-      scene.fog.color.copy(tmp.bot);
-      seaMat.color.lerp(m.sea, dt * 2);
-      hemi.intensity += (m.hemi - hemi.intensity) * dt * 2; sun.intensity += (m.sun - sun.intensity) * dt * 2;
-      const dark = 1 - Math.min(1, hemi.intensity / 1.1);
+      const sk = SKY[mood === 'dusk' ? 'dusk' : mood === 'night' ? 'night' : 'day'];
+      applySky(mood === 'dusk' ? 'dusk' : mood === 'night' ? 'night' : 'day');
+      tmp.bot.setHex(sk.fog); scene.fog.color.lerp(tmp.bot, Math.min(1, dt * 2));
+      hemi.intensity += (sk.hemi - hemi.intensity) * dt * 2; sun.intensity += (sk.sun - sun.intensity) * dt * 2;
+      moon.intensity += ((mood === 'night' ? 0.35 : 0) - moon.intensity) * dt * 2;
+      renderer.toneMappingExposure += (sk.exp - renderer.toneMappingExposure) * dt * 2;
+      const dark = mood === 'night' ? 1 : mood === 'dusk' ? 0.55 : 0;
+      stars.material.opacity += ((mood === 'night' ? 0.9 : 0) - stars.material.opacity) * dt * 1.5;
+      for (const n of seaNormals) { n.offset.x += dt * 0.006; n.offset.y += dt * 0.004; }
       winMat.emissiveIntensity = lightK * (0.8 + dark * 2.2);
       deckLamp.intensity = lightK * (2 + dark * 30);
       mastLight.material.color.setScalar(0.4 + lightK * 0.6);
@@ -475,6 +519,7 @@ export function createScene(canvas) {
       if (props.fish.visible) props.line.rotation.z = Math.sin(t * 1.3) * 0.02;
       for (const l of navLights) l.visible = mood !== 'day' || lightK > 0.5;
     } else if (L.update) {
+      renderer.toneMappingExposure = 1.0;
       const busy = Object.values(crew).some(g => g.userData.loc === active && g.userData.mode === 'job');
       L.update(t, lastState, lightK, dt, busy);
     }

@@ -7,10 +7,11 @@ Azaleasan mobil oyunu. Haciz konmuş 3.000 tonluk bir koster gemisi, Port Azalea
 - Yalnızca mobil, yalnızca dikey ekran. Web sürümü yayınlanmayacak; tarayıcı yalnızca geliştirme sırasında hızlı deneme için.
 - İlk etap yalnızca iOS (iPhone). Android şimdilik yok.
 
-## Durum: 3D prototip (0.5.0)
+## Durum: 3D prototip (0.6.0)
 
 Ana ekran 3D koster gemisi (Three.js). Kararlar ve işler gemide görünür; işler gerçek zamanlı sürer.
 
+- **Gerçekçi görüntü (0.6):** fiziksel gökyüzü (güneş gün saatine göre), gökyüzünden yansıma ortamı, güneş gölgeleri (gemi ve mürettebat), dokulu ve yansımalı deniz, gece yıldızlar. Gemide ve odalarda Poly Haven PBR dokuları (metal sac, eskimiş boya, oluklu sac, laminat, lambri, ahşap); oda lambaları gölge düşürür.
 - **Açık deniz:** gemi açıkta demirli. Port Azaleasan ~2 km uzakta ufukta: binalar, konteyner vinçleri, mendirek, deniz feneri (gece yanıp söner), gece şehir ışıkları.
 - **Gemi içi (bölüm şeridiyle geçilir):** Güverte, Köprüüstü, Kaptan kamarası, Kamaralar, Salon (ve kuzine), Makine dairesi, Ambar. Odalar ön duvarı açık maket kesiti olarak çizilir.
   - Köprüüstü: konsol ekranları, dönen radar (limanı gösterir), dümen, telsiz (acente olayları burada).

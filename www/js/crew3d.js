@@ -49,7 +49,7 @@ function buildPerson(id, src, anim) {
   base.traverse(o => {
     if (o.isBone) bones[o.name] = o;
     if (o.isMesh) {
-      o.frustumCulled = false; o.castShadow = false;
+      o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true;
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       const out = mats.map(m => (m.name === 'work' && TINT[id]) ? workMat(m, TINT[id]) : m);
       o.material = Array.isArray(o.material) ? out : out[0];
