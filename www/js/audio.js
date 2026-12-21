@@ -3,7 +3,7 @@
 // Hafif gerilim: derinden nabız ve alçak bir uğultu; gece ve kıtlıkta artar. Arkada dalga sesi ve gemi gıcırtısı.
 let ctx = null, master, musicBus, ambBus, verbIn, started = false;
 let prefs = { music: true, ambience: true };
-let mood = { night: 0, tension: 0.2 };
+let mood = { night: 0, tension: 0.2, rain: 0 };
 let timers = [];
 
 // Akorlar: Am(add9) – Fmaj7 – Dm7 – E7sus4 → Am …  (MIDI)
@@ -35,7 +35,7 @@ function init() {
   musicBus = ctx.createGain(); musicBus.gain.value = prefs.music ? 1 : 0; musicBus.connect(master); musicBus.connect(verbIn);
   ambBus = ctx.createGain(); ambBus.gain.value = prefs.ambience ? 1 : 0; ambBus.connect(master);
   master.gain.setTargetAtTime(0.55, ctx.currentTime, 2.5);
-  startSea(); scheduleChords(); schedulePiano(); schedulePulse(); scheduleCreak();
+  startSea(); startRain(); scheduleChords(); schedulePiano(); schedulePulse(); scheduleCreak();
 }
 
 // ---------- Akor yüzeyi ----------
@@ -111,6 +111,17 @@ function startSea() {
   const lfo = ctx.createOscillator(); lfo.frequency.value = 0.11; const lfoG = ctx.createGain(); lfoG.gain.value = 0.08; lfo.connect(lfoG).connect(seaGain.gain);
   src.connect(lp).connect(seaGain).connect(ambBus); src.start(); lfo.start();
 }
+// Yağmur: beyaz gürültü (hışırtı) + seyrek damla tıkırtıları; hava yağmurluyken açılır
+let rainGain = null;
+function startRain() {
+  const n = ctx.sampleRate * 3, b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < 0.002 ? 3 : 0.35);
+  const src = ctx.createBufferSource(); src.buffer = b; src.loop = true;
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 900;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 6500;
+  rainGain = ctx.createGain(); rainGain.gain.value = mood.rain * 0.22;
+  src.connect(hp).connect(lp).connect(rainGain).connect(ambBus); src.start();
+}
 function scheduleCreak() {
   const step = () => {
     if (ctx.state === 'running') {
@@ -139,6 +150,10 @@ export function setPrefs(p) {
   ambBus.gain.setTargetAtTime(prefs.ambience ? 1 : 0, ctx.currentTime, 0.4);
 }
 // night: 0 gündüz … 1 gece; tension: 0 rahat … 1 kriz
-export function setMood(m) { mood = { ...mood, ...m }; if (seaGain && ctx) seaGain.gain.setTargetAtTime(0.14 + mood.night * 0.06, ctx.currentTime, 2); }
+export function setMood(m) {
+  mood = { ...mood, ...m };
+  if (seaGain && ctx) seaGain.gain.setTargetAtTime(0.14 + mood.night * 0.06 + mood.rain * 0.04, ctx.currentTime, 2);
+  if (rainGain && ctx) rainGain.gain.setTargetAtTime(mood.rain * 0.22, ctx.currentTime, 3);
+}
 export function pause() { if (ctx && ctx.state === 'running') ctx.suspend(); }
 export function resume() { if (ctx && started && ctx.state !== 'running') ctx.resume(); }

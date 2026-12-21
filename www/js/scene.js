@@ -106,7 +106,74 @@ export function createScene(canvas) {
     const b = t.clone(); b.repeat.set(500, 500); b.needsUpdate = true; farSeaMat.normalMap = b; farSeaMat.normalScale.set(0.4, 0.4); farSeaMat.needsUpdate = true;
     seaNormals.push(a, b);
   }).catch(() => {});
+  // Yağmur damlalarının denizde açtığı halkalar + yağmurda pürüzlenen yüzey
+  const rainU = { uRain: { value: 0 }, uT: { value: 0 } };
+  seaMat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, rainU);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSW;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSW = position.xz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec2 vSW; uniform float uRain, uT;
+      float rh(vec2 p){ return fract(sin(dot(p, vec2(41.3,289.1)))*45758.5453); }
+      float ripples(vec2 w){
+        float acc = 0.0;
+        for (int k = 0; k < 2; k++) {
+          vec2 q = w / (0.9 + float(k) * 0.55) + float(k) * 7.3;
+          vec2 id = floor(q), f = fract(q) - 0.5;
+          float ph = rh(id), age = fract(uT * (0.8 + ph * 0.6) + ph * 9.0);
+          vec2 c = (vec2(rh(id + 3.1), rh(id + 7.7)) - 0.5) * 0.5;
+          float d = length(f - c), r = age * 0.42;
+          acc += smoothstep(0.045, 0.0, abs(d - r)) * (1.0 - age) * step(0.25, rh(id + 1.3));
+        }
+        return acc;
+      }`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      float rip = 0.0;
+      if (uRain > 0.01) {
+        float fade = 1.0 - smoothstep(18.0, 60.0, length(vViewPosition));
+        rip = ripples(vSW) * fade * uRain;
+        roughnessFactor = min(1.0, roughnessFactor + uRain * 0.28);
+      }`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n      totalEmissiveRadiance += vec3(0.55, 0.62, 0.68) * rip * 0.35;');
+  };
+  seaMat.customProgramCacheKey = () => 'sea-rain';
   const sea = new THREE.Mesh(seaGeo, seaMat); scene.add(sea);
+
+  // Bulut örtüsü: kapalı/yağmurlu günlerde gökyüzünü kurşuni bir kubbe kaplar
+  const ovcU = { value: 0 };
+  const domeGeo = new THREE.SphereGeometry(2000, 32, 16);
+  {
+    const cols = [], P = domeGeo.attributes.position;
+    for (let i = 0; i < P.count; i++) { const y = P.getY(i) / 2000, k = Math.max(0, y); const v = 1.0 - k * 0.38; cols.push(v, v, v * 1.02); }
+    domeGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  }
+  const domeMat = new THREE.MeshBasicMaterial({ color: 0xa7b0b6, vertexColors: true, side: THREE.BackSide, transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false });
+  const dome = new THREE.Mesh(domeGeo, domeMat); dome.renderOrder = -1; dome.frustumCulled = false; scene.add(dome);
+  const DOME_COL = { day: new THREE.Color(0x98a2a9), dusk: new THREE.Color(0x5e5552), night: new THREE.Color(0x0a0e13) };
+
+  // Yağmur çizgileri: kameranın baktığı noktanın çevresinde düşen ince çizgiler (rüzgârla hafif eğik)
+  const rainMat = new THREE.ShaderMaterial({
+    uniforms: { uT: rainU.uT, uRain: rainU.uRain, uCol: { value: new THREE.Color(0xe4ecf2) } },
+    transparent: true, depthWrite: false,
+    vertexShader: `attribute float e; uniform float uT; varying float vE;
+      void main(){ vec3 p = position; vE = e;
+        p.y = mod(p.y - uT * (13.0 + fract(p.x * 3.7) * 4.0), 26.0) - 4.0;
+        p.y += e * 1.1; p.x += e * 0.16 + (p.y) * 0.04;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
+    fragmentShader: `uniform float uRain; uniform vec3 uCol; varying float vE;
+      void main(){ gl_FragColor = vec4(uCol, uRain * 0.6 * (0.25 + 0.75 * vE)); }`
+  });
+  const rain = new THREE.Group(); scene.add(rain);
+  {
+    const N = 2600, pos = new Float32Array(N * 6), e = new Float32Array(N * 2);
+    for (let i = 0; i < N; i++) {
+      const x = (Math.random() - 0.5) * 70, y = Math.random() * 26, z = (Math.random() - 0.5) * 70;
+      pos.set([x, y, z, x, y, z], i * 6); e[i * 2] = 0; e[i * 2 + 1] = 1;
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('e', new THREE.BufferAttribute(e, 1));
+    const lines = new THREE.LineSegments(g, rainMat); lines.frustumCulled = false; rain.add(lines);
+  }
+  rain.visible = false;
   const seaBase = seaGeo.attributes.position.array.slice();
 
   // ---------- Uzaktaki liman: Port Azaleasan (ufukta, ~2 km) ----------
@@ -665,13 +732,14 @@ export function createScene(canvas) {
   function locOfCrew(id) { return crew[id]?.userData.loc || 'deck'; }
 
   // ---------- Durum ----------
-  let wetTarget = 0.12;
+  let wetTarget = 0.12, weather = 'clear';
+  const DBG_WX = (() => { try { return new URLSearchParams(location.search).get('wx'); } catch { return null; } })();
   const DBG_WET = (() => { try { const v = new URLSearchParams(location.search).get('wet'); return v == null ? null : +v; } catch { return null; } })();
   let mood = 'day', lightsOn = false, lightK = 0, moodK = 0, lastState = null;
   const tmp = { bot: new THREE.Color() };
 
   function setState(s, opts = {}) {
-    lastState = s;
+    lastState = DBG_WX ? { ...s, weather: DBG_WX } : s;
     ensureInteriors(s.cargo);
     setName(s.ship || '');
     lightsOn = s.gen === 'on';
@@ -680,7 +748,8 @@ export function createScene(canvas) {
     props.gen.visible = false;
     props.fish.visible = running.has('fish');
     props.rain.visible = running.has('rain') || s.jobsToday.includes('rain');
-    wetTarget = running.has('rain') ? 1 : mood === 'night' ? 0.6 : mood === 'dusk' ? 0.35 : s.jobsToday.includes('rain') ? 0.45 : 0.12;
+    weather = DBG_WX || s.weather || 'clear';
+    wetTarget = weather === 'rain' || running.has('rain') ? 1 : mood === 'night' ? 0.6 : mood === 'dusk' ? 0.35 : s.jobsToday.includes('rain') ? 0.45 : 0.12;
     props.bucket.visible = s.jobsToday.includes('fish');
     const busyWho = {};
     for (const id of running) busyWho[JOB_AT[id][0]] = id;
@@ -760,13 +829,21 @@ export function createScene(canvas) {
       ship.rotation.z = Math.sin(t * 0.5) * 0.012; ship.rotation.x = Math.sin(t * 0.37) * 0.006; ship.position.y = Math.sin(t * 0.6) * 0.08;
       const sk = SKY[mood === 'dusk' ? 'dusk' : mood === 'night' ? 'night' : 'day'];
       applySky(mood === 'dusk' ? 'dusk' : mood === 'night' ? 'night' : 'day');
-      tmp.bot.setHex(sk.fog); scene.fog.color.lerp(tmp.bot, Math.min(1, dt * 2));
-      hemi.intensity += (sk.hemi - hemi.intensity) * dt * 2; sun.intensity += (sk.sun - sun.intensity) * dt * 2;
+      tmp.bot.setHex(sk.fog);
+      const ovcT = weather === 'rain' ? 1 : weather === 'cloudy' ? 0.62 : 0;
+      ovcU.value += (ovcT - ovcU.value) * Math.min(1, dt * 0.8);
+      const ovc = ovcU.value, rk = Math.max(0, (ovc - 0.7) / 0.3);
+      rainU.uT.value = t; rainU.uRain.value += ((weather === 'rain' ? 1 : 0) - rainU.uRain.value) * Math.min(1, dt * 0.8);
+      rain.visible = rainU.uRain.value > 0.02; rain.position.set(cam.target.x, 0, cam.target.z);
+      domeMat.opacity = Math.min(0.97, ovc * 1.05); domeMat.color.copy(DOME_COL[mood === 'dusk' ? 'dusk' : mood === 'night' ? 'night' : 'day']);
+      tmp.bot.lerp(domeMat.color, ovc * 0.85); scene.fog.color.lerp(tmp.bot, Math.min(1, dt * 2));
+      scene.fog.near = 300 - ovc * 200; scene.fog.far = 2600 - ovc * 1800 - rk * 300;
+      hemi.intensity += (sk.hemi * (1 + ovc * 0.35) - hemi.intensity) * dt * 2; sun.intensity += (sk.sun * (1 - ovc * 0.78) - sun.intensity) * dt * 2;
       moon.intensity += ((mood === 'night' ? 0.35 : 0) - moon.intensity) * dt * 2;
       bounce.intensity += ((mood === 'night' ? 0.05 : mood === 'dusk' ? 0.25 : 0.45) - bounce.intensity) * dt * 2;
       renderer.toneMappingExposure += (sk.exp - renderer.toneMappingExposure) * dt * 2;
       const dark = mood === 'night' ? 1 : mood === 'dusk' ? 0.55 : 0;
-      stars.material.opacity += ((mood === 'night' ? 0.9 : 0) - stars.material.opacity) * dt * 1.5;
+      stars.material.opacity += ((mood === 'night' ? 0.9 * (1 - ovc) : 0) - stars.material.opacity) * dt * 1.5;
       for (const n of seaNormals) { n.offset.x += dt * 0.006; n.offset.y += dt * 0.004; }
       winMat.emissiveIntensity = lightK * (0.8 + dark * 2.2); portM.emissiveIntensity = winMat.emissiveIntensity;
       deckLamp.intensity = lightK * (2 + dark * 30);

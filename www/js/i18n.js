@@ -16,6 +16,8 @@ export const STR = {
     morning: 'Sabah raporu', anchorage: 'Port Azaleasan demir yeri', toDecisions: 'Güne başla',
     news: {
       first: 'Haciz kararı dün tebliğ edildi. Gece jeneratör durdu, gemi karanlık. Rıza seni bekliyor.',
+      rain: 'Gökyüzü kurşun rengi, yağmur başlıyor. Ambar kapaklarını kontrol edin, su toplamak için fırsat.',
+      cloudy: 'Hava kapalı. Liman grilikler içinde kayboldu, rüzgâr serinledi.',
       calm: 'Deniz çarşaf gibi. Limanda hayat akıyor, sizin için akmıyor.',
       fog: 'Sabah sisi limanı yuttu. Siren sesleri geliyor.',
       gulls: 'Martılar güverteye dadandı. Yaşar onlara kızgın.',
@@ -75,6 +77,8 @@ export const STR = {
     morning: 'Morning report', anchorage: 'Port Azaleasan anchorage', toDecisions: 'Start the day',
     news: {
       first: 'The arrest order was served yesterday. The generator died overnight and the ship is dark. Rıza is waiting for you.',
+      rain: 'A leaden sky and the rain is coming. Check the hatch covers — a chance to catch water.',
+      cloudy: 'Overcast. The port is lost in grey and the wind has turned cool.',
       calm: 'The sea is flat calm. Life goes on in the port, just not for you.',
       fog: 'Morning fog swallowed the port. Horns sound in the grey.',
       gulls: 'Gulls have taken over the deck. Yaşar is furious with them.',

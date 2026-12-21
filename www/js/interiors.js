@@ -25,12 +25,55 @@ function label(text, w = 1.2, h = 0.26, bg = '#e9eef3', fg = '#1c2630') {
 }
 
 // Ortak oda kabuğu + ışık düzeni (jeneratör kapalıyken yalnız kırmızımsı acil durum ışığı)
-function shell(w, d, h, { floor = 0x4a4f52, wall = 0xd9dcd6, ceil = false, floorTex = 'concrete', wallTex = 'paint' } = {}) {
+// Yıpranma: duvar diplerinde kir ve sürtme izi, tavandan inen pas akıntıları, köşelerde küf;
+// zeminde ayak izi lekeleri, kenarlarda birikmiş kir (makine dairesinde yağ lekeleri)
+function grime(m, kind, w, d, amt) {
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvG = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vG;
+      float gh(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+      float gn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+        return mix(mix(gh(i),gh(i+vec2(1,0)),f.x), mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x), f.y); }
+      float gf(vec2 p){ return gn(p)*0.5 + gn(p*2.1)*0.3 + gn(p*4.3)*0.2; }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      float gK = 0.0, rK = 0.0, oil = 0.0;
+      {
+        vec2 hv = vec2(${(w / 2).toFixed(2)}, ${(d / 2).toFixed(2)});
+        ${kind === 'floor' ? `
+        vec2 e = hv - abs(vG.xz);
+        float edge = 1.0 - smoothstep(0.0, 0.45, min(e.x, e.y));
+        gK = edge * 0.55 + smoothstep(0.55, 0.85, gf(vG.xz * 2.2)) * 0.4 + smoothstep(0.6, 0.8, gf(vG.xz * 7.0 + 3.0)) * 0.2;
+        rK = smoothstep(0.7, 0.9, gf(vG.xz * 1.3 + 9.0)) * 0.5;
+        oil = smoothstep(0.62, 0.72, gf(vG.xz * 0.9 + 21.0));` : `
+        vec2 wc = vec2(vG.x + vG.z, vG.y);
+        float bottom = 1.0 - smoothstep(0.0, 0.35, vG.y);
+        float col = floor(wc.x * 3.0), pick = step(0.72, gh(vec2(col, 2.0)));
+        float w2 = 1.0 - abs(fract(wc.x * 3.0) - 0.5) * 2.0;
+        float drip = pick * smoothstep(0.8, 0.99, w2) * smoothstep(0.3, 0.8, gf(vec2(col * 0.3, vG.y * 0.9 + gh(vec2(col, 5.0)) * 4.0)));
+        float corner = 1.0 - smoothstep(0.0, 0.5, min(hv.x - abs(vG.x), hv.y - abs(vG.z)) + 0.05);
+        gK = bottom * (0.5 + 0.5 * gf(wc * vec2(3.0, 8.0))) * 0.7 + corner * smoothstep(0.45, 0.75, gf(wc * 3.0)) * 0.6 + smoothstep(0.62, 0.85, gf(wc * 1.6)) * 0.25;
+        rK = drip * 0.9;`}
+        gK *= ${amt.toFixed(2)}; rK *= ${amt.toFixed(2)}; oil *= ${(kind === 'floor' && amt > 0.8 ? 1 : 0).toFixed(1)};
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.09, 0.04) * (0.7 + 0.6 * gn(vG.xy * 9.0)), clamp(rK, 0.0, 1.0));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.16, 0.14), clamp(gK, 0.0, 0.75));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.03, 0.03, 0.035), oil * 0.85);
+      }`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      roughnessFactor = clamp(roughnessFactor + rK * 0.3 + gK * 0.15, 0.0, 1.0);
+      roughnessFactor = mix(roughnessFactor, 0.12, oil);`);
+  };
+  m.customProgramCacheKey = () => 'grime' + kind + w + d + amt;
+  return m;
+}
+
+function shell(w, d, h, { floor = 0x4a4f52, wall = 0xd9dcd6, ceil = false, floorTex = 'concrete', wallTex = 'paint', dirt = 0.6 } = {}) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x05090e);
   const g = new THREE.Group(); scene.add(g);
-  const fl = box(w, 0.1, d, texMat(floorTex, floor, w / 1.4, d / 1.4), 0, -0.05, 0); g.add(fl);
-  const wB = texMat(wallTex, wall, w / 1.6, h / 1.6), wS = texMat(wallTex, wall, d / 1.6, h / 1.6);
+  const fl = box(w, 0.1, d, grime(texMat(floorTex, floor, w / 1.4, d / 1.4), 'floor', w, d, dirt), 0, -0.05, 0); g.add(fl);
+  const wB = grime(texMat(wallTex, wall, w / 1.6, h / 1.6), 'wall', w, d, dirt), wS = grime(texMat(wallTex, wall, d / 1.6, h / 1.6), 'wall', w, d, dirt);
   wB.side = wS.side = THREE.DoubleSide;
   g.add(box(w, h, 0.08, wB, 0, h / 2, -d / 2));             // arka duvar
   g.add(box(0.08, h, d, wS, -w / 2, h / 2, 0));             // sol duvar
@@ -62,10 +105,33 @@ function bridge() {
   const { scene, g } = R;
   // ön camlar: dışarıda deniz ve gökyüzü
   const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
-  const gr = x.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, '#5b8db8'); gr.addColorStop(0.55, '#c9d8e2'); gr.addColorStop(0.56, '#2a5671'); gr.addColorStop(1, '#173447');
-  x.fillStyle = gr; x.fillRect(0, 0, 512, 128);
-  x.fillStyle = '#0e1a24'; x.beginPath(); x.moveTo(200, 128); x.lineTo(256, 84); x.lineTo(312, 128); x.fill(); // pruva silüeti
+  // Dış manzara hava ve saate göre çizilir; yağmurda camdan süzülen damlalar
+  const PAL = {
+    day: { clear: ['#5b8db8', '#c9d8e2', '#2a5671', '#173447'], cloudy: ['#7d8890', '#b4bcc1', '#34505f', '#1d3140'], rain: ['#5e676e', '#8d969c', '#2b414e', '#17262f'] },
+    dusk: { clear: ['#3d4f78', '#e0a27a', '#3a3f52', '#1c2230'], cloudy: ['#4b4a52', '#8a7a72', '#2e3540', '#171d26'], rain: ['#3c3d44', '#66605e', '#252d36', '#12181f'] },
+    night: { clear: ['#05080f', '#141c2a', '#0a1622', '#050b12'], cloudy: ['#07090d', '#111418', '#0a1218', '#05090d'], rain: ['#06080b', '#0e1114', '#091016', '#04080b'] }
+  };
+  const drops = Array.from({ length: 70 }, () => ({ x: Math.random() * 512, y: Math.random() * 128, v: 6 + Math.random() * 20, r: 1 + Math.random() * 2.2 }));
+  let viewKey = '', lastDraw = 0;
+  function drawView(wx, mood, t) {
+    const p = PAL[mood][wx];
+    const gr = x.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, p[0]); gr.addColorStop(0.55, p[1]); gr.addColorStop(0.56, p[2]); gr.addColorStop(1, p[3]);
+    x.fillStyle = gr; x.fillRect(0, 0, 512, 128);
+    if (mood !== 'night' && wx !== 'rain') { x.fillStyle = 'rgba(120,130,140,0.55)'; x.fillRect(380, 62, 90, 9); x.fillRect(395, 54, 6, 8); x.fillRect(430, 50, 4, 12); } // uzakta liman
+    if (mood === 'night' && wx !== 'rain') { x.fillStyle = '#ffd98a'; for (let i = 0; i < 9; i++) x.fillRect(382 + i * 10, 66, 2, 2); }
+    x.fillStyle = '#0e1a24'; x.beginPath(); x.moveTo(200, 128); x.lineTo(256, 84); x.lineTo(312, 128); x.fill(); // pruva silüeti
+    if (wx === 'rain') {
+      x.fillStyle = 'rgba(255,255,255,0.08)'; x.fillRect(0, 0, 512, 128);
+      for (const d of drops) {
+        const y = (d.y + t * d.v) % 140 - 6;
+        x.strokeStyle = 'rgba(220,232,240,0.35)'; x.lineWidth = d.r * 0.6; x.beginPath(); x.moveTo(d.x, y - d.r * 4); x.lineTo(d.x, y); x.stroke();
+        x.fillStyle = 'rgba(235,242,248,0.55)'; x.beginPath(); x.arc(d.x, y, d.r, 0, 7); x.fill();
+      }
+    }
+    view.needsUpdate = true;
+  }
   const view = new THREE.CanvasTexture(c); view.colorSpace = THREE.SRGBColorSpace;
+  drawView('clear', 'day', 0);
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.4, 0.62), new THREE.MeshBasicMaterial({ map: view }));
   glass.position.set(0, 1.2, -D / 2 + 0.05); g.add(glass);
   for (let i = 0; i <= 5; i++) g.add(box(0.06, 0.66, 0.06, M(0x1d2b3a), -W / 2 + 0.2 + i * (W - 0.4) / 5, 1.2, -D / 2 + 0.07));
@@ -92,6 +158,10 @@ function bridge() {
     face: { deniz: Math.PI },
     update(t, s, k) {
       R.lights(k, t);
+      if (s) {
+        const wx = s.weather || 'clear', mood = s.phase === 'night' ? 'night' : s.phase === 'evening' ? 'dusk' : 'day', key = wx + mood;
+        if (key !== viewKey || (wx === 'rain' && t - lastDraw > 0.12)) { viewKey = key; lastDraw = t; drawView(wx, mood, t); }
+      }
       for (const sc of scr) sc.material.emissiveIntensity = k * (0.5 + 0.1 * Math.sin(t * 3 + sc.position.x));
       radar.material.emissiveIntensity = k * 0.25; sweep.rotation.z = -t * 1.6; sweep.material.opacity = k * 0.9;
       blip.material.opacity = k * (0.5 + 0.5 * Math.max(0, Math.cos(-t * 1.6 - Math.atan2(0.16, 0.12))));
@@ -102,7 +172,7 @@ function bridge() {
 
 // ---------- Kaptan kamarası ----------
 function captain() {
-  const W = 3.6, D = 2.6, H = 1.65, R = shell(W, D, H, { floor: 0xc9a77e, wall: 0xf1ebdf, floorTex: 'sole', wallTex: 'lambri' });
+  const W = 3.6, D = 2.6, H = 1.65, R = shell(W, D, H, { floor: 0xc9a77e, wall: 0xf1ebdf, floorTex: 'sole', wallTex: 'lambri', dirt: 0.35 });
   const { scene, g } = R;
   const wood = texMat('ash', 0xa8784a, 1, 1);
   g.add(box(1.0, 0.35, 2.0, wood, -1.2, 0.18, -0.25), box(0.9, 0.12, 1.85, M(0x3d5a7a), -1.2, 0.41, -0.25), box(0.5, 0.08, 0.35, M(0xf2efe8), -1.2, 0.5, -1.0));
@@ -128,8 +198,8 @@ function captain() {
 function cabins() {
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x05090e);
   const g = new THREE.Group(); scene.add(g);
-  const CW = 1.7, D = 2.2, H = 1.55, wall = texMat('lambri', 0xf1ebdf, 1, 1); wall.side = THREE.DoubleSide;
-  const cabFloor = texMat('sole', 0xc9a77e, 1.2, 1.6), bedWood = texMat('ash', 0x9a6c40, 1, 1);
+  const CW = 1.7, D = 2.2, H = 1.55, wall = grime(texMat('lambri', 0xf1ebdf, 1, 1), 'wall', 99, D, 0.35); wall.side = THREE.DoubleSide;
+  const cabFloor = grime(texMat('sole', 0xc9a77e, 1.2, 1.6), 'floor', 99, D, 0.35), bedWood = texMat('ash', 0x9a6c40, 1, 1);
   const hemi = new THREE.HemisphereLight(0xdde7f0, 0x20262c, 0.25); scene.add(hemi);
   scene.environment = roomEnv();
   const fill = new THREE.DirectionalLight(0xb8c8d8, 0.2); fill.position.set(1, 3, 5); scene.add(fill);
@@ -219,7 +289,7 @@ function mess() {
 
 // ---------- Makine dairesi ----------
 function engine() {
-  const W = 5.4, D = 3.2, H = 2.2, R = shell(W, D, H, { floor: 0x8a9196, wall: 0xc4ccc8, floorTex: 'metal' });
+  const W = 5.4, D = 3.2, H = 2.2, R = shell(W, D, H, { floor: 0x8a9196, wall: 0xc4ccc8, floorTex: 'metal', dirt: 1.0 });
   const { scene, g } = R;
   const green = texMat('paint', 0x5f7a6a, 2, 1, { metalness: 0.5 }), steel = texMat('metal', 0xaab2b8, 1, 1, { metalness: 0.8 });
   // ana makine (durgun — gemi hacizli)
@@ -261,7 +331,7 @@ function engine() {
 
 // ---------- Ambar ----------
 function hold(cargo) {
-  const W = 4.6, D = 3.6, H = 2.8, R = shell(W, D, H, { floor: 0x6a5a4a, wall: 0x8a6a52, ceil: false, floorTex: 'metal' });
+  const W = 4.6, D = 3.6, H = 2.8, R = shell(W, D, H, { floor: 0x6a5a4a, wall: 0x8a6a52, ceil: false, floorTex: 'metal', dirt: 0.9 });
   const { scene, g } = R;
   // pas lekeli duvarlar, merdiven, yukarıda açık ambar ağzı ışığı
   for (let i = 0; i < 6; i++) g.add(box(0.04, H, 0.05, M(0x4a3e34), -W / 2 + 0.6 + i * 0.7, H / 2, -D / 2 + 0.06));

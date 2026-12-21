@@ -42,7 +42,8 @@ export function avgTrust(s) {
 
 function eligible(c, s, night) {
   if (c.chainOnly || !!c.night !== night) return false;
-  if (s.used.includes(c.id)) return false;
+  if (s.used.includes(c.id) && !c.repeat) return false;
+  if (c.wx && (s.weather || 'clear') !== c.wx) return false;
   if (c.minDay && s.day < c.minDay) return false;
   if (c.maxDay && s.day > c.maxDay) return false;
   if (c.gen && s.gen !== c.gen) return false;
@@ -51,8 +52,21 @@ function eligible(c, s, night) {
 }
 const pick = (list, s) => list.length ? list[Math.floor(rng(s) * list.length)] : null;
 
+// Günlük hava: dünkü havaya bağlı basit zincir. Gün 1 açık. Yağmurlu günler seyrek ama ardışık gelebilir.
+export const WEATHER = ['clear', 'cloudy', 'rain'];
+function rollWeather(s) {
+  if (s.day === 1) return 'clear';
+  const y = s.weather || 'clear', r = rng(s);
+  const pRain = y === 'rain' ? 0.4 : y === 'cloudy' ? 0.3 : 0.12;
+  const pCloud = y === 'rain' ? 0.35 : 0.3;
+  return r < pRain ? 'rain' : r < pRain + pCloud ? 'cloudy' : 'clear';
+}
+
 function startDay(s, before, left, forced = []) {
+  s.weather = rollWeather(s);
   const ev = [...forced];
+  // Yağmurlu günde "yağmur suyu topla" olayı her zaman gelir (sahnede yağmur yağarken)
+  if (s.weather === 'rain' && !ev.includes('d_rain') && CARD_BY_ID.d_rain) ev.push('d_rain');
   const due = s.chains.filter(ch => ch.day <= s.day);
   s.chains = s.chains.filter(ch => ch.day > s.day);
   for (const ch of due) {
@@ -70,7 +84,7 @@ function startDay(s, before, left, forced = []) {
   s.events = ev;
   s.jobsToday = [];
   s.phase = 'day';
-  const news = ['calm', 'fog', 'gulls', 'heat', 'ferry', 'radio'];
+  const news = s.weather === 'rain' ? ['rain'] : s.weather === 'cloudy' ? ['cloudy', 'fog', 'ferry', 'radio'] : ['calm', 'gulls', 'heat', 'ferry', 'radio'];
   s.report = {
     day: s.day, seen: false, left,
     news: s.day === 1 ? 'first' : news[Math.floor(rng(s) * news.length)],

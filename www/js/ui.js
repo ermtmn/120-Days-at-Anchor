@@ -7,7 +7,7 @@ import { icon } from './icons.js';
 import { createScene } from './scene.js';
 import * as Audio from './audio.js';
 
-const VERSION = '0.9.0 (3D prototip)';
+const VERSION = '0.10.0 (3D prototip)';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -77,7 +77,7 @@ function render() {
   $('#world').style.display = onDeck ? '' : 'none';
   $('#tabc').style.display = onDeck ? 'none' : '';
   const low = Math.min(...E.RES.map(k => S.res[k])), trust = E.avgTrust(S);
-  Audio.setMood({ night: S.phase === 'night' ? 1 : S.phase === 'evening' ? 0.6 : 0, tension: Math.max(0.15, Math.min(1, (40 - low) / 30 + (50 - trust) / 40)) });
+  Audio.setMood({ rain: S.weather === 'rain' ? 1 : 0, night: S.phase === 'night' ? 1 : S.phase === 'evening' ? 0.6 : 0, tension: Math.max(0.15, Math.min(1, (40 - low) / 30 + (50 - trust) / 40)) });
   if (onDeck) { scene.resume(); scene.resize(); scene.setState(S, { wave: S.events.map(id => CARD_BY_ID[id].speaker) }); renderLocbar(); renderSheet(); }
   else { scene.pause(); $('#tabc').innerHTML = { crew: crewView, hold: holdView, log: logView, settings: settingsView }[tab](); bindTab(); }
   bindTabbar();
@@ -228,7 +228,7 @@ function reportSheet() {
   const chips = r.delta ? E.RES.filter(k => r.delta[k]).map(k =>
     `<span class="chip ${r.delta[k] < 0 ? 'neg' : 'pos'}">${icon(k)}${r.delta[k] > 0 ? '+' : ''}${r.delta[k]}</span>`).join('') : '';
   const left = (r.left || []).map(id => `<p><b>${t.leftShip(t.crew[id][0])}</b></p>`).join('');
-  return `<div class="sh"><div class="shh">${icon('sun')}<b>${t.morning}</b><span>${t.day} ${S.day}</span></div>
+  return `<div class="sh"><div class="shh">${icon(S.weather === 'rain' ? 'rain' : S.weather === 'cloudy' ? 'cloud' : 'sun')}<b>${t.morning}</b><span>${t.day} ${S.day}</span></div>
     <p>${t.news[r.news]}</p>${left}${chips ? `<div class="chips">${chips}</div>` : ''}
     <button class="cta" data-act="report">${t.ok}</button></div>`;
 }
@@ -318,7 +318,7 @@ function headerHtml() {
     return `<div class="cf ${p.onboard ? '' : 'gone'}" data-c="${id}"><div class="av">${ring(p.onboard ? p.trust : 0)}<b>${name[0]}</b></div><span class="nm">${name}</span></div>`;
   }).join('');
   return `<div class="hrow"><div class="ship">${esc(S.ship)}<small>${t.anchorage}</small></div>
-      <div class="daypill">${icon(night ? 'moon' : 'sun')}${S.day}<span>/120</span></div></div>
+      <div class="daypill">${icon(S.weather === 'rain' ? 'rain' : S.weather === 'cloudy' ? 'cloud' : night ? 'moon' : 'sun')}${S.day}<span>/120</span></div></div>
     <div class="res">${res}</div><div class="crewrow">${crew}</div>`;
 }
 function tabTitle() { const t = T(); return { crew: t.crewTitle, hold: t.holdTitle, log: t.logTitle, settings: t.settingsTitle }[tab]; }

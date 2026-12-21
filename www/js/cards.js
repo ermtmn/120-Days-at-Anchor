@@ -97,10 +97,10 @@ export const CARDS = [
     right: { label: { tr: 'Yağmuru bekleyelim', en: 'Wait for rain' }, fx: { t: { riza: -4 } } }
   },
   {
-    id: 'd_rain', speaker: 'radio', minDay: 2,
+    id: 'd_rain', speaker: 'radio', minDay: 2, wx: 'rain', repeat: true,
     text: {
-      tr: 'Bulutlar toplanıyor. Güverteye branda gerip yağmur suyu toplayabilirsiniz.',
-      en: 'Clouds are gathering. You could rig tarps on deck to catch rainwater.'
+      tr: 'Yağmur başladı. Güverteye branda gerip yağmur suyu toplayabilirsiniz.',
+      en: 'It has started to rain. You could rig tarps on deck to catch rainwater.'
     },
     left: { label: { tr: 'Brandaları gerin', en: 'Rig the tarps' }, fx: { job: 'rain', mo: { deniz: 2 } } },
     right: { label: { tr: 'Yorgunuz, boş ver', en: 'We are tired, skip it' }, fx: { m: 3 } }
