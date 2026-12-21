@@ -2,11 +2,12 @@
 // Gemi z ekseni boyunca uzanır: pruva -z (ekranın üstü), kıç +z (kameraya yakın).
 import * as THREE from 'three';
 import { createCrew } from './crew3d.js';
-import { buildInteriors, initRoomEnv } from './interiors.js';
+import { buildInteriors, initRoomEnv, VIEWS } from './interiors.js';
 import { RoomEnvironment } from '../vendor/addons/RoomEnvironment.js';
 import { texMat, enableShadows } from './tex.js';
 import { Sky } from '../vendor/addons/Sky.js';
 import { createSkyLayers, createOcean } from './cc_env.js';
+import { flagEmoji, countryName } from './countries.js';
 import { hullBand, halfBreadth, topY, deckShape, sheerLine, KEEL, Z_STERN, Z_BOW } from './hull.js';
 
 const FACE_CAM = -2.6;          // kameraya dönük bakış
@@ -34,6 +35,50 @@ const WORK = {
   engine: new THREE.Vector3(1.6, DECK, 11.5), stern: new THREE.Vector3(-2.65, DECK, 5.6),
   hatch: new THREE.Vector3(2.65, DECK, 5.6)
 };
+
+
+// Pencere arkasındaki oda ("interior mapping"): camın ardında bakış açısına göre derinliği değişen bir kamara.
+// Duvar, zemin, tavan lambası, dolap/perde silüeti; jeneratör açıkken ışıklı. Pencere boyutu (yarı en/boy) ve oda derinliği verilir.
+const roomLit = { value: 0 }, roomSky = { value: new THREE.Color(0x8fa7ba) };
+function roomWindowMat(hw, hh, depth = 2.0, porthole = false) {
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uLit: roomLit, uSky: roomSky, uHW: { value: new THREE.Vector3(hw, hh, depth) }, uPort: { value: porthole ? 1 : 0 } },
+    vertexShader: `varying vec3 vPos; varying vec3 vCam; varying vec2 vUv; varying vec3 vSeed;
+      void main(){ vPos = position; vUv = uv; vCam = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz; vSeed = modelMatrix[3].xyz;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform float uLit, uPort; uniform vec3 uSky, uHW; varying vec3 vPos; varying vec3 vCam; varying vec2 vUv; varying vec3 vSeed;
+      float hs(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+      void main(){
+        vec2 p = vUv * 2.0 - 1.0;
+        vec3 d = normalize(vPos - vCam); d = vec3(d.x / uHW.x, d.y / uHW.y, d.z / uHW.z); if (d.z > -0.001) d.z = -0.001;
+        vec3 o = vec3(p, 0.0);
+        float tx = (sign(d.x) - o.x) / d.x, ty = (sign(d.y) - o.y) / d.y, tz = (-1.0 - o.z) / d.z;
+        float t = min(tx, min(ty, tz)); vec3 h = o + d * t;
+        float r = hs(floor(vSeed * 2.0)), on = step(0.22, r) * uLit;
+        vec3 wall = r < 0.45 ? vec3(0.86, 0.82, 0.72) : r < 0.75 ? vec3(0.72, 0.8, 0.85) : vec3(0.9, 0.9, 0.88);
+        vec3 col;
+        if (t == tz) { col = wall; // arka duvar: dolap ya da resim silüeti
+          if (r > 0.5 && h.x > 0.2 && h.x < 0.8 && h.y < 0.5) col = vec3(0.45, 0.3, 0.18);
+          else if (h.x > -0.6 && h.x < -0.1 && h.y > 0.1 && h.y < 0.45) col = vec3(0.35, 0.42, 0.5); }
+        else if (t == ty) col = d.y < 0.0 ? vec3(0.35, 0.12, 0.09) : vec3(0.93, 0.93, 0.9);
+        else col = wall * 0.82;
+        if (t == ty && d.y < 0.0 && abs(h.x) < 0.6 && h.z > -0.75 && h.z < -0.2) col = vec3(0.3, 0.38, 0.55);   // yatak/kanepe
+        float depthFade = 1.0 - (-h.z) * 0.35;
+        float lamp = (t == ty && d.y > 0.0) ? smoothstep(0.5, 0.0, length(h.xz - vec2(0.0, -0.5))) : 0.0;
+        vec3 lit = col * (0.55 + 0.45 * depthFade) * vec3(1.0, 0.9, 0.72) + vec3(1.0, 0.92, 0.75) * lamp * 1.2;
+        vec3 dark = col * 0.05 + vec3(0.01, 0.015, 0.02);
+        vec3 c = mix(dark, lit, on);
+        // perde (yanlarda) ve camdan yansıyan gökyüzü
+        float curtain = (r > 0.3 && uPort < 0.5) ? smoothstep(0.62, 0.7, abs(p.x)) : 0.0;
+        c = mix(c, mix(vec3(0.05, 0.08, 0.06), vec3(0.55, 0.62, 0.48), on), curtain * 0.9);
+        float fres = 0.18 + 0.25 * pow(1.0 - abs(normalize(vCam - vPos).z), 3.0);
+        c = mix(c, uSky, fres * (1.0 - on * 0.6));
+        gl_FragColor = vec4(c, 1.0);
+        #include <colorspace_fragment>
+      }`
+  });
+  return m;
+}
 
 // Tanılama günlüğü: cihazda görülen render hataları (Ayarlar > Tanılama)
 export function diagLog(msg) {
@@ -69,7 +114,7 @@ export function createScene(canvas) {
   // Fiziksel gökyüzü (Preetham) + ondan üretilen yansıma ortamı; gece yıldızlar
   const sky = new Sky(); sky.scale.setScalar(4500); scene.add(sky);
   const SU = sky.material.uniforms;
-  SU.rayleigh.value = 1.8; SU.mieCoefficient.value = 0.008; SU.mieDirectionalG.value = 0.86;
+  SU.rayleigh.value = 1.2; SU.mieCoefficient.value = 0.004; SU.mieDirectionalG.value = 0.82; if (SU.turbidity) SU.turbidity.value = 2.2;
   // Not: three.js sisi (scene.fog) bazı iPhone GPU'larında ışıklı yüzeyleri simsiyah yapıyor (cihazda ölçüldü).
   // Bu yüzden sahnede sis yok; uzaklık pusu, ufuk halkası ve limanın renk karışımıyla veriliyor. fogObj yalnız renk/mesafe tutar.
   const fogObj = new THREE.Fog(0xb9cbd8, 300, 2600); scene.fog = null;
@@ -208,7 +253,7 @@ export function createScene(canvas) {
     const mesh = new THREE.Mesh(g, m); mesh.position.y = height / 2 - 25; mesh.renderOrder = -0.5; mesh.frustumCulled = false; scene.add(mesh);
     hazeMats.push(m); return mesh;
   }
-  hazeRing(1750, 320, 0.95);
+  // (ufuk pusu halkası kaldırıldı: okyanus kendi sisini çiziyor, gökyüzü berrak kalsın)
 
   // ---------- Uzaktaki liman: Port Azaleasan (ufukta, ~2 km) ----------
   // Varsayılan kamera bakış yönünde (kıç-sancak omzu) uzakta durur.
@@ -428,7 +473,9 @@ export function createScene(canvas) {
   }
   // Kıç köşk (yaşam mahalli + köprüüstü)
   const white = rusty(0xf2f4f5, 0.32, false, 'paint', 2, 1, 0, 'super');
-  let nameBoard = null;
+  let nameBoard = null, flagMesh = null;
+  const imoPlate = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.26), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  imoPlate.position.set(0, DECK + 1.92, 11.975); imoPlate.rotation.y = Math.PI; ship.add(imoPlate);
   const steelM = texMat('metal', 0x9aa5ad, 3, 2);
   const lv1 = new THREE.Mesh(new THREE.BoxGeometry(5.2, 2.1, 6.8), white); lv1.position.set(0, DECK + 1.05, 15.4); ship.add(lv1);
   const lv2 = new THREE.Mesh(new THREE.BoxGeometry(4.8, 2.0, 5.2), white); lv2.position.set(0, DECK + 3.1, 15.6); ship.add(lv2);
@@ -449,7 +496,7 @@ export function createScene(canvas) {
   const brRoof = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.12, 3.8), steelM); brRoof.position.set(0, DECK + 5.95, 14.5); ship.add(brRoof);
   // Eğik köprüüstü camları ve üstünde güneşlik
   {
-    const glass = new THREE.MeshStandardMaterial({ color: 0x1a2530, roughness: 0.08, metalness: 0.6, envMapIntensity: 1.4 });
+    const glass = roomWindowMat(0.43, 0.36, 2.6);
     const front = new THREE.Mesh(new THREE.BoxGeometry(4.9, 1.0, 0.1), white); front.position.set(0, DECK + 4.55, 12.95); ship.add(front);
     for (let i = 0; i < 5; i++) {
       const pane = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.72), glass); pane.position.set(-1.92 + i * 0.96, DECK + 5.32, 12.9); pane.rotation.set(0.22, Math.PI, 0, 'YXZ'); ship.add(pane);
@@ -522,25 +569,21 @@ export function createScene(canvas) {
     const hook = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.35, 0.18), mat(0xb0302a)); hook.position.set(tip.x, hookY - 0.15, tip.z); ship.add(hook); hooks.push(hook);
     const winchB = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.7, 12), mat(0xb0302a)); winchB.rotation.z = Math.PI / 2; winchB.position.set(pz < 0 ? 0.8 : -1.3, DECK + 0.35, pz + Math.sign(-pz) * 0.8); ship.add(winchB);
   }
-  // Usturmaça lastikleri (bordaya asılı)
-  const tyreM = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.95 });
-  for (const z of [-9, -3, 3, 9, 13]) for (const sx of [-1, 1]) {
-    const t = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.14, 8, 16), tyreM);
-    t.position.set(sx * (halfBreadth(z, DECK - 0.75) + 0.1), DECK - 0.75, z); t.rotation.y = Math.PI / 2; ship.add(t);
-  }
+  // (Usturmaça lastikleri kaldırıldı: bu tip kosterlerde bordada lastik olmaz)
   // Kapılar (makine dairesi / kuzine)
   for (const x of [-1.6, 1.6]) {
     const d = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.6), mat(0x55626c)); d.position.set(x, DECK + 0.8, 11.985); d.rotation.y = Math.PI; ship.add(d);
   }
   // Pencereler: jeneratör açıkken yanar
-  const winMat = new THREE.MeshStandardMaterial({ color: 0x1c2833, emissive: 0xffc861, emissiveIntensity: 0, roughness: 0.3 });
+  const winMat = roomWindowMat(0.3, 0.225, 2.2);
+  Object.defineProperty(winMat, 'emissiveIntensity', { set(v) { roomLit.value = Math.min(1, v / 1.4); }, get() { return roomLit.value; } });
   const addWin = (x, y, z, ry = 0) => { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.45), winMat); w.position.set(x, y, z); w.rotation.y = ry; ship.add(w); };
   const frameM = mat(0x8c969e);
   const addFrame = (x, y, z, ry, w, h) => { const f = new THREE.Mesh(new THREE.PlaneGeometry(w, h), frameM); f.position.set(x, y, z); f.rotation.y = ry; f.translateZ(-0.005); ship.add(f); };
   for (const x of [-1.6, -0.55, 0.55, 1.6]) { addFrame(x, DECK + 3.3, 12.99, Math.PI, 0.72, 0.57); addWin(x, DECK + 3.3, 12.982, Math.PI); }
   for (const x of [-0.6, 0.6]) { addFrame(x, DECK + 1.5, 11.99, Math.PI, 0.72, 0.57); addWin(x, DECK + 1.5, 11.982, Math.PI); }
   // Yan bordalarda çerçeveli lomboz (alt kat) ve pencere (üst kat)
-  const portM = new THREE.MeshStandardMaterial({ color: 0x1c2833, emissive: 0xffc861, emissiveIntensity: 0, roughness: 0.2 });
+  const portM = roomWindowMat(0.19, 0.19, 2.0, true); const portSet = { emissiveIntensity: 0 };
   for (const z of [13.4, 14.9, 16.4, 17.9]) for (const sx of [-1, 1]) {
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.04, 6, 18), frameM); rim.position.set(sx * 2.62, DECK + 1.3, z); rim.rotation.y = Math.PI / 2; ship.add(rim);
     const g = new THREE.Mesh(new THREE.CircleGeometry(0.19, 18), portM); g.position.set(sx * 2.61, DECK + 1.3, z); g.rotation.y = sx * Math.PI / 2; ship.add(g);
@@ -552,11 +595,11 @@ export function createScene(canvas) {
     const stairM = mat(0xdfe3e6);
     const stair = (x, y0, y1, z0, z1) => {
       const n = Math.round((y1 - y0) / 0.25);
-      for (let i = 1; i < n; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.04, 0.22), stairM); st.position.set(x, y0 + (y1 - y0) * i / n, z0 + (z1 - z0) * i / n); ship.add(st); }
+      for (let i = 1; i < n; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.04, Math.min(0.22, Math.abs(z1 - z0) / n * 1.4 + 0.06)), stairM); st.position.set(x, y0 + (y1 - y0) * i / n, z0 + (z1 - z0) * i / n); ship.add(st); }
       for (const dx of [-0.32, 0.32]) bar(new THREE.Vector3(x + dx, y0, z0), new THREE.Vector3(x + dx, y1, z1), 0.03, railM);
       for (const dx of [-0.32, 0.32]) bar(new THREE.Vector3(x + dx, y0 + 0.8, z0), new THREE.Vector3(x + dx, y1 + 0.8, z1), 0.02, railM);
     };
-    for (const sx of [-1, 1]) { stair(sx * 2.4, DECK, DECK + 2.17, 10.2, 11.9); stair(sx * 2.25, DECK + 2.17, DECK + 4.17, 11.2, 12.85); }
+    for (const sx of [-1, 1]) { stair(sx * 2.4, DECK, DECK + 2.17, 10.2, 11.9); stair(sx * 2.25, DECK + 2.17, DECK + 4.17, 12.05, 12.9); }
   }
   // Can simitleri (turuncu) trabzanlarda
   {
@@ -595,7 +638,7 @@ export function createScene(canvas) {
     const hal = new THREE.LineBasicMaterial({ color: 0x333333 });
     for (const sx of [-1, 1]) ship.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(sx * 1.35, DECK + 8.1, 14.4), new THREE.Vector3(sx * 2.2, DECK + 6.0, 13.0)]), hal));
     ship.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, DECK + 8.9, 14.4), new THREE.Vector3(0, DECK + 2.8, 19.5)]), hal));
-    const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.4), new THREE.MeshStandardMaterial({ color: 0xd21f2b, side: THREE.DoubleSide, roughness: 0.8 }));
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.5), new THREE.MeshBasicMaterial({ color: 0xd21f2b, side: THREE.DoubleSide })); flagMesh = flag;
     flag.position.set(0, DECK + 3.0, 19.8); flag.rotation.y = Math.PI / 2; ship.add(flag);
     bar(new THREE.Vector3(0, topY(19.6), 19.6), new THREE.Vector3(0, DECK + 3.3, 19.6), 0.025, antM);
   }
@@ -654,8 +697,8 @@ export function createScene(canvas) {
   const sternMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
   { const pl = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.9), sternMat); pl.position.set(0, DECK - 0.2, Z_STERN + 0.02); ship.add(pl); }
   let nameShown = '';
-  function setName(name) {
-    if (name === nameShown) return; nameShown = name;
+  function setName(name, flag = 'TR', imo = '', lang = 'tr') {
+    const key = name + flag + imo + lang; if (key === nameShown) return; nameShown = key;
     const c = document.createElement('canvas'); c.width = 512; c.height = 88;
     const x = c.getContext('2d'); x.fillStyle = '#e9eef3'; x.font = '700 58px -apple-system, Inter, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.fillText(String(name).toLocaleUpperCase('tr-TR'), 256, 46);
@@ -664,9 +707,18 @@ export function createScene(canvas) {
     const c2 = document.createElement('canvas'); c2.width = 512; c2.height = 144;
     const y2 = c2.getContext('2d'); y2.fillStyle = '#e9eef3'; y2.textAlign = 'center'; y2.textBaseline = 'middle';
     y2.font = '700 56px -apple-system, Inter, sans-serif'; y2.fillText(String(name).toLocaleUpperCase('tr-TR'), 256, 46);
-    y2.font = '600 34px -apple-system, Inter, sans-serif'; y2.fillText('İSTANBUL', 256, 110);
+    y2.font = '600 30px -apple-system, Inter, sans-serif'; y2.fillText(countryName(flag, lang).toLocaleUpperCase(lang === 'tr' ? 'tr-TR' : 'en'), 256, 100);
+    y2.font = '600 22px -apple-system, Inter, sans-serif'; y2.fillText(imo ? 'IMO ' + imo : '', 256, 132);
     const t2 = new THREE.CanvasTexture(c2); t2.colorSpace = THREE.SRGBColorSpace;
     if (sternMat.map) sternMat.map.dispose(); sternMat.map = t2; sternMat.needsUpdate = true;
+    // bayrak (seçilen ülke) ve köşk önündeki IMO levhası
+    { const fc = document.createElement('canvas'); fc.width = 192; fc.height = 128; const fx = fc.getContext('2d');
+      fx.fillStyle = '#8a8a8a'; fx.fillRect(0, 0, 192, 128); fx.textAlign = 'center'; fx.textBaseline = 'middle'; fx.font = '150px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+      fx.save(); fx.translate(96, 70); fx.scale(1.35, 1.0); fx.fillText(flagEmoji(flag), 0, 0); fx.restore();
+      const ft = new THREE.CanvasTexture(fc); ft.colorSpace = THREE.SRGBColorSpace; flagMesh.material.map = ft; flagMesh.material.color.set(0xffffff); flagMesh.material.needsUpdate = true; }
+    { const ic = document.createElement('canvas'); ic.width = 256; ic.height = 48; const ix = ic.getContext('2d'); ix.fillStyle = '#f2f4f5'; ix.fillRect(0, 0, 256, 48); ix.fillStyle = '#1b2a3a';
+      ix.font = '700 30px -apple-system, Inter, sans-serif'; ix.textAlign = 'center'; ix.textBaseline = 'middle'; ix.fillText(imo ? 'IMO ' + imo : '', 128, 26);
+      const it = new THREE.CanvasTexture(ic); it.colorSpace = THREE.SRGBColorSpace; imoPlate.material.map = it; imoPlate.material.needsUpdate = true; }
     if (nameBoard) {
       const g = nameBoard.ctx; g.clearRect(0, 0, 512, 64); g.fillStyle = '#1b2a3a'; g.fillRect(0, 0, 512, 64);
       g.fillStyle = '#f2f4f5'; g.font = '700 40px -apple-system, Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -678,7 +730,7 @@ export function createScene(canvas) {
 
   // Baca dumanı (jeneratör)
   const smoke = [];
-  const smokeMat = new THREE.MeshStandardMaterial({ color: 0x9aa3a9, transparent: true, opacity: 0.0, roughness: 1, depthWrite: false });
+  const smokeMat = new THREE.MeshBasicMaterial({ color: 0x8a9298, transparent: true, opacity: 0.0, depthWrite: false });
   for (let i = 0; i < 8; i++) { const p = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), smokeMat.clone()); p.userData.t = i / 8; ship.add(p); smoke.push(p); }
 
   // ---------- İş görselleri ----------
@@ -823,7 +875,7 @@ export function createScene(canvas) {
   }
   function setGfx(q) {
     gfx = ['high', 'mid', 'low'].includes(q) ? q : 'high';
-    applyGfx(ship); applyGfx(sea); applyGfx(farSea);
+    applyGfx(ship); applyGfx(sea); applyGfx(farSea); applyGfx(port);
     for (const [k, L] of Object.entries(LOC)) if (k !== 'deck') applyGfx(L.scene);
     diagLog('gfx ' + gfx);
   }
@@ -834,6 +886,21 @@ export function createScene(canvas) {
     idle: IDLE, work: WORK, spots: SPOTS
   };
   const LOC = { deck: deckLoc };
+  // Odaların pencereleri için canlı dış görünüm: güverte sahnesi köprüüstü camından (ileri) ve kamara lombozundan (yana) çizilir
+  const viewRT = { front: new THREE.WebGLRenderTarget(512, 160, { type: THREE.HalfFloatType }), side: new THREE.WebGLRenderTarget(256, 256, { type: THREE.HalfFloatType }) };
+  VIEWS.front.value = viewRT.front.texture; VIEWS.side.value = viewRT.side.texture;
+  const vcam = { front: new THREE.PerspectiveCamera(62, 512 / 160, 1.2, 6000), side: new THREE.PerspectiveCamera(55, 1, 0.6, 6000) };
+  const _vp = new THREE.Vector3(), _vt = new THREE.Vector3();
+  let viewT = -9;
+  function renderViews(t, which) {
+    ship.updateMatrixWorld(true);
+    const set = (k, p, q) => { _vp.set(...p).applyMatrix4(ship.matrixWorld); _vt.set(...q).applyMatrix4(ship.matrixWorld); vcam[k].position.copy(_vp); vcam[k].lookAt(_vt); vcam[k].updateMatrixWorld(); };
+    set('front', [0, DECK + 5.25, 12.6], [0, DECK + 2.2, -40]);
+    set('side', [2.95, DECK + 1.3, 15.4], [60, DECK - 2, 15.4]);
+    const sv = flagMesh ? flagMesh.visible : true;
+    for (const k of which) { renderer.setRenderTarget(viewRT[k]); renderer.render(scene, vcam[k]); }
+    renderer.setRenderTarget(null);
+  }
   let interiorsBuilt = false;
   function ensureInteriors(cargo) {
     if (interiorsBuilt) return; interiorsBuilt = true;
@@ -892,7 +959,7 @@ export function createScene(canvas) {
   function setState(s, opts = {}) {
     lastState = DBG_WX ? { ...s, weather: DBG_WX } : s;
     ensureInteriors(s.cargo);
-    setName(s.ship || '');
+    setName(s.ship || '', s.flag || 'TR', s.imo || '', s.lang || 'tr');
     lightsOn = s.gen === 'on';
     mood = s.phase === 'night' ? 'night' : s.phase === 'evening' ? 'dusk' : 'day';
     const running = new Set(s.jobs.map(j => j.id));
@@ -999,14 +1066,15 @@ export function createScene(canvas) {
       rain.visible = rainU.uRain.value > 0.02; rain.position.set(cam.target.x, 0, cam.target.z);
       domeMat.opacity = Math.min(0.97, ovc * 1.05); domeMat.color.copy(DOME_COL[mood === 'dusk' ? 'dusk' : mood === 'night' ? 'night' : 'day']);
       tmp.bot.lerp(domeMat.color, ovc * 0.85); fogObj.color.lerp(tmp.bot, Math.min(1, dt * 2));
+      roomSky.value.copy(fogObj.color);
       fogObj.near = 300 - ovc * 200; fogObj.far = 2600 - ovc * 1800 - rk * 300;
       for (const hm of hazeMats) hm.color.copy(fogObj.color);
       { const nk = mood === 'night' ? 0.25 : mood === 'dusk' ? 0.65 : 1, sk2 = (1 - ovc * 0.7) * nk;
         liteU.uSunDir.value.copy(sk.dir).normalize();
         liteU.uSun.value.setRGB(0.45 * sk2, (mood === 'dusk' ? 0.33 : 0.43) * sk2, (mood === 'dusk' ? 0.24 : 0.4) * sk2);
         const na = mood === 'night' ? 0.35 : 1; liteU.uAmb.value.setRGB((0.5 * nk + 0.03) * na, (0.52 * nk + 0.04) * na, (0.55 * nk + 0.07) * na); liteU.uSky.value.setRGB(0.12 * nk, 0.13 * nk, 0.15 * nk); }
-      const pk = Math.min(0.92, 0.55 + ovc * 0.4);
-      for (const p of portTint) p.m.color.copy(p.base).lerp(fogObj.color, pk);
+      const pk = Math.min(0.85, 0.3 + ovc * 0.45);
+      port.traverse(o => { if (o.isMesh && o.userData.mat0 && o.material !== o.userData.mat0 && o.material.color) o.material.color.copy(o.userData.mat0.color).lerp(fogObj.color, pk); });
       hemi.intensity += (sk.hemi * (1 + ovc * 0.35) * envComp - hemi.intensity) * dt * 2; sun.intensity += (sk.sun * (1 - ovc * 0.78) - sun.intensity) * dt * 2;
       moon.intensity += ((mood === 'night' ? 0.35 : 0) - moon.intensity) * dt * 2;
       bounce.intensity += ((mood === 'night' ? 0.05 : mood === 'dusk' ? 0.25 : 0.45) * envComp - bounce.intensity) * dt * 2;
@@ -1014,7 +1082,7 @@ export function createScene(canvas) {
       const dark = mood === 'night' ? 1 : mood === 'dusk' ? 0.55 : 0;
       stars.material.opacity += ((mood === 'night' ? 0.9 * (1 - ovc) : 0) - stars.material.opacity) * dt * 1.5;
       for (const n of seaNormals) { n.offset.x += dt * 0.006; n.offset.y += dt * 0.004; }
-      winMat.emissiveIntensity = lightK * (0.8 + dark * 2.2); portM.emissiveIntensity = winMat.emissiveIntensity;
+      winMat.emissiveIntensity = lightK * (0.8 + dark * 2.2); portSet.emissiveIntensity = 0;
       deckLamp.material.opacity = lightK * dark * 0.25;
       mastLight.material.color.setScalar(0.4 + lightK * 0.6);
       portLights.material.opacity = Math.min(1, 0.15 + dark * 1.4);
@@ -1027,6 +1095,11 @@ export function createScene(canvas) {
       if (props.fish.visible) props.line.rotation.z = Math.sin(t * 1.3) * 0.02;
       for (const l of navLights) l.visible = mood !== 'day' || lightK > 0.5;
     } else if (L.update) {
+      if (t - viewT > 1.2 && ['bridge', 'captain', 'cabins', 'mess'].includes(active)) {
+        viewT = t;
+        ccSky.update(t, cam.target.clone().set(0, 0, 0)); ocean.update(t, _vt.set(0, 0, 0), LT, ccFog, weather === 'rain');
+        renderViews(t, active === 'bridge' ? ['front'] : ['side']);
+      }
       renderer.toneMappingExposure = 1.0;
       const busy = Object.values(crew).some(g => g.userData.loc === active && g.userData.mode === 'job');
       L.update(t, lastState, lightK, dt, busy);

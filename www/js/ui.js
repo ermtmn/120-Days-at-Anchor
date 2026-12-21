@@ -6,8 +6,9 @@ import { STR, defaultLang } from './i18n.js';
 import { icon } from './icons.js';
 import { createScene, diagRead, diagClear } from './scene.js';
 import * as Audio from './audio.js';
+import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.20.1 (3D prototip)';
+const VERSION = '0.21.0 (3D prototip)';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -22,7 +23,7 @@ let tab = 'deck';
 let sheet = null;            // { type: 'event'|'job', id }
 let confirmRestart = false;
 let prefs = loadPrefs();
-let form = { captain: '', gender: 'm', ship: '' };
+let form = { captain: '', gender: 'm', ship: '', flag: defaultFlag() };
 let scene = null, built = false, toastTimer = 0, lastPhase = null;
 const T = () => STR[lang];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -335,7 +336,7 @@ function headerHtml() {
     const p = S.crew[id], [name] = t.crew[id];
     return `<div class="cf ${p.onboard ? '' : 'gone'}" data-c="${id}"><div class="av">${ring(p.onboard ? p.trust : 0)}<b>${name[0]}</b></div><span class="nm">${name}</span></div>`;
   }).join('');
-  return `<div class="hrow"><div class="ship">${esc(S.ship)}<small>${t.anchorage}</small></div>
+  return `<div class="hrow"><div class="ship">${flagEmoji(S.flag || 'TR')} ${esc(mvName(S.ship))}<small>IMO ${S.imo || ''} · ${t.anchorage}</small></div>
       <div class="daypill">${icon(S.weather === 'rain' ? 'rain' : S.weather === 'cloudy' ? 'cloud' : night ? 'moon' : 'sun')}${S.day}<span>/120</span></div></div>
 `;
 }
@@ -515,19 +516,21 @@ function introView() {
     <div class="field"><label>${t.captainName}</label><input id="cap" maxlength="20" value="${esc(form.captain)}" autocomplete="off" autocapitalize="words" enterkeyhint="next"></div>
     <div class="field"><label>${t.gender}</label><div class="gender">
       <button data-g="m" class="${form.gender === 'm' ? 'on' : ''}">${t.male}</button><button data-g="f" class="${form.gender === 'f' ? 'on' : ''}">${t.female}</button></div></div>
-    <div class="field"><label>${t.shipName}</label><input id="ship" maxlength="20" placeholder="${t.shipPh}" value="${esc(form.ship)}" autocomplete="off" autocapitalize="words" enterkeyhint="go"></div>
+    <div class="field"><label>${t.shipName}</label><div class="mvin"><span>MV</span><input id="ship" maxlength="20" placeholder="${t.shipPh}" value="${esc(form.ship)}" autocomplete="off" autocapitalize="words" enterkeyhint="go"></div></div>
+    <div class="field"><label>${t.flagLabel}</label><div class="flagsel"><select id="flag">${sortedCountries(lang).map(o => `<option value="${o.c}" ${o.c === form.flag ? 'selected' : ''}>${flagEmoji(o.c)}  ${esc(o.n)}</option>`).join('')}</select></div></div>
     <div class="grow1"></div>
     <button class="cta" id="go">${t.start}</button>
     ${saved && saved.phase !== 'end' ? `<button class="cta ghost" id="cont">${t.cont}</button>` : ''}
     <p class="note">${t.proto}</p></div>`;
   const cap = $('#cap'), ship = $('#ship');
   cap.oninput = () => form.captain = cap.value; ship.oninput = () => form.ship = ship.value;
+  $('#flag').onchange = e => { form.flag = e.target.value; haptic(); };
   ship.onkeydown = e => { if (e.key === 'Enter') ship.blur(); };
   app.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { lang = b.dataset.l; render(); });
   app.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { form.gender = b.dataset.g; haptic(); render(); });
   $('#go').onclick = () => {
     haptic('medium'); cancelAllNotifs();
-    S = E.newGame({ captain: form.captain.trim() || (lang === 'tr' ? 'Kaptan' : 'Captain'), gender: form.gender, ship: form.ship.trim() || 'Lodos', lang, now: now() });
+    S = E.newGame({ captain: form.captain.trim() || (lang === 'tr' ? 'Kaptan' : 'Captain'), gender: form.gender, ship: form.ship.trim() || 'Lodos', flag: form.flag, lang, now: now() });
     tab = 'deck'; sheet = null; render();
   };
   const c = $('#cont');
@@ -540,7 +543,7 @@ function endView() {
   const t = T(), e = S.ending, [title, text] = t.end[e.kind];
   app.className = 'full';
   app.innerHTML = `<div class="intro"><div class="grow1"></div><div class="pane">
-    <h2>${title}</h2><div class="sub">${t.journal} · ${esc(S.captain)} · ${esc(S.ship)}</div><p>${text}</p>
+    <h2>${title}</h2><div class="sub">${t.journal} · ${esc(S.captain)} · ${esc(mvName(S.ship))}</div><p>${text}</p>
     <div class="stat"><span>${t.survived}</span><b>${e.day}</b></div>
     <div class="stat"><span>${t.avgTrust}</span><b>${e.trust}</b></div>
     <div class="stat"><span>${t.crewLeft}</span><b>${e.crew} / 5</b></div></div>

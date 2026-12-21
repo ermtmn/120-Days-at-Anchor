@@ -74,6 +74,23 @@ function shipDetails(g, w, d, h, wallCol, { door = true, gB = g, gL = g, gR = g 
   gR.add(cyl(0.03, 0.06, M(0x222222), w / 2 - 0.16, 0.74, d / 2 - 0.5, 8), box(0.04, 0.18, 0.12, steel, w / 2 - 0.08, 0.55, d / 2 - 0.5));
 }
 
+// ---------- Dış görünüm (pencereler) ----------
+// scene.js güverte sahnesini pencere yönünden küçük bir hedefe çizer; burada o doku güverte pozlamasıyla gösterilir.
+export const VIEWS = { front: { value: null }, side: { value: null }, exp: { value: 0.42 } };
+function viewMat(which, over = null) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uTex: VIEWS[which], uExp: VIEWS.exp, uOver: { value: over } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform sampler2D uTex; uniform sampler2D uOver; uniform float uExp; varying vec2 vUv;
+      vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
+      void main(){ vec3 c = aces(texture2D(uTex, vUv).rgb * uExp * 1.6);
+        ${over ? 'vec4 o = texture2D(uOver, vUv); c = mix(c, o.rgb, o.a);' : ''}
+        gl_FragColor = vec4(c, 1.0);
+        #include <colorspace_fragment>
+      }`
+  });
+}
+
 // ---------- Gerçekçi yapı taşları ----------
 const PT = (c, rx = 1, ry = 1, o = {}) => texMat('paint', c, rx, ry, { metalness: 0.25, ...o });
 const MT = (c, rx = 1, ry = 1, o = {}) => texMat('metal', c, rx, ry, { metalness: 0.6, ...o });
@@ -117,7 +134,7 @@ function porthole(g, x, y, z, r, ry = 0, curtain = null) {
   const grp = new THREE.Group(); grp.position.set(x, y, z); grp.rotation.y = ry; g.add(grp);
   const brass = M(0xb08a4a, { metalness: 0.85, roughness: 0.35 });
   const rim = new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.16, 10, 28), brass); grp.add(rim);
-  const gl = new THREE.Mesh(new THREE.CircleGeometry(r, 28), new THREE.MeshBasicMaterial({ color: 0x8fb4cf })); gl.position.z = -0.01; grp.add(gl);
+  const gl = new THREE.Mesh(new THREE.CircleGeometry(r, 28), viewMat('side')); gl.position.z = -0.01; grp.add(gl);
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, b = box(0.03, 0.03, 0.04, brass, Math.cos(a) * r * 1.25, Math.sin(a) * r * 1.25, 0); grp.add(b); }
   if (curtain) for (const sx of [-1, 1]) { const c = box(r * 0.75, r * 2.8, 0.03, texMat('cloth', curtain, 1, 2), sx * r * 1.35, -r * 0.2, 0.05); grp.add(c); }
   return grp;
@@ -222,19 +239,15 @@ function bridge() {
   };
   const drops = Array.from({ length: 70 }, () => ({ x: Math.random() * 512, y: Math.random() * 128, v: 6 + Math.random() * 20, r: 1 + Math.random() * 2.2 }));
   let viewKey = '', lastDraw = 0;
+  // Manzara artık canlı (güverte sahnesinden); bu tuval yalnızca camdaki yağmur damlalarını çizer (saydam katman)
   function drawView(wx, mood, t) {
-    const p = PAL[mood][wx];
-    const gr = x.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, p[0]); gr.addColorStop(0.55, p[1]); gr.addColorStop(0.56, p[2]); gr.addColorStop(1, p[3]);
-    x.fillStyle = gr; x.fillRect(0, 0, 512, 128);
-    if (mood !== 'night' && wx !== 'rain') { x.fillStyle = 'rgba(120,130,140,0.55)'; x.fillRect(380, 62, 90, 9); x.fillRect(395, 54, 6, 8); x.fillRect(430, 50, 4, 12); } // uzakta liman
-    if (mood === 'night' && wx !== 'rain') { x.fillStyle = '#ffd98a'; for (let i = 0; i < 9; i++) x.fillRect(382 + i * 10, 66, 2, 2); }
-    x.fillStyle = '#0e1a24'; x.beginPath(); x.moveTo(200, 128); x.lineTo(256, 84); x.lineTo(312, 128); x.fill(); // pruva silüeti
+    x.clearRect(0, 0, 512, 128);
     if (wx === 'rain') {
-      x.fillStyle = 'rgba(255,255,255,0.08)'; x.fillRect(0, 0, 512, 128);
+      x.fillStyle = 'rgba(200,210,220,0.10)'; x.fillRect(0, 0, 512, 128);
       for (const d of drops) {
         const y = (d.y + t * d.v) % 140 - 6;
-        x.strokeStyle = 'rgba(220,232,240,0.35)'; x.lineWidth = d.r * 0.6; x.beginPath(); x.moveTo(d.x, y - d.r * 4); x.lineTo(d.x, y); x.stroke();
-        x.fillStyle = 'rgba(235,242,248,0.55)'; x.beginPath(); x.arc(d.x, y, d.r, 0, 7); x.fill();
+        x.strokeStyle = 'rgba(220,232,240,0.45)'; x.lineWidth = d.r * 0.6; x.beginPath(); x.moveTo(d.x, y - d.r * 4); x.lineTo(d.x, y); x.stroke();
+        x.fillStyle = 'rgba(235,242,248,0.65)'; x.beginPath(); x.arc(d.x, y, d.r, 0, 7); x.fill();
       }
     }
     view.needsUpdate = true;
@@ -245,9 +258,9 @@ function bridge() {
   const mah = WD(0x7a3f22, 2, 1, { roughness: 0.55 }), mahDark = WD(0x4e2614, 1, 1, { roughness: 0.6 });
   const holes = []; for (let i = 0; i < 6; i++) holes.push([-W / 2 + 0.5 + i * ((W - 1.0) / 5), 1.2, 0.62, 0.58, 0.14]);
   const fw = windowWall(W, H, holes, mah); fw.position.set(0, 0, -D / 2 - 0.02); g.add(fw);
-  const vplane = new THREE.Mesh(new THREE.PlaneGeometry(W, 0.9), new THREE.MeshBasicMaterial({ map: view })); vplane.position.set(0, 1.2, -D / 2 - 0.06); g.add(vplane);
+  const vplane = new THREE.Mesh(new THREE.PlaneGeometry(W, 0.9), viewMat('front', view)); vplane.position.set(0, 1.2, -D / 2 - 0.06); g.add(vplane);
   for (const [cx, cy] of holes) { const fr = new THREE.Mesh(new THREE.ShapeGeometry(rrect(0.7, 0.66, 0.17)), M(0x2a1a10, { roughness: 0.5 })); fr.position.set(cx, cy, -D / 2 + 0.051); fr.scale.set(1, 1, 1); g.add(fr);
-    const inner = new THREE.Mesh(new THREE.ShapeGeometry(rrect(0.6, 0.56, 0.13)), new THREE.MeshBasicMaterial({ map: view })); inner.position.set(cx, cy, -D / 2 + 0.053); g.add(inner);
+    const inner = new THREE.Mesh(new THREE.ShapeGeometry(rrect(0.6, 0.56, 0.13)), viewMat('front', view)); inner.position.set(cx, cy, -D / 2 + 0.053); g.add(inner);
     const uvs = inner.geometry.attributes.uv, pos = inner.geometry.attributes.position; for (let i = 0; i < uvs.count; i++) uvs.setXY(i, (pos.getX(i) + cx + W / 2) / W, (pos.getY(i) + cy - 0.75) / 0.9); }
   // pencere altı maun pervaz + ahşap tezgâh
   g.add(box(W - 0.1, 0.06, 0.32, mahDark, 0, 0.86, -D / 2 + 0.2), box(W - 0.1, 0.84, 0.05, mah, 0, 0.42, -D / 2 + 0.06));

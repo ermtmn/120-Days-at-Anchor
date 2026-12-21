@@ -1,6 +1,7 @@
 // 120 Days at Anchor — oyun motoru (DOM'dan bağımsız, test edilebilir)
 // Akış: gündüz (olaylar + gerçek zamanlı işler) → "Günü bitir" → akşam payı → gece olayı → yeni gün
 import { CARDS, CARD_BY_ID } from './cards.js';
+import { makeIMO, bareName } from './countries.js';
 import { JOBS } from './jobs.js';
 
 export const CREW = ['riza', 'hamdi', 'yasar', 'levan', 'deniz'];
@@ -183,12 +184,15 @@ export function migrate(s) {
   if (!s.pantry) initPantry(s, s.res.f);
   if (!s.quests) rollQuests(s);
   if (!s.weather) s.weather = 'clear';
+  if (!s.flag) s.flag = 'TR';
+  if (!s.imo) { let q = (s.seed || 1) >>> 0; s.imo = makeIMO(() => ((q = (q * 1664525 + 1013904223) >>> 0) / 4294967296)); }
+  s.ship = bareName(s.ship || '') || 'Lodos';
   return s;
 }
 
-export function newGame({ captain, gender, ship, lang, seed, now = Date.now() }) {
+export function newGame({ captain, gender, ship, flag = 'TR', lang, seed, now = Date.now() }) {
   const s = {
-    v: 2, lang, captain, gender, ship,
+    v: 2, lang, captain, gender, ship: bareName(ship) || 'Lodos', flag,
     seed: (seed ?? now) >>> 0,
     day: 1, phase: 'day', gen: 'off',
     res: { f: 62, w: 52, u: 75, c: 40, h: 80 },
@@ -198,6 +202,7 @@ export function newGame({ captain, gender, ship, lang, seed, now = Date.now() })
   for (const id of CREW) s.crew[id] = { trust: 55, morale: 60, health: 90, onboard: true };
   initPantry(s, s.res.f);
   s.cargo = CARGOS[Math.floor(rng(s) * CARGOS.length)];
+  s.imo = makeIMO(() => rng(s));
   startDay(s, null, [], ['c_gen_fail']);   // 1. gün: jeneratör durmuş olarak başlar
   return s;
 }

@@ -4,7 +4,7 @@ export const STR = {
     title: 'Demirde',
     subtitle: 'Hacizli gemide 120 gün hayatta kal',
     captainName: 'Kaptanın adı', gender: 'Cinsiyet', male: 'Erkek', female: 'Kadın',
-    shipName: 'Geminin adı', shipPh: 'örn. Lodos', start: 'Komutayı al', cont: 'Devam et', newGame: 'Yeni oyun',
+    flagLabel: 'Bayrak (gemi kaydı)', shipName: 'Geminin adı', shipPh: 'örn. Lodos', start: 'Komutayı al', cont: 'Devam et', newGame: 'Yeni oyun',
     day: 'Gün', of: '/', proto: 'Prototip: 10 gün',
     res: { f: 'Yiyecek', w: 'Su', u: 'Yakıt', c: 'Nakit', h: 'Gövde', m: 'Moral' },
     crew: {
@@ -127,7 +127,7 @@ export const STR = {
     title: '120 Days at Anchor',
     subtitle: 'Survive 120 days on an arrested ship',
     captainName: 'Captain\'s name', gender: 'Gender', male: 'Male', female: 'Female',
-    shipName: 'Ship\'s name', shipPh: 'e.g. Lodos', start: 'Take command', cont: 'Continue', newGame: 'New game',
+    flagLabel: 'Flag (ship registry)', shipName: 'Ship\'s name', shipPh: 'e.g. Lodos', start: 'Take command', cont: 'Continue', newGame: 'New game',
     day: 'Day', of: '/', proto: 'Prototype: 10 days',
     res: { f: 'Food', w: 'Water', u: 'Fuel', c: 'Cash', h: 'Hull', m: 'Morale' },
     crew: {
