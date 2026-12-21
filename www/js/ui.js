@@ -7,7 +7,7 @@ import { icon } from './icons.js';
 import { createScene, diagRead, diagClear } from './scene.js';
 import * as Audio from './audio.js';
 
-const VERSION = '0.19.0 (3D prototip)';
+const VERSION = '0.20.0 (3D prototip)';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -95,8 +95,9 @@ function build() {
   $('#cv').addEventListener('sceneready', () => { const l = $('#loading'); if (l) { l.classList.add('gone'); setTimeout(() => l.remove(), 500); } }, { once: true });
   scene = createScene($('#cv'));
   // 0.17: siyah ekranın asıl nedeni (sis) giderildi; eski geçici seçimi bir kez Yüksek'e döndür
-  if (prefs.gfxV !== 2) { prefs.gfx = 'high'; prefs.gfxV = 2; savePrefs(); }
-  if (prefs.gfx && prefs.gfx !== 'high') scene.setGfx(prefs.gfx);
+  // 0.20: Yüksek artık kendi ışık hesabımızla (her cihazda çalışır); eski seçim bir kez Yüksek'e döner
+  if (prefs.gfxV !== 3) { prefs.gfx = 'high'; prefs.gfxV = 3; savePrefs(); }
+  scene.setGfx(prefs.gfx || 'high');
   try { window.__dbg = { scene, get S() { return S; } }; } catch (e) {}
   built = true;
   $('#endday').onclick = () => {

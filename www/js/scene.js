@@ -6,6 +6,7 @@ import { buildInteriors, initRoomEnv } from './interiors.js';
 import { RoomEnvironment } from '../vendor/addons/RoomEnvironment.js';
 import { texMat, enableShadows } from './tex.js';
 import { Sky } from '../vendor/addons/Sky.js';
+import { createSkyLayers, createOcean } from './cc_env.js';
 import { hullBand, halfBreadth, topY, deckShape, sheerLine, KEEL, Z_STERN, Z_BOW } from './hull.js';
 
 const FACE_CAM = -2.6;          // kameraya dönük bakış
@@ -101,7 +102,7 @@ export function createScene(canvas) {
   const stars = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(
     Array.from({ length: 900 }, () => { const v = new THREE.Vector3().randomDirection(); v.y = Math.abs(v.y) * 0.9 + 0.05; return v.normalize().multiplyScalar(3800).toArray(); }).flat(), 3)),
     new THREE.PointsMaterial({ color: 0xffffff, size: 6, sizeAttenuation: true, transparent: true, opacity: 0, fog: false, depthWrite: false }));
-  scene.add(stars);
+  scene.add(stars); stars.visible = false;   // yerine Catch & Capital yıldızları (cc_env)
   let skyMood = null, NOENV = false;
   function applySky(m) {
     if (skyMood === m) return; skyMood = m;
@@ -207,7 +208,7 @@ export function createScene(canvas) {
     const mesh = new THREE.Mesh(g, m); mesh.position.y = height / 2 - 25; mesh.renderOrder = -0.5; mesh.frustumCulled = false; scene.add(mesh);
     hazeMats.push(m); return mesh;
   }
-  hazeRing(650, 140, 0.32); hazeRing(1750, 320, 0.95);
+  hazeRing(1750, 320, 0.95);
 
   // ---------- Uzaktaki liman: Port Azaleasan (ufukta, ~2 km) ----------
   // Varsayılan kamera bakış yönünde (kıç-sancak omzu) uzakta durur.
@@ -367,7 +368,7 @@ export function createScene(canvas) {
           gl_FragColor = vec4(vec3(1.0) * uLight, min(1.0, a * 1.25));
         }`
     });
-    const foam = new THREE.Mesh(g, fm); foam.renderOrder = 2; foam.frustumCulled = false; scene.add(foam);
+    const foam = new THREE.Mesh(g, fm); foam.renderOrder = 2; foam.frustumCulled = false; scene.add(foam); foam.visible = false; // okyanus kendi köpüğünü çiziyor
   }
   // Gövde: su altı (kırmızı, dip ve ayna dahil), su hattı şeridi (kırmızı), borda (yeşil, pas akıntılı)
   const redPaint = texMat('paint', 0x9a2a22, 1, 1, { metalness: 0.25 });
@@ -716,6 +717,18 @@ export function createScene(canvas) {
   enableShadows(ship);
   applySky('day');
 
+  // ---------- Catch & Capital gökyüzü ve okyanusu ----------
+  sea.visible = false; farSea.visible = false;
+  const ccSky = createSkyLayers(scene, renderer, sky);
+  const waterN = new THREE.TextureLoader().load('tex/water_n.jpg'); waterN.wrapS = waterN.wrapT = THREE.RepeatWrapping;
+  const ocean = createOcean(scene, ccSky, waterN, { grid: 130, size: 800 });
+  ocean.setWaves(2, 0.6);
+  ocean.setHulls([{ x: 0, z: -0.75, head: Math.PI, L: 41.8, beam: 6.3, foam: 1 }]);
+  // Işık durumu (ruh hâli + hava) yumuşak geçişle; gökyüzü katmanlarına ve okyanusa verilir
+  const LT = { sun: new THREE.Vector3(-0.5, 0.62, 0.42).normalize(), day: 1, dusk: 0, night: 0, storm: 0 };
+  const ccFog = { color: new THREE.Color(0x9fb6c6), density: 0.0011 };
+  let ccSetT = 0;
+
   // Cihaz öz-testi: yansıma ortamı (PMREM) ve gölge haritası bu GPU'da gerçekten çalışıyor mu?
   // Çalışmıyorsa yüzeyler kararır (koyu boyalar simsiyah görünür). O zaman ortam yerine ışıklar güçlenir,
   // gölgeler kapanır. Sonuçlar Ayarlar > Tanılama'ya yazılır.
@@ -729,9 +742,11 @@ export function createScene(canvas) {
   // yerleşik ışık hesabı belirli yüzeyleri karartıyor). Işık değerleri her karede ruh hâline göre güncellenir.
   const liteU = { uSunDir: { value: new THREE.Vector3(-0.5, 0.62, 0.42).normalize() }, uSun: { value: new THREE.Color(0.45, 0.43, 0.4) },
     uAmb: { value: new THREE.Color(0.5, 0.52, 0.55) }, uSky: { value: new THREE.Color(0.12, 0.13, 0.15) } };
-  function liteMat(base, flat) {
+  function liteMat(base, flat, orig = null) {
     const m = new THREE.MeshBasicMaterial({ ...base, toneMapped: false, color: flat ? new THREE.Color(0x0f3a57) : base.color });
+    const ob = orig && orig.onBeforeCompile, ok = orig && orig.customProgramCacheKey ? orig.customProgramCacheKey() : '';
     m.onBeforeCompile = sh => {
+      if (ob) ob(sh);
       Object.assign(sh.uniforms, liteU);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWN;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWN = normalize(mat3(modelMatrix) * normal);');
@@ -740,15 +755,15 @@ export function createScene(canvas) {
         outgoingLight *= uAmb + uSun * max(dot(wn, uSunDir), 0.0) + uSky * (0.5 + 0.5 * wn.y);
         #include <opaque_fragment>`);
     };
-    m.customProgramCacheKey = () => 'lite' + (flat ? 'f' : '');
+    m.customProgramCacheKey = () => 'lite' + (flat ? 'f' : '') + ok;
     return m;
   }
   function convMat(m, q, flat = false) {
-    if (q === 'high') return m;
     const key = m.uuid + q + (flat ? 'f' : ''); if (convCache.has(key)) return convCache.get(key);
     const base = { color: m.color, map: m.map, side: m.side, transparent: m.transparent, opacity: m.opacity, vertexColors: m.vertexColors };
-    const c = q === 'mid'
-      ? liteMat(base, flat)
+    // high: kendi ışık hesabı + pas/kir/ıslaklık gölgelendiricisi; mid: kendi ışık hesabı, sade; low: önceden hesaplanmış ışık
+    const c = q === 'high' ? liteMat(base, flat, flat ? null : m)
+      : q === 'mid' ? liteMat(base, flat)
       : new THREE.MeshBasicMaterial({ ...base, vertexColors: !flat, toneMapped: false, color: flat ? new THREE.Color(0x0d3550) : m.color });
     convCache.set(key, c); return c;
   }
@@ -795,7 +810,6 @@ export function createScene(canvas) {
   }
   function setGfx(q) {
     gfx = ['high', 'mid', 'low'].includes(q) ? q : 'high';
-    if (gfx === 'high') freshGeometry();
     applyGfx(ship); applyGfx(sea); applyGfx(farSea);
     for (const [k, L] of Object.entries(LOC)) if (k !== 'deck') applyGfx(L.scene);
     diagLog('gfx ' + gfx);
@@ -941,17 +955,26 @@ export function createScene(canvas) {
     lightK += ((lightsOn ? 1 : 0) - lightK) * Math.min(1, dt * 2.5);
     if (active === 'deck') {
       // Dalgalar
-      const sg = sea.geometry, pa = sg.attributes.position.array;
-      for (let i = 0; i < pa.length; i += 3) {
-        const x = seaBase[i], z = seaBase[i + 2];
-        pa[i + 1] = Math.sin(x * 0.07 + t * 0.9) * 0.35 + Math.cos(z * 0.09 + t * 0.7) * 0.3 + Math.sin((x + z) * 0.15 + t * 1.6) * 0.12;
+      // Okyanus ve gökyüzü (Catch & Capital): hedef ışık durumuna yumuşak geçiş
+      {
+        const mk = mood === 'dusk' ? 'dusk' : mood === 'night' ? 'night' : 'day';
+        const tg = { day: mk === 'day' ? 1 : mk === 'dusk' ? 0.3 : 0, dusk: mk === 'dusk' ? 1 : 0, night: mk === 'night' ? 1 : 0, storm: weather === 'rain' ? 0.6 : weather === 'cloudy' ? 0.3 : 0 };
+        const kk = Math.min(1, dt * 0.8); let ch = 0;
+        for (const key of ['day', 'dusk', 'night', 'storm']) { const d = tg[key] - LT[key]; if (Math.abs(d) > 0.002) { LT[key] += d * kk; ch = 1; } }
+        LT.sun.lerp(SKY[mk].dir.clone().normalize(), kk).normalize();
+        ccFog.color.copy(fogObj.color); ccFog.density = 0.0011 * (1 + LT.storm * 2.2 + (weather === 'rain' ? 1.2 : 0));
+        if (ch && t - ccSetT > 0.4 || !ccSetT) { ccSetT = t || 0.01; ccSky.set(LT); }
+        ccSky.update(t, cam.target);
+        ocean.update(t, cam.target, LT, ccFog, weather === 'rain');
       }
-      sg.attributes.position.needsUpdate = true;
-      if (gfx !== 'low') sg.computeVertexNormals();
       foamU.uT.value = t;
       foamU.uLight.value += ((mood === 'night' ? 0.16 : mood === 'dusk' ? 0.62 : 1) - foamU.uLight.value) * Math.min(1, dt * 2);
       wetU.value += ((DBG_WET ?? wetTarget) - wetU.value) * Math.min(1, dt * 0.6);
-      ship.rotation.z = Math.sin(t * 0.5) * 0.012; ship.rotation.x = Math.sin(t * 0.37) * 0.006; ship.position.y = Math.sin(t * 0.6) * 0.08;
+      { // gemi dalgaların üstünde: baş/kıç/iskele/sancak yüksekliklerinden yükseklik, baş-kıç ve yalpa (yumuşatılmış)
+        const yb = ocean.surf(0, -18, t), ys = ocean.surf(0, 17, t), yp = ocean.surf(-3, 0, t), yr = ocean.surf(3, 0, t);
+        const ty = (yb + ys + yp + yr) / 4 * 0.6, tpx = Math.atan2(yb - ys, 35) * 0.5, trz = Math.atan2(yr - yp, 6) * 0.35;
+        ship.position.y += (ty - ship.position.y) * Math.min(1, dt * 2); ship.rotation.x += (tpx - ship.rotation.x) * Math.min(1, dt * 2); ship.rotation.z += (trz - ship.rotation.z) * Math.min(1, dt * 2);
+      }
       const sk = SKY[mood === 'dusk' ? 'dusk' : mood === 'night' ? 'night' : 'day'];
       applySky(mood === 'dusk' ? 'dusk' : mood === 'night' ? 'night' : 'day');
       tmp.bot.setHex(sk.fog);
@@ -967,7 +990,7 @@ export function createScene(canvas) {
       { const nk = mood === 'night' ? 0.25 : mood === 'dusk' ? 0.65 : 1, sk2 = (1 - ovc * 0.7) * nk;
         liteU.uSunDir.value.copy(sk.dir).normalize();
         liteU.uSun.value.setRGB(0.45 * sk2, (mood === 'dusk' ? 0.33 : 0.43) * sk2, (mood === 'dusk' ? 0.24 : 0.4) * sk2);
-        liteU.uAmb.value.setRGB(0.5 * nk + 0.05, 0.52 * nk + 0.06, 0.55 * nk + 0.09); liteU.uSky.value.setRGB(0.12 * nk, 0.13 * nk, 0.15 * nk); }
+        const na = mood === 'night' ? 0.35 : 1; liteU.uAmb.value.setRGB((0.5 * nk + 0.03) * na, (0.52 * nk + 0.04) * na, (0.55 * nk + 0.07) * na); liteU.uSky.value.setRGB(0.12 * nk, 0.13 * nk, 0.15 * nk); }
       const pk = Math.min(0.92, 0.55 + ovc * 0.4);
       for (const p of portTint) p.m.color.copy(p.base).lerp(fogObj.color, pk);
       hemi.intensity += (sk.hemi * (1 + ovc * 0.35) * envComp - hemi.intensity) * dt * 2; sun.intensity += (sk.sun * (1 - ovc * 0.78) - sun.intensity) * dt * 2;

@@ -15,3 +15,7 @@ Karakter dosyaları `tools/extract_crew.mjs` ile Catch & Capital deposundan çı
 ## Mürettebat portreleri
 
 `www/img/crew/*.jpg` — proje sahibinin yapay zekâ ile ürettiği ve sağladığı görsellerden kırpılmıştır (gerçek kişiler değildir).
+
+## Gökyüzü ve okyanus
+
+`www/js/cc_env.js` — bulut kubbesi, ay, yıldızlar, güneş halesi ve Gerstner okyanusu, proje sahibinin kendi oyunu Catch & Capital kaynak kodundan uyarlanmıştır.
