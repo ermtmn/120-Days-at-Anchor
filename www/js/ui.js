@@ -7,7 +7,7 @@ import { icon } from './icons.js';
 import { createScene } from './scene.js';
 import * as Audio from './audio.js';
 
-const VERSION = '0.4.0 (3D prototip)';
+const VERSION = '0.5.0 (3D prototip)';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -23,7 +23,7 @@ let sheet = null;            // { type: 'event'|'job', id }
 let confirmRestart = false;
 let prefs = loadPrefs();
 let form = { captain: '', gender: 'm', ship: '' };
-let scene = null, built = false, toastTimer = 0;
+let scene = null, built = false, toastTimer = 0, lastPhase = null;
 const T = () => STR[lang];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = sel => app.querySelector(sel);
@@ -78,7 +78,7 @@ function render() {
   $('#tabc').style.display = onDeck ? 'none' : '';
   const low = Math.min(...E.RES.map(k => S.res[k])), trust = E.avgTrust(S);
   Audio.setMood({ night: S.phase === 'night' ? 1 : S.phase === 'evening' ? 0.6 : 0, tension: Math.max(0.15, Math.min(1, (40 - low) / 30 + (50 - trust) / 40)) });
-  if (onDeck) { scene.resume(); scene.resize(); scene.setState(S, { wave: S.events.map(id => CARD_BY_ID[id].speaker) }); renderSheet(); }
+  if (onDeck) { scene.resume(); scene.resize(); scene.setState(S, { wave: S.events.map(id => CARD_BY_ID[id].speaker) }); renderLocbar(); renderSheet(); }
   else { scene.pause(); $('#tabc').innerHTML = { crew: crewView, hold: holdView, log: logView, settings: settingsView }[tab](); bindTab(); }
   bindTabbar();
 }
@@ -87,24 +87,44 @@ function build() {
   app.className = '';
   app.innerHTML = `<header id="hdr" class="hdr"></header>
     <section class="main game">
-      <div id="world"><canvas id="cv"></canvas><div id="marks"></div>
+      <div id="world"><canvas id="cv"></canvas><div id="marks"></div><nav id="locbar" class="locbar"></nav>
         <button id="endday" class="endday"></button><div id="sheet"></div><div id="toast" class="toast"></div></div>
       <div id="tabc" class="tabc scroll"></div>
     </section><nav id="tabbar" class="tabbar"></nav>`;
   scene = createScene($('#cv'));
   built = true;
   $('#endday').onclick = () => {
-    if (!E.canEndDay(S)) { haptic(); $('#marks').classList.add('pulse'); setTimeout(() => $('#marks')?.classList.remove('pulse'), 900); return; }
+    if (!E.canEndDay(S)) {
+      // Bekleyen ilk olayın bölümüne git ve kartı aç
+      haptic(); const id = S.events[0]; goLoc(eventLoc(CARD_BY_ID[id])); sheet = { type: 'event', id }; renderSheet(); return;
+    }
     haptic('medium'); sheet = null; E.endDay(S); render();
   };
   requestAnimationFrame(loop);
 }
-function destroy() { if (scene) scene.dispose(); scene = null; built = false; }
+function destroy() { if (scene) scene.dispose(); scene = null; built = false; lastPhase = null; }
 
-// Konuşmacı → sahnedeki yer
+// Konuşmacı → sahnedeki yer ve bölüm
+const LOCS = ['deck', 'bridge', 'captain', 'cabins', 'mess', 'engine', 'hold'];
+const LOC_ICON = { deck: 'deck', bridge: 'wheel', captain: 'cap', cabins: 'bed', mess: 'bowl', engine: 'gear', hold: 'hold' };
+const JOB_LOC = { gen: ['engine', 'gen'], fish: ['deck', 'stern'], rain: ['deck', 'hatch'] };
 function anchorKey(speaker) {
   if (E.CREW.includes(speaker)) return speaker;
-  return { agent: 'bridge', radio: 'bridge', captain: 'bridge', deck: 'hatch' }[speaker] || 'bridge';
+  return { agent: 'radio', radio: 'radio', captain: 'desk', deck: 'hatch' }[speaker] || 'radio';
+}
+function eventLoc(c) {
+  if (E.CREW.includes(c.speaker)) return scene.locOfCrew(c.speaker);
+  return { agent: 'bridge', radio: 'bridge', captain: 'captain', deck: 'deck' }[c.speaker] || 'bridge';
+}
+function goLoc(k) { if (scene.location === k) return; scene.setLocation(k); $('#marks').innerHTML = ''; renderLocbar(); }
+function renderLocbar() {
+  const bar = $('#locbar'); if (!bar || !S) return;
+  const t = T(), cur = scene.location;
+  const evAt = new Set(S.phase === 'day' ? S.events.map(id => eventLoc(CARD_BY_ID[id])) : []);
+  for (const j of S.jobs) evAt.add('job:' + JOB_LOC[j.id][0]);
+  bar.innerHTML = LOCS.map(k => `<button data-loc="${k}" class="${k === cur ? 'on' : ''}">${icon(LOC_ICON[k])}<span>${t.locs[k]}</span>${evAt.has(k) ? '<i class="dot2">!</i>' : evAt.has('job:' + k) ? '<i class="dot3"></i>' : ''}</button>`).join('');
+  bar.querySelectorAll('[data-loc]').forEach(b => b.onclick = () => { haptic(); sheet = null; goLoc(b.dataset.loc); renderSheet(); });
+  bar.querySelector('.on')?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
 }
 
 // ---------- Döngü: işaretler + sayaçlar ----------
@@ -131,15 +151,16 @@ function drawMarks(t) {
   if (S.phase === 'day') {
     for (const id of S.events) {
       const c = CARD_BY_ID[id];
-      items.push({ key: 'ev-' + id, html: '!', cls: 'mk ev', at: scene.anchorOf(anchorKey(c.speaker)), data: `data-ev="${id}"` });
+      if (eventLoc(c) !== scene.location) continue;
+      items.push({ key: 'ev-' + id, html: '!', cls: 'mk ev', at: anchorKey(c.speaker), data: `data-ev="${id}"` });
     }
     for (const id of JOB_IDS) {
       const st = E.jobState(S, id);
-      if (st === 'unavailable' || st === 'nocrew') continue;
+      if (st === 'unavailable' || st === 'nocrew' || JOB_LOC[id][0] !== scene.location) continue;
       const run = S.jobs.find(j => j.id === id);
       const label = run ? fmt(E.remaining(run, t)) : st === 'doneToday' ? '✓' : '';
       items.push({ key: 'job-' + id, html: `${icon(JOBS[id].icon)}${label ? `<span>${label}</span>` : ''}`,
-        cls: `mk job ${st}`, at: scene.anchorOf(JOBS[id].loc), data: `data-job="${id}"` });
+        cls: `mk job ${st}`, at: JOB_LOC[id][1], data: `data-job="${id}"` });
     }
   }
   // Var olan düğümleri koru, yalnızca konum ve metni güncelle (dokunma kaybolmasın)
@@ -155,7 +176,8 @@ function drawMarks(t) {
       if (el.className !== it.cls) el.className = it.cls;
       if (el.innerHTML !== it.html) el.innerHTML = it.html;
     }
-    const p = scene.project(it.at);
+    const p = scene.anchorOf(it.at);
+    if (!p) { el.style.visibility = 'hidden'; continue; }
     el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
     el.style.visibility = p.behind ? 'hidden' : '';
   }
@@ -179,6 +201,8 @@ function toast(msg) {
 function renderSheet() {
   const box = $('#sheet'), t = T();
   let html = '';
+  // Evre değişince ilgili bölüme geç: akşam salon, gece kamaralar, sabah güverte
+  if (S.phase !== lastPhase) { lastPhase = S.phase; goLoc({ evening: 'mess', night: 'cabins', day: 'deck' }[S.phase] || 'deck'); }
   if (S.phase === 'evening') html = eveningSheet();
   else if (S.phase === 'night') html = cardSheet(CARD_BY_ID[S.nightCard], true);
   else if (!S.report.seen) html = reportSheet();

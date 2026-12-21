@@ -223,3 +223,18 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
   background: rgba(16, 30, 44, .94); border: 1px solid var(--ok); color: #bff0d5; padding: 10px 16px; border-radius: 14px; font-weight: 700; font-size: 14px;
   white-space: nowrap; box-shadow: 0 8px 20px rgba(0,0,0,.4); }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- Bölüm şeridi (gemi içi geçiş) ---------- */
+.locbar { position: absolute; left: 0; right: 0; top: 8px; display: flex; gap: 6px; padding: 0 10px; overflow-x: auto;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch; z-index: 2; }
+.locbar::-webkit-scrollbar { display: none; }
+.locbar button { position: relative; flex-shrink: 0; display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 9px;
+  border-radius: 18px; background: rgba(12, 24, 36, .82); border: 1px solid var(--line); color: #b9cad8; font-size: 13px; font-weight: 600;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.locbar button .ic { width: 18px; height: 18px; }
+.locbar button.on { background: var(--brass); color: #1d1406; border-color: var(--brass); }
+.locbar .dot2 { position: absolute; top: -4px; right: -3px; width: 17px; height: 17px; border-radius: 50%; background: var(--brass); color: #1d1406;
+  font-style: normal; font-weight: 900; font-size: 11px; display: grid; place-items: center; box-shadow: 0 0 0 2px var(--bg); }
+.locbar button.on .dot2 { background: #1d1406; color: var(--brass); }
+.locbar .dot3 { position: absolute; top: -2px; right: 0; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 2px var(--bg); }
+.toast { top: 54px; }

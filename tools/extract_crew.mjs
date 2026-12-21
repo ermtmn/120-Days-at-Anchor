@@ -16,7 +16,7 @@ for (const [who, id] of Object.entries(BODIES)) {
   fs.writeFileSync(path.join(out, `${who}.glb`), buf);
   console.log(who, id, (buf.length / 1024).toFixed(0) + ' KB');
 }
-const CLIPS = ['stand', 'stand2', 'walk', 'talk', 'wave', 'haul', 'netcheck', 'fishidle', 'point', 'smoke', 'lookout', 'happy'];
+const CLIPS = ['stand', 'stand2', 'walk', 'talk', 'wave', 'haul', 'netcheck', 'fishidle', 'point', 'smoke', 'lookout', 'happy', 'lie', 'sit2', 'tea'];
 const A = ctx.window.CC_ANIM, anim = { bones: A.bones, clips: {} };
 for (const k of CLIPS) if (A.clips[k]) anim.clips[k] = A.clips[k];
 fs.writeFileSync(path.join(out, 'anims.json'), JSON.stringify(anim));

@@ -56,7 +56,8 @@ export const STR = {
     state: { busy: 'Şu an başka bir işte', doneToday: 'Bugün yapıldı', unavailable: 'Şu an gerekmiyor', nocrew: 'Gemide değil' },
     accident: n => `${n} acele ederken yaralandı.`,
     endDay: 'Günü bitir', eventsWaiting: n => `${n} olay bekliyor`, ok: 'Tamam',
-    notifTitle: '120 Days at Anchor'
+    notifTitle: '120 Days at Anchor',
+    locs: { deck: 'Güverte', bridge: 'Köprüüstü', captain: 'Kaptan kamarası', cabins: 'Kamaralar', mess: 'Salon', engine: 'Makine', hold: 'Ambar' }
   },
   en: {
     title: '120 Days at Anchor',
@@ -114,7 +115,8 @@ export const STR = {
     state: { busy: 'Busy with another job', doneToday: 'Done today', unavailable: 'Not needed now', nocrew: 'Not aboard' },
     accident: n => `${n} got hurt while rushing.`,
     endDay: 'End the day', eventsWaiting: n => `${n} events waiting`, ok: 'OK',
-    notifTitle: '120 Days at Anchor'
+    notifTitle: '120 Days at Anchor',
+    locs: { deck: 'Deck', bridge: 'Bridge', captain: 'Captain\'s cabin', cabins: 'Cabins', mess: 'Mess', engine: 'Engine', hold: 'Hold' }
   }
 };
 

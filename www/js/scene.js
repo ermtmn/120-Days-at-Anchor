@@ -2,6 +2,7 @@
 // Gemi z ekseni boyunca uzanır: pruva -z (ekranın üstü), kıç +z (kameraya yakın).
 import * as THREE from 'three';
 import { createCrew } from './crew3d.js';
+import { buildInteriors } from './interiors.js';
 
 const FACE_CAM = -2.6;          // kameraya dönük bakış
 const JOB_FACE = { gen: 0, fish: -Math.PI / 2, rain: -Math.PI / 2 };
@@ -46,9 +47,9 @@ export function createScene(canvas) {
   renderer.toneMappingExposure = 1.05;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 600);
-  const target = new THREE.Vector3(0.2, 3.0, 8.0);
-  let camDist = 30, camYaw = Math.PI + 0.55, camPitch = 0.66;
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 5000);
+  const target = new THREE.Vector3(0.2, 3.6, 8.0);
+  let camDist = 30, camYaw = Math.PI + 0.55, camPitch = 0.34;
 
   // Gökyüzü: dikey renk geçişli büyük küre
   const skyMat = new THREE.ShaderMaterial({
@@ -57,9 +58,9 @@ export function createScene(canvas) {
     vertexShader: 'varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
     fragmentShader: 'uniform vec3 top; uniform vec3 bot; varying float h; void main(){ gl_FragColor = vec4(mix(bot, top, clamp(h*2.2,0.0,1.0)),1.0); }'
   });
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 12), skyMat);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 24, 12), skyMat);
   scene.add(sky);
-  scene.fog = new THREE.Fog(0xd9e4ea, 90, 330);
+  scene.fog = new THREE.Fog(0xd9e4ea, 260, 1700);
 
   const hemi = new THREE.HemisphereLight(0xdfefff, 0x2a3a48, 1.1);
   const sun = new THREE.DirectionalLight(0xfff1dc, 2.2);
@@ -73,28 +74,42 @@ export function createScene(canvas) {
   const sea = new THREE.Mesh(seaGeo, seaMat); scene.add(sea);
   const seaBase = seaGeo.attributes.position.array.slice();
 
-  // ---------- Uzaktaki liman: Port Azaleasan ----------
+  // ---------- Uzaktaki liman: Port Azaleasan (ufukta, ~2 km) ----------
+  // Varsayılan kamera bakış yönünde (kıç-sancak omzu) uzakta durur.
+  const PORT_DIR = new THREE.Vector3(0.52, 0, 0.85).normalize(), PORT_DIST = 900;
   const port = new THREE.Group();
-  const bMat = [0xbfc7cc, 0xa7b0b6, 0xd6d0c4, 0x8e9aa3].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }));
-  for (let i = 0; i < 46; i++) {
-    const w = 4 + Math.random() * 8, h = 3 + Math.random() * 14;
-    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 6), bMat[i % 4]);
-    b.position.set(-150 + i * 7 + Math.random() * 3, h / 2, -230 - Math.random() * 20); port.add(b);
+  port.position.copy(PORT_DIR).multiplyScalar(PORT_DIST);
+  port.rotation.y = Math.atan2(PORT_DIR.x, PORT_DIR.z);       // limanın cephesi gemiye dönük
+  const bMat = [0xaab4ba, 0x96a1a8, 0xc4beb2, 0x7d8a93].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1, fog: true }));
+  const landM = new THREE.MeshStandardMaterial({ color: 0x5f6a56, roughness: 1 });
+  const land = new THREE.Mesh(new THREE.BoxGeometry(1400, 8, 160), landM); land.position.set(0, 2, 80); port.add(land);
+  const hill = new THREE.Mesh(new THREE.ConeGeometry(260, 90, 6), landM); hill.position.set(-320, 40, 220); hill.scale.z = 0.4; port.add(hill);
+  const hill2 = hill.clone(); hill2.position.set(260, 30, 240); hill2.scale.set(0.8, 0.7, 0.4); port.add(hill2);
+  for (let i = 0; i < 70; i++) {
+    const w = 10 + Math.random() * 22, h = 8 + Math.random() * (i % 9 === 0 ? 60 : 28);
+    const bld = new THREE.Mesh(new THREE.BoxGeometry(w, h, 14), bMat[i % 4]);
+    bld.position.set(-420 + i * 12 + Math.random() * 6, h / 2 + 4, 30 + Math.random() * 60); port.add(bld);
   }
-  for (let i = 0; i < 4; i++) {   // liman vinçleri
-    const c = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0xc8643b });
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(1, 22, 1), m); leg.position.y = 11; c.add(leg);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 24), m); arm.position.set(0, 22, 6); c.add(arm);
-    c.position.set(-60 + i * 22, 0, -212); port.add(c);
+  const craneM = new THREE.MeshStandardMaterial({ color: 0xc8643b, roughness: 0.9 });
+  for (let i = 0; i < 6; i++) {   // konteyner vinçleri
+    const c = new THREE.Group();
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(3, 55, 3), craneM); leg.position.set(0, 27, 0); c.add(leg);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 70), craneM); arm.position.set(0, 55, -18); c.add(arm);
+    c.position.set(-60 + i * 36, 4, 10); port.add(c);
   }
-  const land = new THREE.Mesh(new THREE.BoxGeometry(520, 3, 60), new THREE.MeshStandardMaterial({ color: 0x6f7a62, roughness: 1 }));
-  land.position.set(0, 0.5, -240); port.add(land);
+  // Mendirek ve deniz feneri
+  const mole = new THREE.Mesh(new THREE.BoxGeometry(260, 5, 10), landM); mole.position.set(240, 2, -30); mole.rotation.y = 0.25; port.add(mole);
+  const lh = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 5, 40, 12), new THREE.MeshStandardMaterial({ color: 0xe9eef3, roughness: 0.8 })); lh.position.set(360, 22, -62); port.add(lh);
+  const lhTop = new THREE.Mesh(new THREE.CylinderGeometry(4, 4, 6, 12), new THREE.MeshStandardMaterial({ color: 0xc0392b })); lhTop.position.set(360, 45, -62); port.add(lhTop);
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(5, 12, 8), new THREE.MeshBasicMaterial({ color: 0xfff1c4, transparent: true, opacity: 0 })); beacon.position.set(360, 50, -62); port.add(beacon);
   const portLights = new THREE.Points(
     new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(
-      Array.from({ length: 150 }, (_, i) => [-160 + Math.random() * 330, 2 + Math.random() * 14, -225 - Math.random() * 10]).flat(), 3)),
-    new THREE.PointsMaterial({ color: 0xffd27a, size: 1.4, sizeAttenuation: true, transparent: true, opacity: 0 }));
+      Array.from({ length: 420 }, () => [-450 + Math.random() * 900, 6 + Math.random() * 40, 20 + Math.random() * 80]).flat(), 3)),
+    new THREE.PointsMaterial({ color: 0xffd27a, size: 3.2, sizeAttenuation: true, transparent: true, opacity: 0, fog: false }));
   port.add(portLights);
   scene.add(port);
+  // Uzak deniz (dalgasız büyük düzlem; yakın dalgalı düzlemin altında)
+  const farSea = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), seaMat); farSea.rotation.x = -Math.PI / 2; farSea.position.y = -0.4; scene.add(farSea);
 
   // ---------- Gemi ----------
   const navLights = [];
@@ -297,21 +312,33 @@ export function createScene(canvas) {
   props.spark = new THREE.PointLight(0x9fd0ff, 0, 6, 2); props.spark.position.set(1.6, DECK + 1.2, 12.3); props.gen.add(props.spark);
   props.gen.visible = false; ship.add(props.gen);
 
+  // ---------- Bölümler: güverte (dış sahne) + gemi içi odalar ----------
+  const deckLoc = {
+    scene, root: ship, cam: { target, dist: 30, yaw: Math.PI + 0.55, pitch: 0.24, yawR: null, pitchR: [0.12, 0.95] },
+    idle: IDLE, work: WORK, spots: SPOTS
+  };
+  const LOC = { deck: deckLoc };
+  let interiorsBuilt = false;
+  function ensureInteriors(cargo) {
+    if (interiorsBuilt) return; interiorsBuilt = true;
+    const ins = buildInteriors(cargo);
+    for (const [k, v] of Object.entries(ins)) { v.root = v.scene.children.find(c => c.isGroup) || v.scene; v.cam.yaw0 = v.cam.yaw; LOC[k] = v; }
+  }
+  let active = 'deck';
+  let cam = deckLoc.cam;
+
   // ---------- Mürettebat ----------
   const crew = {};
   for (const [id, col] of Object.entries(CREW_COLORS)) {
     const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.75, 4, 10), new THREE.MeshStandardMaterial({ color: col, roughness: 0.8 }));
-    body.position.y = 0.72; g.add(body);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10), new THREE.MeshStandardMaterial({ color: 0xe2b48c, roughness: 0.9 }));
-    head.position.y = 1.5; g.add(head);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.12, 12), new THREE.MeshStandardMaterial({ color: id === 'riza' ? 0x223344 : 0x1d2b3a }));
-    cap.position.y = 1.68; g.add(cap);
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.6, 4, 10), new THREE.MeshStandardMaterial({ color: col, roughness: 0.8 }));
+    body.position.y = 0.52; g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), new THREE.MeshStandardMaterial({ color: 0xe2b48c, roughness: 0.9 }));
+    head.position.y = 1.05; g.add(head);
     g.position.copy(IDLE[id]); g.rotation.y = FACE_CAM;
-    g.userData = { target: IDLE[id].clone(), walking: false, phase: Math.random() * 6, face: FACE_CAM, job: null, wave: false, person: null };
+    g.userData = { loc: 'deck', target: IDLE[id].clone(), phase: Math.random() * 6, face: FACE_CAM, mode: 'idle', job: null, person: null, dest: null, path: [] };
     ship.add(g); crew[id] = g;
   }
-  // MakeHuman karakterleri yüklenince kapsüllerin yerini alır
   createCrew(Object.keys(CREW_COLORS)).then(people => {
     for (const [id, person] of Object.entries(people)) {
       const g = crew[id]; if (!g) continue;
@@ -320,124 +347,156 @@ export function createScene(canvas) {
     }
   }).catch(e => console.warn('mürettebat modelleri yüklenemedi', e));
 
+  // Kim nerede: iş → işin yeri; akşam salonda; gece kamarasında; gündüz her biri kendi yerinde
+  const DAY_LOC = { riza: s => s.gen === 'on' ? 'engine' : 'deck', hamdi: () => 'deck', yasar: () => 'mess', levan: () => 'deck', deniz: () => 'bridge' };
+  const JOB_AT = { gen: ['riza', 'engine'], fish: ['levan', 'deck'], rain: ['deniz', 'deck'] };
+  function placeFor(id, s, job) {
+    if (job) {
+      const [, loc] = JOB_AT[job];
+      if (loc === 'deck') return { loc, pos: WORK[{ fish: 'stern', rain: 'hatch' }[job]], face: JOB_FACE[job], mode: 'job' };
+      const L = LOC[loc]; return { loc, pos: L.work[job], face: L.workFace?.[job] ?? Math.PI, mode: 'job' };
+    }
+    if (s.phase === 'night' && LOC.cabins) return { loc: 'cabins', pos: LOC.cabins.beds[id], face: 0, mode: 'sleep' };
+    if (s.phase === 'evening' && LOC.mess) return { loc: 'mess', pos: LOC.mess.seats[id], face: LOC.mess.seats[id].z > 0 ? Math.PI : 0, mode: 'sit' };
+    const loc = DAY_LOC[id](s);
+    if (loc === 'deck' || !LOC[loc]) return { loc: 'deck', pos: IDLE[id], face: FACE_CAM, mode: 'idle' };
+    const L = LOC[loc]; return { loc, pos: L.idle[id] || new THREE.Vector3(0, 0, 0.5), face: L.face?.[id] ?? Math.PI, mode: 'idle' };
+  }
+  function locOfCrew(id) { return crew[id]?.userData.loc || 'deck'; }
+
   // ---------- Durum ----------
-  let mood = 'day', lightsOn = false, lightK = 0, moodK = 0;
+  let mood = 'day', lightsOn = false, lightK = 0, moodK = 0, lastState = null;
   const DAY = { top: new THREE.Color(0x5b8db8), bot: new THREE.Color(0xd9e4ea), sea: new THREE.Color(0x1f4a63), hemi: 1.1, sun: 2.2 };
   const DUSK = { top: new THREE.Color(0x1d2540), bot: new THREE.Color(0xd98b5f), sea: new THREE.Color(0x1a2d40), hemi: 0.55, sun: 0.9 };
   const NIGHT = { top: new THREE.Color(0x050b16), bot: new THREE.Color(0x1a2a3d), sea: new THREE.Color(0x0b1824), hemi: 0.22, sun: 0.12 };
   const tmp = { top: new THREE.Color(), bot: new THREE.Color(), sea: new THREE.Color() };
 
   function setState(s, opts = {}) {
+    lastState = s;
+    ensureInteriors(s.cargo);
     setName(s.ship || '');
     lightsOn = s.gen === 'on';
     mood = s.phase === 'night' ? 'night' : s.phase === 'evening' ? 'dusk' : 'day';
     const running = new Set(s.jobs.map(j => j.id));
-    props.gen.visible = running.has('gen');
+    props.gen.visible = false;
     props.fish.visible = running.has('fish');
     props.rain.visible = running.has('rain') || s.jobsToday.includes('rain');
     props.bucket.visible = s.jobsToday.includes('fish');
-    const jobOf = { gen: ['riza', 'engine'], fish: ['levan', 'stern'], rain: ['deniz', 'hatch'] };
     const busyWho = {};
-    for (const id of running) busyWho[jobOf[id][0]] = id;
+    for (const id of running) busyWho[JOB_AT[id][0]] = id;
     const waving = new Set(opts.wave || []);
     for (const [id, g] of Object.entries(crew)) {
-      const p = s.crew[id];
+      const u = g.userData, p = s.crew[id];
       g.visible = !!p?.onboard;
-      const job = busyWho[id] || null;
-      g.userData.job = job;
-      g.userData.wave = !job && waving.has(id) && s.phase === 'day';
-      const dest = job ? WORK[jobOf[job][1]] : IDLE[id];
-      if (!g.userData.dest || !g.userData.dest.equals(dest)) {
-        g.userData.dest = dest.clone();
-        const path = [];
-        const onSide = p => Math.abs(p.x) > 2.3 && p.z < 8.7;
-        if (onSide(dest) || onSide(g.position)) {
-          const side = onSide(dest) ? Math.sign(dest.x) : Math.sign(g.position.x);
-          if (onSide(g.position)) path.push(new THREE.Vector3(side * 2.65, DECK, 9.0));
-          if (onSide(dest)) { if (!onSide(g.position)) path.push(new THREE.Vector3(side * 2.65, DECK, 9.0)); }
-        }
-        path.push(dest.clone());
-        g.userData.path = path;
-        g.userData.target.copy(path.shift());
+      const job = busyWho[id] || null, pl = placeFor(id, s, job);
+      u.job = job; u.mode = pl.mode; u.face = pl.face;
+      u.wave = pl.mode === 'idle' && waving.has(id) && s.phase === 'day';
+      if (u.loc !== pl.loc) {                       // başka bölüme geçti: oraya ışınla
+        LOC[pl.loc].root.add(g); u.loc = pl.loc;
+        g.position.copy(pl.pos); u.target.copy(pl.pos); u.dest = pl.pos.clone(); u.path = []; g.rotation.y = pl.face;
+        continue;
       }
-      g.userData.face = job ? JOB_FACE[job] : FACE_CAM;
+      if (!u.dest || !u.dest.equals(pl.pos)) {
+        u.dest = pl.pos.clone();
+        const path = [];
+        if (pl.loc === 'deck') {
+          const onSide = q => Math.abs(q.x) > 2.3 && q.z < 8.7;
+          const side = onSide(pl.pos) ? Math.sign(pl.pos.x) : Math.sign(g.position.x);
+          if (onSide(g.position) || onSide(pl.pos)) path.push(new THREE.Vector3(side * 2.65, DECK, 9.0));
+        }
+        path.push(pl.pos.clone());
+        u.path = path; u.target.copy(path.shift());
+      }
     }
   }
 
+  function camFit(c) {
+    const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
+    const k = Math.min(1, Math.max(0.42, (w / h) * 1.15));
+    if (c === deckLoc.cam) { c.distNow = 16 / k; return; }
+    // Odayı ekran genişliğine sığdır (dikey ekranda yatay görüş açısı dar)
+    const hf = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(46) / 2) * (w / h));
+    c.distNow = Math.max(c.dist, (c.fitW / 2 + 0.15) / Math.tan(hf / 2) + 0.6);
+  }
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    // Dikey ekranda gemi sığsın diye uzaklığı en-boy oranına göre ayarla
-    camDist = 16 / Math.min(1, Math.max(0.42, camera.aspect * 1.15));
-    camera.updateProjectionMatrix();
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+    for (const L of Object.values(LOC)) camFit(L.cam);
+  }
+  function setLocation(k) {
+    if (!LOC[k]) return;
+    active = k; cam = LOC[k].cam; camFit(cam);
+    if (k !== 'deck') { cam.yaw = cam.yaw0 ?? 0; cam.pitch = cam.pitch; }
+    camera.fov = k === 'deck' ? 38 : 46; camera.updateProjectionMatrix();
   }
 
   const clock = { last: performance.now() / 1000, elapsedTime: 0, getDelta() { const n = performance.now() / 1000, d = n - this.last; this.last = n; this.elapsedTime += d; return d; } };
-  let running = true, raf = 0, last = 0;
+  let running = true, raf = 0;
   function frame() {
     if (!running) return;
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.05, clock.getDelta()); const t = clock.elapsedTime;
+    const L = LOC[active];
     // Kamera
-    const cx = Math.sin(camYaw) * Math.cos(camPitch), cy = Math.sin(camPitch), cz = Math.cos(camYaw) * Math.cos(camPitch);
-    camera.position.set(target.x + cx * camDist, target.y + cy * camDist, target.z + cz * camDist);
-    camera.lookAt(target);
-    // Dalgalar
-    const pa = seaGeo.attributes.position.array;
-    for (let i = 0; i < pa.length; i += 3) {
-      const x = seaBase[i], z = seaBase[i + 2];
-      pa[i + 1] = Math.sin(x * 0.07 + t * 0.9) * 0.35 + Math.cos(z * 0.09 + t * 0.7) * 0.3 + Math.sin((x + z) * 0.15 + t * 1.6) * 0.12;
-    }
-    seaGeo.attributes.position.needsUpdate = true;
-    seaGeo.computeVertexNormals();
-    // Gemi hafif yalpa
-    ship.rotation.z = Math.sin(t * 0.5) * 0.012; ship.rotation.x = Math.sin(t * 0.37) * 0.006; ship.position.y = Math.sin(t * 0.6) * 0.08;
-    // Işık ve gün saati geçişleri
+    const d = cam.distNow || cam.dist;
+    const cx = Math.sin(cam.yaw) * Math.cos(cam.pitch), cy = Math.sin(cam.pitch), cz = Math.cos(cam.yaw) * Math.cos(cam.pitch);
+    camera.position.set(cam.target.x + cx * d, cam.target.y + cy * d, cam.target.z + cz * d);
+    camera.lookAt(cam.target);
     lightK += ((lightsOn ? 1 : 0) - lightK) * Math.min(1, dt * 2.5);
-    const m = mood === 'night' ? NIGHT : mood === 'dusk' ? DUSK : DAY;
-    moodK = Math.min(1, moodK + dt * 1.5);
-    tmp.top.copy(skyMat.uniforms.top.value).lerp(m.top, dt * 2); skyMat.uniforms.top.value.copy(tmp.top);
-    tmp.bot.copy(skyMat.uniforms.bot.value).lerp(m.bot, dt * 2); skyMat.uniforms.bot.value.copy(tmp.bot);
-    scene.fog.color.copy(tmp.bot);
-    seaMat.color.lerp(m.sea, dt * 2);
-    hemi.intensity += (m.hemi - hemi.intensity) * dt * 2; sun.intensity += (m.sun - sun.intensity) * dt * 2;
-    const dark = 1 - Math.min(1, hemi.intensity / 1.1);
-    winMat.emissiveIntensity = lightK * (0.8 + dark * 2.2);
-    deckLamp.intensity = lightK * (2 + dark * 30);
-    mastLight.material.color.setScalar(0.4 + lightK * 0.6);
-    portLights.material.opacity = Math.min(1, dark * 1.4);
-    // Duman
-    for (const p of smoke) {
-      p.userData.t = (p.userData.t + dt * 0.25) % 1; const k = p.userData.t;
-      p.position.set(Math.sin(k * 5 + t) * 0.3 + k * 1.5, DECK + 6.8 + k * 5, 17.4 + k * 2);
-      p.scale.setScalar(0.5 + k * 1.6); p.material.opacity = lightK * 0.35 * (1 - k);
+    if (active === 'deck') {
+      // Dalgalar
+      const pa = seaGeo.attributes.position.array;
+      for (let i = 0; i < pa.length; i += 3) {
+        const x = seaBase[i], z = seaBase[i + 2];
+        pa[i + 1] = Math.sin(x * 0.07 + t * 0.9) * 0.35 + Math.cos(z * 0.09 + t * 0.7) * 0.3 + Math.sin((x + z) * 0.15 + t * 1.6) * 0.12;
+      }
+      seaGeo.attributes.position.needsUpdate = true;
+      seaGeo.computeVertexNormals();
+      ship.rotation.z = Math.sin(t * 0.5) * 0.012; ship.rotation.x = Math.sin(t * 0.37) * 0.006; ship.position.y = Math.sin(t * 0.6) * 0.08;
+      const m = mood === 'night' ? NIGHT : mood === 'dusk' ? DUSK : DAY;
+      tmp.top.copy(skyMat.uniforms.top.value).lerp(m.top, dt * 2); skyMat.uniforms.top.value.copy(tmp.top);
+      tmp.bot.copy(skyMat.uniforms.bot.value).lerp(m.bot, dt * 2); skyMat.uniforms.bot.value.copy(tmp.bot);
+      scene.fog.color.copy(tmp.bot);
+      seaMat.color.lerp(m.sea, dt * 2);
+      hemi.intensity += (m.hemi - hemi.intensity) * dt * 2; sun.intensity += (m.sun - sun.intensity) * dt * 2;
+      const dark = 1 - Math.min(1, hemi.intensity / 1.1);
+      winMat.emissiveIntensity = lightK * (0.8 + dark * 2.2);
+      deckLamp.intensity = lightK * (2 + dark * 30);
+      mastLight.material.color.setScalar(0.4 + lightK * 0.6);
+      portLights.material.opacity = Math.min(1, 0.15 + dark * 1.4);
+      beacon.material.opacity = (Math.sin(t * 2.4) > 0.6 ? 1 : 0.05) * (0.4 + dark);
+      for (const p of smoke) {
+        p.userData.t = (p.userData.t + dt * 0.25) % 1; const k = p.userData.t;
+        p.position.set(Math.sin(k * 5 + t) * 0.3 + k * 1.5, DECK + 6.8 + k * 5, 17.4 + k * 2);
+        p.scale.setScalar(0.5 + k * 1.6); p.material.opacity = lightK * 0.35 * (1 - k);
+      }
+      if (props.fish.visible) props.line.rotation.z = Math.sin(t * 1.3) * 0.02;
+      for (const l of navLights) l.visible = mood !== 'day' || lightK > 0.5;
+    } else if (L.update) {
+      const busy = Object.values(crew).some(g => g.userData.loc === active && g.userData.mode === 'job');
+      L.update(t, lastState, lightK, dt, busy);
     }
-    props.spark.intensity = props.gen.visible ? (Math.random() < 0.3 ? 6 : 0) : 0;
-    if (props.fish.visible) props.line.rotation.z = Math.sin(t * 1.3) * 0.02;
-    // Mürettebat: yürüyüş, yön ve hareket kaydı
+    // Mürettebat (yalnız bu bölümdekiler)
     for (const [id, g] of Object.entries(crew)) {
-      const u = g.userData;
-      if (u.path && u.path.length && g.position.distanceTo(u.target) < 0.06) u.target.copy(u.path.shift());
-      const d = u.target.clone().sub(g.position); d.y = 0;
-      const dist = d.length();
+      const u = g.userData; if (u.loc !== active) continue;
+      if (u.path.length && g.position.distanceTo(u.target) < 0.06) u.target.copy(u.path.shift());
+      const dv = u.target.clone().sub(g.position); dv.y = 0;
+      const dist = dv.length();
       let clip;
       if (dist > 0.05) {
-        const step = Math.min(dist, dt * 1.5);
-        g.position.addScaledVector(d.normalize(), step);
-        turnTo(g, Math.atan2(d.x, d.z), dt * 8);
+        g.position.addScaledVector(dv.normalize(), Math.min(dist, dt * 1.5));
+        turnTo(g, Math.atan2(dv.x, dv.z), dt * 8);
         clip = 'walk';
-        g.children[0].position.y = 0.72 + Math.abs(Math.sin(t * 9)) * 0.06;
       } else {
+        g.position.y = u.target.y;
         turnTo(g, u.face, dt * 4);
-        clip = u.job ? JOB_CLIP[u.job] : u.wave ? 'wave' : IDLE_CLIP[id];
-        g.children[0].position.y = 0.72 + Math.sin(t * 1.5 + u.phase) * 0.015;
+        clip = u.mode === 'job' ? JOB_CLIP[u.job] : u.mode === 'sleep' ? 'lie' : u.mode === 'sit' ? (id === 'yasar' ? 'tea' : 'sit2') : u.wave ? 'wave' : IDLE_CLIP[id];
       }
       if (u.person && g.visible) { u.person.setClip(clip, clip === 'walk' ? 1.25 : 1); u.person.update(t); }
     }
-    for (const l of navLights) l.visible = mood !== 'day' || lightK > 0.5;
-    renderer.render(scene, camera);
+    renderer.render(L.scene, camera);
   }
 
   function turnTo(g, a, k) {
@@ -445,24 +504,25 @@ export function createScene(canvas) {
     g.rotation.y += d * Math.min(1, k);
   }
 
-  // Ekran koordinatı (işaretler için)
+  // Ekran koordinatı (işaretler için). key: mürettebat id'si ya da bölümün bir noktası
   const v = new THREE.Vector3();
-  function project(worldPos) {
-    v.copy(worldPos).applyMatrix4(ship.matrixWorld).project(camera);
-    return { x: (v.x * 0.5 + 0.5) * canvas.clientWidth, y: (-v.y * 0.5 + 0.5) * canvas.clientHeight, behind: v.z > 1 };
-  }
   function anchorOf(key) {
-    if (crew[key]) return crew[key].position.clone().add(new THREE.Vector3(0, 1.75, 0));
-    return SPOTS[key] ? SPOTS[key].clone().add(new THREE.Vector3(0, 0.5, 0)) : SPOTS.bridge.clone();
+    const L = LOC[active];
+    if (crew[key]) { if (crew[key].userData.loc !== active) return null; v.copy(crew[key].position).add(new THREE.Vector3(0, crew[key].userData.mode === 'sleep' ? 0.9 : 1.75, 0)); }
+    else if (L.spots && L.spots[key]) v.copy(L.spots[key]).add(new THREE.Vector3(0, active === 'deck' ? 0.5 : 0, 0));
+    else return null;
+    v.applyMatrix4(L.root.matrixWorld).project(camera);
+    return { x: (v.x * 0.5 + 0.5) * canvas.clientWidth, y: (-v.y * 0.5 + 0.5) * canvas.clientHeight, behind: v.z > 1 };
   }
 
   // Tek parmakla hafif döndürme (sınırlı)
   let drag = null;
-  canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, yaw: camYaw, pitch: camPitch }; });
+  canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, yaw: cam.yaw, pitch: cam.pitch }; });
   window.addEventListener('pointermove', e => {
     if (!drag) return;
-    camYaw = Math.max(Math.PI - 0.3, Math.min(Math.PI + 1.2, drag.yaw - (e.clientX - drag.x) * 0.006));
-    camPitch = Math.max(0.32, Math.min(0.95, drag.pitch + (e.clientY - drag.y) * 0.004));
+    const y0 = active === 'deck' ? [Math.PI - 0.3, Math.PI + 1.2] : [(cam.yaw0 ?? 0) - cam.yawR, (cam.yaw0 ?? 0) + cam.yawR];
+    cam.yaw = Math.max(y0[0], Math.min(y0[1], drag.yaw - (e.clientX - drag.x) * 0.006));
+    cam.pitch = Math.max(cam.pitchR[0], Math.min(cam.pitchR[1], drag.pitch + (e.clientY - drag.y) * 0.004));
   });
   window.addEventListener('pointerup', () => { drag = null; });
 
@@ -470,7 +530,8 @@ export function createScene(canvas) {
   frame();
 
   return {
-    setState, resize, project, anchorOf,
+    setState, resize, anchorOf, setLocation, locOfCrew,
+    get location() { return active; },
     pause() { running = false; cancelAnimationFrame(raf); },
     resume() { if (!running) { running = true; clock.getDelta(); frame(); } },
     dispose() { running = false; cancelAnimationFrame(raf); renderer.dispose(); }

@@ -7,9 +7,20 @@ Azaleasan mobil oyunu. Haciz konmuş 3.000 tonluk bir koster gemisi, Port Azalea
 - Yalnızca mobil, yalnızca dikey ekran. Web sürümü yayınlanmayacak; tarayıcı yalnızca geliştirme sırasında hızlı deneme için.
 - İlk etap yalnızca iOS (iPhone). Android şimdilik yok.
 
-## Durum: 3D prototip (0.4.0)
+## Durum: 3D prototip (0.5.0)
 
 Ana ekran 3D koster gemisi (Three.js). Kararlar ve işler gemide görünür; işler gerçek zamanlı sürer.
+
+- **Açık deniz:** gemi açıkta demirli. Port Azaleasan ~2 km uzakta ufukta: binalar, konteyner vinçleri, mendirek, deniz feneri (gece yanıp söner), gece şehir ışıkları.
+- **Gemi içi (bölüm şeridiyle geçilir):** Güverte, Köprüüstü, Kaptan kamarası, Kamaralar, Salon (ve kuzine), Makine dairesi, Ambar. Odalar ön duvarı açık maket kesiti olarak çizilir.
+  - Köprüüstü: konsol ekranları, dönen radar (limanı gösterir), dümen, telsiz (acente olayları burada).
+  - Kaptan kamarası: ranza, masa ve jurnal, kasa, lumbuz.
+  - Kamaralar: iki katlı kesit, her kişinin adı ve eşyası (Rıza'nın fotoğrafı, Levan'ın bayrağı…). Gece herkes yatağında.
+  - Salon ve kuzine: ocak, buhar, soğuk oda; kiler rafı yiyecek stokuna göre dolar/boşalır, su deposu göstergesi.
+  - Makine dairesi: durgun ana makine, jeneratör (çalışınca volan döner, ışık yeşil), yakıt tankı göstergesi; jeneratör kapalıyken el feneriyle çalışılır.
+  - Ambar: her oyunda rastgele yük (çuvallı çimento, dökme mısır, hurda, inşaat demiri).
+  - Jeneratör kapalıyken odalarda yalnız kırmızı acil durum ışığı yanar.
+- **Mürettebatın yeri:** gündüz Rıza makinede (jeneratör çalışıyorsa), Yaşar kuzinede, Deniz köprüüstünde, Hamdi ve Levan güvertede; akşam herkes salonda oturur, gece kamaralarında yatar. Olayı olan bölümün şeridinde "!" çıkar; "olay bekliyor" butonu o bölüme götürür.
 
 - **Gün akışı:** sabah raporu → gün içinde olaylar ve işler → oyuncu "Günü bitir" der → akşam payı (eşit / yarım / çalışana öncelik) → gece olayı → yeni gün. Olaylar bitmeden gün bitmez.
 - **Olaylar:** konuşan kişinin başında "!" balonu çıkar. Dokununca sahnenin üstünde küçük bir kart açılır. Bazı kararlar doğrudan bir iş başlatır (ör. "Rıza makineye insin").
