@@ -69,7 +69,9 @@ export function createScene(canvas) {
   const sky = new Sky(); sky.scale.setScalar(4500); scene.add(sky);
   const SU = sky.material.uniforms;
   SU.rayleigh.value = 1.8; SU.mieCoefficient.value = 0.008; SU.mieDirectionalG.value = 0.86;
-  const fogObj = new THREE.Fog(0xb9cbd8, 300, 2600); scene.fog = fogObj;
+  // Not: three.js sisi (scene.fog) bazı iPhone GPU'larında ışıklı yüzeyleri simsiyah yapıyor (cihazda ölçüldü).
+  // Bu yüzden sahnede sis yok; uzaklık pusu, ufuk halkası ve limanın renk karışımıyla veriliyor. fogObj yalnız renk/mesafe tutar.
+  const fogObj = new THREE.Fog(0xb9cbd8, 300, 2600); scene.fog = null;
   const hemi = new THREE.HemisphereLight(0xdfefff, 0x2a3a48, 0.55);
   const sun = new THREE.DirectionalLight(0xfff1dc, 2.6);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
@@ -194,6 +196,19 @@ export function createScene(canvas) {
   rain.visible = false;
   const seaBase = seaGeo.attributes.position.array.slice();
 
+  // ---------- Ufuk pusu (sis yerine) ----------
+  // Gemiyi çevreleyen iki saydam halka: altta pus rengi, yukarı doğru saydamlaşır. Rengi sis rengini izler.
+  const hazeMats = [];
+  function hazeRing(radius, height, a0) {
+    const g = new THREE.CylinderGeometry(radius, radius, height, 72, 6, true), P = g.attributes.position, col = new Float32Array(P.count * 4);
+    for (let i = 0; i < P.count; i++) { const h = (P.getY(i) + height / 2) / height; col.set([1, 1, 1, a0 * Math.pow(1 - h, 1.6)], i * 4); }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 4));
+    const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.BackSide, fog: false });
+    const mesh = new THREE.Mesh(g, m); mesh.position.y = height / 2 - 25; mesh.renderOrder = -0.5; mesh.frustumCulled = false; scene.add(mesh);
+    hazeMats.push(m); return mesh;
+  }
+  hazeRing(650, 140, 0.32); hazeRing(1750, 320, 0.95);
+
   // ---------- Uzaktaki liman: Port Azaleasan (ufukta, ~2 km) ----------
   // Varsayılan kamera bakış yönünde (kıç-sancak omzu) uzakta durur.
   const PORT_DIR = new THREE.Vector3(0.52, 0, 0.85).normalize(), PORT_DIST = 1500;
@@ -228,6 +243,9 @@ export function createScene(canvas) {
     new THREE.PointsMaterial({ color: 0xffd27a, size: 3.2, sizeAttenuation: true, transparent: true, opacity: 0, fog: false }));
   port.add(portLights);
   scene.add(port);
+  // Liman uzakta puslu görünsün: malzeme renkleri pus rengine karıştırılır (her karede pus rengiyle güncellenir)
+  const portTint = [];
+  port.traverse(o => { const m = o.material; if (o.isMesh && m && m.color && !m.isMeshBasicMaterial && !portTint.some(p => p.m === m)) portTint.push({ m, base: m.color.clone() }); });
   // Uzak deniz (dalgasız büyük düzlem; yakın dalgalı düzlemin altında)
   const farSea = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), farSeaMat); farSea.rotation.x = -Math.PI / 2; farSea.position.y = -0.4; scene.add(farSea);
 
@@ -726,103 +744,6 @@ export function createScene(canvas) {
     } catch (e) { diagLog('selftest error ' + e.message); }
   })();
 
-  // Yüzey testi: her malzemeyi kendi geometrisiyle küçük bir hedefe güçlü ışık altında çizer. Sonuç simsiyahsa
-  // (bazı iPhone GPU'larında görülen hata) o malzeme sade bir eşdeğeriyle değiştirilir. Dokular yüklendikten sonra çalışır.
-  function surfaceCheck(roots, tag) {
-    try {
-      const rt = new THREE.WebGLRenderTarget(16, 16), buf = new Uint8Array(16 * 16 * 4);
-      const tsc = new THREE.Scene(); tsc.environment = scene.environment; tsc.fog = scene.fog;
-      const hl = new THREE.HemisphereLight(0xffffff, 0x808080, 1.5), dl = new THREE.DirectionalLight(0xffffff, 4);
-      dl.castShadow = true; dl.shadow.mapSize.set(64, 64); tsc.add(hl, dl, dl.target);
-      const tc = new THREE.PerspectiveCamera(50, 1, 0.1, 5000), sph = new THREE.Sphere();
-      const lum = (mesh, material) => {
-        const tm = new THREE.Mesh(mesh.geometry, material); tm.matrixAutoUpdate = false; tm.matrix.copy(mesh.matrixWorld); tm.receiveShadow = true;
-        tsc.add(tm); tm.updateMatrixWorld(true);
-        if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
-        sph.copy(mesh.geometry.boundingSphere).applyMatrix4(mesh.matrixWorld);
-        const r = Math.max(0.3, sph.radius), dir = new THREE.Vector3(0.6, 0.75, 0.8).normalize();
-        tc.position.copy(sph.center).addScaledVector(dir, r * 2.2); tc.near = r * 0.05; tc.far = r * 10; tc.lookAt(sph.center); tc.updateProjectionMatrix();
-        dl.position.copy(sph.center).addScaledVector(dir, r * 3); dl.target.position.copy(sph.center);
-        Object.assign(dl.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 0.1, far: r * 8 }); dl.shadow.camera.updateProjectionMatrix();
-        renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(tsc, tc);
-        renderer.readRenderTargetPixels(rt, 0, 0, 16, 16, buf); renderer.setRenderTarget(null);
-        tsc.remove(tm);
-        let mx = 0, cov = 0; for (let i = 0; i < buf.length; i += 4) { if (buf[i + 3] > 0) cov++; mx = Math.max(mx, (buf[i] + buf[i + 1] + buf[i + 2]) / 3); }
-        return { mx, cov };
-      };
-      const seen = new Map();
-      for (const root of roots) root.traverse(o => { if (o.isMesh && o.visible && o.material && o.material.isMeshStandardMaterial && !seen.has(o.material)) seen.set(o.material, o); });
-      const fixedL = [];
-      for (const [m, mesh] of seen) {
-        const r0 = lum(mesh, m);
-        if (r0.cov === 0 || r0.mx >= 4) continue;
-        const name = (mesh.name || mesh.geometry.type) + '#' + m.color.getHexString();
-        const cands = [
-          new THREE.MeshStandardMaterial({ color: m.color, map: m.map, roughness: Math.max(0.45, m.roughness), metalness: m.metalness, side: m.side }),
-          new THREE.MeshLambertMaterial({ color: m.color, map: m.map, side: m.side }),
-          new THREE.MeshBasicMaterial({ color: m.color, map: m.map, side: m.side })
-        ];
-        let rep = cands[2];
-        for (const c of cands) { if (lum(mesh, c).mx >= 4) { rep = c; break; } }
-        for (const root of roots) root.traverse(o => { if (o.isMesh && o.material === m) o.material = rep; });
-        fixedL.push(name + '→' + rep.type.replace('Mesh', '').replace('Material', ''));
-      }
-      renderer.setClearColor(0x000000, 1);
-      rt.dispose();
-      diagLog(`surface ${tag}: ${seen.size} malzeme, düzeltilen ${fixedL.length}` + (fixedL.length ? ' ' + fixedL.join(', ') : ''));
-    } catch (e) { diagLog('surface error ' + e.message); }
-  }
-  // Işık deneyi (cihazda kararan yüzeylerin nedenini bulur): asıl sahnede tek bir yüzeyi görünür bırakıp
-  // her seferinde tek bir bileşeni kapatarak çizer. Hangi bileşen kapatılınca yüzey aydınlanıyorsa o bileşen
-  // bu cihazda kalıcı olarak kapatılır. Sonuç Ayarlar > Tanılama'ya yazılır.
-  function lightProbe() {
-    if (active !== 'deck') { setTimeout(lightProbe, 2000); return; }
-    try {
-      const rt = new THREE.WebGLRenderTarget(32, 32), buf = new Uint8Array(32 * 32 * 4);
-      const targets = { hull: hullTop, deck, sea, white: lv1 };
-      const vis = new Map(); scene.traverse(o => { if (o.isMesh || o.isLine || o.isPoints || o.isSprite) vis.set(o, o.visible); });
-      const only = t => { for (const o of vis.keys()) o.visible = false; let p = t; while (p) { p.visible = true; p = p.parent; } };
-      const restore = () => { for (const [o, v] of vis) o.visible = v; };
-      const measure = t => {
-        only(t);
-        renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, camera);
-        renderer.readRenderTargetPixels(rt, 0, 0, 32, 32, buf); renderer.setRenderTarget(null); renderer.setClearColor(0x000000, 1);
-        let mx = 0, cov = 0; for (let i = 0; i < buf.length; i += 4) if (buf[i + 3] > 0) { cov++; mx = Math.max(mx, (buf[i] + buf[i + 1] + buf[i + 2]) / 3); }
-        return cov ? Math.round(mx) : -1;
-      };
-      const envNow = scene.environment;
-      const VARS = {
-        base: [() => {}, () => {}],
-        noHemi: [() => { hemi.visible = false; }, () => { hemi.visible = true; }],
-        noShadow: [() => { renderer.shadowMap.enabled = false; }, () => { renderer.shadowMap.enabled = true; }],
-        noFog: [() => { scene.fog = null; }, () => { scene.fog = fogObj; }],
-        noEnv: [() => { scene.environment = null; }, () => { scene.environment = envNow; }],
-        noPoint: [() => { deckLamp.visible = false; }, () => { deckLamp.visible = true; }],
-        noExtra: [() => { moon.visible = false; bounce.visible = false; }, () => { moon.visible = true; bounce.visible = true; }]
-      };
-      const res = {};
-      for (const [k, [on, off]] of Object.entries(VARS)) {
-        on(); res[k] = {}; for (const [n, t] of Object.entries(targets)) res[k][n] = measure(t); off();
-      }
-      restore(); rt.dispose();
-      diagLog('probe ' + Object.entries(res).map(([k, r]) => k + ':' + Object.values(r).join('/')).join(' '));
-      // Otomatik düzeltme: temel hâlde kararan gövde/deniz, tek bir bileşen kapanınca aydınlanıyorsa onu kapat
-      const dark = r => (r.hull >= 0 && r.hull < 5) || (r.sea >= 0 && r.sea < 5) || (r.deck >= 0 && r.deck < 5);
-      if (dark(res.base)) {
-        const fix = ['noShadow', 'noPoint', 'noExtra', 'noHemi', 'noFog', 'noEnv'].find(k => !dark(res[k]));
-        if (fix) {
-          VARS[fix][0]();
-          if (fix === 'noHemi') { const amb = new THREE.AmbientLight(0xdfefff, 0.6); scene.add(amb); }
-          if (fix === 'noEnv') { NOENV = true; envComp = 2.6; skyMood = null; }
-          if (fix === 'noPoint') deckLampOff = true;
-          if (fix === 'noExtra') extraOff = true;
-          diagLog('FIX ' + fix);
-        } else diagLog('FIX yok: tek bileşen yetmedi');
-      }
-    } catch (e) { diagLog('probe error ' + e.message); }
-  }
-  let deckLampOff = false, extraOff = false;
-
   // Grafik kalitesi: high = tüm malzemeler; mid = normal haritası ve özel shader olmadan Standard;
   // low = Lambert (en sade). Işık saçan (emissive) ve iskeletli malzemelere dokunulmaz.
   let gfx = 'high'; const convCache = new Map();
@@ -1037,6 +958,9 @@ export function createScene(canvas) {
       domeMat.opacity = Math.min(0.97, ovc * 1.05); domeMat.color.copy(DOME_COL[mood === 'dusk' ? 'dusk' : mood === 'night' ? 'night' : 'day']);
       tmp.bot.lerp(domeMat.color, ovc * 0.85); fogObj.color.lerp(tmp.bot, Math.min(1, dt * 2));
       fogObj.near = 300 - ovc * 200; fogObj.far = 2600 - ovc * 1800 - rk * 300;
+      for (const hm of hazeMats) hm.color.copy(fogObj.color);
+      const pk = Math.min(0.92, 0.55 + ovc * 0.4);
+      for (const p of portTint) p.m.color.copy(p.base).lerp(fogObj.color, pk);
       hemi.intensity += (sk.hemi * (1 + ovc * 0.35) * envComp - hemi.intensity) * dt * 2; sun.intensity += (sk.sun * (1 - ovc * 0.78) - sun.intensity) * dt * 2;
       moon.intensity += ((mood === 'night' ? 0.35 : 0) - moon.intensity) * dt * 2;
       bounce.intensity += ((mood === 'night' ? 0.05 : mood === 'dusk' ? 0.25 : 0.45) * envComp - bounce.intensity) * dt * 2;
