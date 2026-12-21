@@ -42,7 +42,7 @@ export const STR = {
     trust: 'Güven', morale: 'Moral', health: 'Sağlık', leftTag: 'Gemide değil',
     holdTitle: 'Ambar ve kiler', cargoLabel: 'Ambardaki yük', crewTitle: 'Mürettebat', aboard: 'gemide',
     logTitle: 'Kaptanın jurnali', logEmpty: 'Henüz bir karar yok.', rationLog: 'Akşam payı',
-    settingsTitle: 'Ayarlar', language: 'Dil', haptics: 'Titreşim', on: 'Açık', off: 'Kapalı',
+    settingsTitle: 'Ayarlar', music: 'Müzik', ambience: 'Deniz ve gemi sesleri', language: 'Dil', haptics: 'Titreşim', on: 'Açık', off: 'Kapalı',
     restart: 'Yeni oyuna başla', restartQ: 'Mevcut oyun silinecek. Emin misin?', privacy: 'Gizlilik ve destek',
     version: 'Sürüm', night: 'Gece', dayTime: 'Gündüz', backToDeck: 'Güverteye dön',
     jobs: {
@@ -100,7 +100,7 @@ export const STR = {
     trust: 'Trust', morale: 'Morale', health: 'Health', leftTag: 'Not aboard',
     holdTitle: 'Hold and stores', cargoLabel: 'Cargo in the hold', crewTitle: 'Crew', aboard: 'aboard',
     logTitle: 'Captain\'s log', logEmpty: 'No decisions yet.', rationLog: 'Evening rations',
-    settingsTitle: 'Settings', language: 'Language', haptics: 'Haptics', on: 'On', off: 'Off',
+    settingsTitle: 'Settings', music: 'Music', ambience: 'Sea and ship sounds', language: 'Language', haptics: 'Haptics', on: 'On', off: 'Off',
     restart: 'Start a new game', restartQ: 'The current game will be deleted. Are you sure?', privacy: 'Privacy and support',
     version: 'Version', night: 'Night', dayTime: 'Day', backToDeck: 'Back to deck',
     jobs: {

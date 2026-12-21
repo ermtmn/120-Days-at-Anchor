@@ -5,8 +5,9 @@ import { JOBS, JOB_IDS } from './jobs.js';
 import { STR, defaultLang } from './i18n.js';
 import { icon } from './icons.js';
 import { createScene } from './scene.js';
+import * as Audio from './audio.js';
 
-const VERSION = '0.3.0 (3D prototip)';
+const VERSION = '0.4.0 (3D prototip)';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -14,6 +15,7 @@ const TS = NATIVE ? 1 : Math.max(1, Number(new URLSearchParams(location.search).
 const T0 = Date.now();
 const now = () => TS === 1 ? Date.now() : T0 + (Date.now() - T0) * TS;
 
+const PREF0 = { haptics: true, music: true, ambience: true };
 let S = E.load();
 let lang = S?.lang || defaultLang();
 let tab = 'deck';
@@ -26,7 +28,7 @@ const T = () => STR[lang];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = sel => app.querySelector(sel);
 
-function loadPrefs() { try { return JSON.parse(localStorage.getItem('anchor120.prefs')) || { haptics: true }; } catch (e) { return { haptics: true }; } }
+function loadPrefs() { try { return { ...PREF0, ...(JSON.parse(localStorage.getItem('anchor120.prefs')) || {}) }; } catch (e) { return { ...PREF0 }; } }
 function savePrefs() { try { localStorage.setItem('anchor120.prefs', JSON.stringify(prefs)); } catch (e) {} }
 
 // ---------- Yerel eklentiler (iOS) ----------
@@ -74,7 +76,9 @@ function render() {
   const onDeck = tab === 'deck';
   $('#world').style.display = onDeck ? '' : 'none';
   $('#tabc').style.display = onDeck ? 'none' : '';
-  if (onDeck) { scene.resume(); scene.resize(); scene.setState(S); renderSheet(); }
+  const low = Math.min(...E.RES.map(k => S.res[k])), trust = E.avgTrust(S);
+  Audio.setMood({ night: S.phase === 'night' ? 1 : S.phase === 'evening' ? 0.6 : 0, tension: Math.max(0.15, Math.min(1, (40 - low) / 30 + (50 - trust) / 40)) });
+  if (onDeck) { scene.resume(); scene.resize(); scene.setState(S, { wave: S.events.map(id => CARD_BY_ID[id].speaker) }); renderSheet(); }
   else { scene.pause(); $('#tabc').innerHTML = { crew: crewView, hold: holdView, log: logView, settings: settingsView }[tab](); bindTab(); }
   bindTabbar();
 }
@@ -354,6 +358,8 @@ function settingsView() {
   return `<div class="pane">
       <div class="set"><span>${t.language}</span><div class="seg">${['tr', 'en'].map(l => `<button data-l="${l}" class="${lang === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</div></div>
       <div class="set"><span>${t.haptics}</span><div class="seg"><button data-h="1" class="${prefs.haptics ? 'on' : ''}">${t.on}</button><button data-h="0" class="${!prefs.haptics ? 'on' : ''}">${t.off}</button></div></div>
+      <div class="set"><span>${t.music}</span><div class="seg"><button data-mu="1" class="${prefs.music ? 'on' : ''}">${t.on}</button><button data-mu="0" class="${!prefs.music ? 'on' : ''}">${t.off}</button></div></div>
+      <div class="set"><span>${t.ambience}</span><div class="seg"><button data-am="1" class="${prefs.ambience ? 'on' : ''}">${t.on}</button><button data-am="0" class="${!prefs.ambience ? 'on' : ''}">${t.off}</button></div></div>
       <div class="set"><a class="linkrow" href="https://azaleasan.com" target="_blank" rel="noopener">${t.privacy}</a></div>
       <div class="set"><span>${t.version}</span><span style="color:var(--mute)">${VERSION}</span></div>
     </div>
@@ -363,6 +369,8 @@ function bindTab() {
   if (tab !== 'settings') return;
   app.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { lang = b.dataset.l; haptic(); render(); });
   app.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { prefs.haptics = b.dataset.h === '1'; savePrefs(); haptic(); render(); });
+  app.querySelectorAll('[data-mu]').forEach(b => b.onclick = () => { prefs.music = b.dataset.mu === '1'; savePrefs(); Audio.setPrefs(prefs); haptic(); render(); });
+  app.querySelectorAll('[data-am]').forEach(b => b.onclick = () => { prefs.ambience = b.dataset.am === '1'; savePrefs(); Audio.setPrefs(prefs); haptic(); render(); });
   $('#restart').onclick = () => {
     if (!confirmRestart) { confirmRestart = true; haptic('medium'); return render(); }
     E.clearSave(); cancelAllNotifs(); S = null; tab = 'deck'; sheet = null; confirmRestart = false; destroy(); render();
@@ -424,10 +432,13 @@ function endView() {
 
 // Uygulama arka plandan dönünce süreleri hemen güncelle
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden || !S || S.phase === 'end' || !built) return;
+  if (document.hidden) { Audio.pause(); return; }
+  Audio.resume();
+  if (!S || S.phase === 'end' || !built) return;
   const done = E.tick(S, now());
   for (const d of done) toast(T().jobDone[d.id]);
   render();
 });
 
+Audio.arm(prefs);
 render();
