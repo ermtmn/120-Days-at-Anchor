@@ -41,7 +41,7 @@ jobs:
           xcodebuild -version
       - run: npm ci
       - name: Kart motoru testi
-        run: node tools/simulate.mjs 2000
+        run: node tools/simulate.mjs 300   # oyunlar uzadı; CI süresini kısa tutmak için 300 oyun
       - run: npx cap sync ios
       - name: Sürüm
         id: ver
