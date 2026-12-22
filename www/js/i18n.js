@@ -140,6 +140,25 @@ export const STR = {
       levan: 'Gürcü gemici. Batum\'da annesine para gönderiyor. Az konuşur, çok çalışır; iyi balık tutar.',
       deniz: '2. Zabit. Seyir ve haberleşme ondan sorulur; telsizi ve telefonu elinden düşmez, dışarıya haber ulaştırmaya çalışır. Zabit olarak ilk gemisi.'
     },
+    ctxLines: {
+      sick: [() => '"İyi değilim kaptan. Ateşim var, dizlerim titriyor. Biraz yatsam geçer belki."', () => '"Midem bulanıyor, başım dönüyor. Ama sordun ya, iyi geldi."'],
+      sulk: [() => '"İyiyim." (Gözünü kaçırıyor. Dünkü bağırmayı unutmamış.)', () => '"Ne diyeyim kaptan... Dün söyleyeceğini söyledin."'],
+      grief: [o => `"${o} gittiğinden beri yemek boğazımdan geçmiyor. Akşamları onun yeri boş kalıyor."`, o => `"${o} olmadan bu gemi daha da sessiz. Keşke ben de gitseydim diyorum bazen."`],
+      hungry: [() => '"Açım kaptan, saklamayacağım. Kiler boşaldıkça adamların gözü birbirinin tabağına kayıyor."', () => '"Midem kazınıyor. Bir şey yapmazsak birileri kileri kendisi açar."'],
+      shortRation: [() => '"Dün akşam tabağım yarımdı. Anlıyorum ama çalışan adam aç kalınca işi de yarım olur."', () => '"Payımı kıstın, sesimi çıkarmadım. Ama unuttum sanma."'],
+      feud: [o => `"${o} ile aynı masada oturamıyorum artık. Ya o ya ben, kaptan."`, o => `"${o} sabahtan beri laf sokuyor. Bir gün elimden bir kaza çıkacak."`],
+      lastDays: [() => '"Az kaldı değil mi kaptan? Her sabah limana bakıyorum, sanki bugün gelecekler."', () => '"Doksan günü geçtik. Bundan sonrası kolay demeyeceğim ama dayanırız."'],
+      good: [() => '"Bugün iyiyim kaptan. Deniz sakin, karnım tok. Daha ne isteyeyim."', () => '"Fena değil. Adamların keyfi yerinde, ben de öyle."'],
+      notNow: [() => '"Şimdi değil kaptan. Ailemi konuşacak havada değilim."', () => '"Dün bana öyle davranıp bugün ailemi mi soruyorsun?"'],
+      sickHome: [() => '"Hasta yatarken hep annemi düşünüyorum. Bana ıhlamur kaynatırdı."', () => '"Eşim burada olsa beni böyle bırakmazdı. Dönersem bir daha denize çıkmam."'],
+      homesick: [() => '"Kızımın doğum günü geçen hafta geçti. Telefonda sesini bile duyamadım."', () => '"Evdekiler artık sormuyor ne zaman döneceğimi. Alıştılar galiba. Bu daha çok koyuyor."'],
+      emptyPromise: [() => '"Söz karın doyurmuyor kaptan. Kiler boş, sen söz veriyorsun."', () => '"Güzel söz. Ama tencereye söz koyamıyoruz."'],
+      promiseHurt: [() => '"Sözüne bakarız. Önce dünkü davranışını unutturman lazım."', () => '"Peki kaptan. Göreceğiz."'],
+      shareSick: [() => '"Bu bana iyi gelir kaptan... Allah razı olsun, ayağa kalkınca ödeyeceğim."', () => '"Hastayken yemek boğazımdan geçmiyordu, ama bunu yerim. Sağ ol."'],
+      shareAgain: [() => '"Yine mi kaptan? Sen de bir şey ye, sonra seni taşıyamayız."', () => '"Bu ikinci oluyor. Utandırıyorsun beni."'],
+      shareFull: [() => '"Tokum kaptan, gerek yoktu. Ama bunu unutmam."', () => '"Kendi payından veriyorsun ha? Bu gemide az kişi yapar bunu."'],
+      shareStarving: [() => '"Kaptan... Kendi tabağını bana mı veriyorsun? Bunu hayatım boyunca unutmam."', () => '"Herkes açken bunu yapman... Sağ ol kaptan. Gerçekten."']
+    },
     scoldUnfair: {
       riza: ['"Ne yaptım ki? Motor çalışıyor, ben çalışıyorum. Sebebini söyle kaptan, yoksa bağırma."', '"Otuz yıldır denizdeyim. Sebepsiz bağıran kaptanın gemisi batar, bunu bil."'],
       hamdi: ['"Hayırdır kaptan? Bütün gün güvertede ter döktüm. Kime kızgınsan ona bağır."', '"Yine mi? Bu sefer susmam. Adamlara sor bakalım ne düşünüyorlar."'],
@@ -354,6 +373,25 @@ export const STR = {
       yasar: 'The cook. Works miracles with little. He has been aboard the longest and listens to everyone.',
       levan: 'Georgian seaman. Sends money to his mother in Batumi. Says little, works hard, catches fish well.',
       deniz: 'Second officer. In charge of navigation and communications; never far from the radio and his phone, trying to get word out. His first ship as an officer.'
+    },
+    ctxLines: {
+      sick: [() => '"I\'m not well, captain. Fever, my knees are shaking. Maybe if I lie down a bit."', () => '"My stomach turns, my head spins. But you asked, and that helped."'],
+      sulk: [() => '"Fine." (He looks away. He hasn\'t forgotten yesterday\'s shouting.)', () => '"What can I say, captain... You said what you had to say yesterday."'],
+      grief: [o => `"Since ${o} left I can\'t swallow my food. His place at the table stays empty every evening."`, o => `"Without ${o} this ship is even quieter. Sometimes I wish I\'d gone too."`],
+      hungry: [() => '"I\'m hungry, captain, I won\'t hide it. As the pantry empties the men start eyeing each other\'s plates."', () => '"My stomach is scraping. If we don\'t do something, someone will open the pantry himself."'],
+      shortRation: [() => '"My plate was half full last night. I understand, but a hungry man does half the work."', () => '"You cut my share and I kept quiet. Don\'t think I forgot."'],
+      feud: [o => `"I can\'t sit at the same table as ${o} anymore. It\'s him or me, captain."`, o => `"${o} has been needling me since morning. One day there\'ll be an accident."`],
+      lastDays: [() => '"Not long now, right captain? Every morning I look at the port as if they\'ll come today."', () => '"We\'re past ninety days. I won\'t say the rest is easy, but we\'ll hold."'],
+      good: [() => '"I\'m good today, captain. Calm sea, full belly. What more could I want."', () => '"Not bad. The men are in good spirits, and so am I."'],
+      notNow: [() => '"Not now, captain. I\'m in no mood to talk about my family."', () => '"You treat me like that yesterday and ask about my family today?"'],
+      sickHome: [() => '"Lying sick I keep thinking of my mother. She used to make me linden tea."', () => '"If my wife were here she wouldn\'t leave me like this. If I get home I\'ll never go to sea again."'],
+      homesick: [() => '"My daughter\'s birthday was last week. I couldn\'t even hear her voice on the phone."', () => '"Back home they\'ve stopped asking when I\'ll return. They\'ve got used to it. That hurts more."'],
+      emptyPromise: [() => '"Promises don\'t fill a belly, captain. The pantry is empty and you make promises."', () => '"Nice words. But we can\'t put words in the pot."'],
+      promiseHurt: [() => '"We\'ll see about your promise. First you\'ll have to make me forget yesterday."', () => '"All right, captain. We\'ll see."'],
+      shareSick: [() => '"This will do me good, captain... Bless you, I\'ll pay you back when I\'m up."', () => '"I couldn\'t keep food down while sick, but I\'ll eat this. Thank you."'],
+      shareAgain: [() => '"Again, captain? Eat something yourself, or we\'ll end up carrying you."', () => '"That\'s the second time. You\'re making me ashamed."'],
+      shareFull: [() => '"I\'m full, captain, no need. But I won\'t forget this."', () => '"From your own share, eh? Few men on this ship would do that."'],
+      shareStarving: [() => '"Captain... you\'re giving me your own plate? I\'ll never forget this as long as I live."', () => '"With everyone hungry, you do this... Thank you, captain. Really."']
     },
     scoldUnfair: {
       riza: ['"What did I do? The engine runs, I work. Tell me why, captain, or don\'t shout."', '"Thirty years at sea. A captain who shouts for nothing sinks his own ship. Know that."'],

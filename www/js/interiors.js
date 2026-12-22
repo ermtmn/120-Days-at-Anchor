@@ -1,6 +1,7 @@
 // Gemi içi bölümler: ön duvarı açık "maket kesiti" odalar. Ölçek: mürettebat boyu 1,2 birim (≈1,75 m).
 // Her bölüm: { scene, cam:{target, dist, yaw, pitch, yawR, pitchR}, spots, idle, work, update(t, s, lightK, dt) }
 import * as THREE from 'three';
+import { messProposal } from './props_mess.js';
 import { texMat, enableShadows } from './tex.js';
 
 const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, metalness: 0.1, ...o });
@@ -546,61 +547,42 @@ function cabins() {
 function mess() {
   const W = 5.0, D = 2.8, H = 1.65, R = shell(W, D, H, { floor: 0x6d6a5e, wall: 0xdcd7c8, old: true, seed: 71 });
   const { scene, g } = R;
-  // kuzine (sol): ocak, tezgâh, soğuk oda kapısı
-  g.add(box(1.8, 0.62, 0.6, texMat('metal', 0xc9ced2, 2, 1, { metalness: 0.7, roughness: 0.6 }), -1.5, 0.31, -D / 2 + 0.35));
-  const pot = cyl(0.17, 0.22, M(0x8e969c, { metalness: 0.6 }), -1.9, 0.73, -D / 2 + 0.35); g.add(pot);
+  // Kuzine ve salon (onaylanan öneri, metre cinsinden çizilip sahne ölçeğine indirilir): solda ocak, davlumbaz, evyeli tezgâh,
+  // tabak rafı, buzdolabı; ortada servis pencereli bölme; sağda sabit masa ve döner sandalyeler, televizyon, ilan panosu, saat.
+  const S = 1 / 1.46, P = messProposal(); P.scale.setScalar(S); g.add(P);
+  P.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  const tvScr = P.getObjectByName('tvScreen'), potM = P.getObjectByName('pot');
+  const tv = { material: tvScr ? tvScr.material : { emissiveIntensity: 0 } };
   const steam = [];
-  for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 })); p.userData.k = i / 4; g.add(p); steam.push(p); }
-  const cold = box(0.7, 1.3, 0.08, M(0xcfd8dc, { metalness: 0.4 }), -2.1, 0.65, 0.2); cold.rotation.y = Math.PI / 2; g.add(cold);
-  g.add(box(0.05, 0.3, 0.05, M(0x444444), -2.04, 0.7, 0.45));
-  // kiler rafı: yiyecek seviyesine göre dolu/boş
-  const shelf = new THREE.Group(); shelf.position.set(-0.1, 0, -D / 2 + 0.18); g.add(shelf);
-  for (const y of [0.55, 0.95, 1.35]) shelf.add(box(1.1, 0.04, 0.3, M(0x7a5634), 0, y, 0));
+  for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 })); p.userData.k = i / 4; g.add(p); steam.push(p); }
+  const potAt = potM ? potM.getWorldPosition(new THREE.Vector3()) : V(-1.87, 0.72, -1.27); g.updateMatrixWorld(true); if (potM) g.worldToLocal(potAt);
+  // kiler rafı (arka duvarda): yiyecek seviyesine göre dolu/boş
+  const shelf = new THREE.Group(); shelf.position.set(-1.05, 0, D / 2 - 0.16); shelf.rotation.y = Math.PI; g.add(shelf);
+  const shW = WD(0x6a4a2c);
+  for (const y of [0.4, 0.75, 1.1]) { shelf.add(box(1.0, 0.03, 0.26, shW, 0, y, 0)); shelf.add(box(1.0, 0.012, 0.012, M(0xb9bdc0, { metalness: 0.9 }), 0, y + 0.08, 0.12)); }
+  shelf.add(box(0.03, 1.15, 0.26, shW, -0.5, 0.58, 0), box(0.03, 1.15, 0.26, shW, 0.5, 0.58, 0));
   const cans = [];
   const canM = [M(0xc8643b), M(0xd9a520), M(0x6a9c4e), M(0xe9eef3)];
-  for (let row = 0; row < 3; row++) for (let i = 0; i < 8; i++) { const c = cyl(0.045, 0.12, canM[(i + row) % 4], -0.46 + i * 0.13, 0.63 + row * 0.4, 0, 10); shelf.add(c); cans.push(c); }
-  // su deposu göstergesi
-  const tank = box(0.35, 1.0, 0.35, M(0x9fb7c8), 0.9, 0.5, -D / 2 + 0.25); g.add(tank);
-  const lvl = box(0.06, 1, 0.02, new THREE.MeshBasicMaterial({ color: 0x4fb3ff }), 0.9, 0, -D / 2 + 0.44); g.add(lvl);
-  // salon (sağ): masa ve banklar
-  g.add(box(1.6, 0.06, 0.8, texMat('ash', 0xa8784a, 2, 1), 1.5, 0.7, 0.2), box(0.08, 0.68, 0.08, M(0x2b3138), 1.5, 0.35, 0.2));
-  g.add(box(1.6, 0.36, 0.32, M(0x3d5a7a), 1.5, 0.18, -0.45), box(1.6, 0.36, 0.32, M(0x3d5a7a), 1.5, 0.18, 0.85));
-  const tv = box(0.6, 0.36, 0.04, new THREE.MeshStandardMaterial({ color: 0x0b0f14, emissive: 0x6fa7cc, emissiveIntensity: 0 }), 1.5, 1.2, -D / 2 + 0.06); g.add(tv);
-  // --- Gerçekçilik ekleri: buzdolabı, mikrodalga ve su ısıtıcılı tezgâh, ocak davlumbazı, evye, üst dolaplar, duvar saati ---
-  {
-    const st = texMat('metal', 0xc9ced2, 1, 2, { metalness: 0.7, roughness: 0.5 }), wh = M(0xeef0ee, { roughness: 0.4 }), dk = M(0x2a2f33);
-    g.add(box(0.6, 1.25, 0.55, wh, -2.15, 0.625, D / 2 - 0.3), box(0.02, 0.5, 0.03, dk, -1.88, 0.85, D / 2 - 0.58), box(0.58, 0.01, 0.01, dk, -2.15, 0.88, D / 2 - 0.575));
-    g.add(box(0.9, 0.7, 0.42, WD(0x8a6a4a), -1.2, 0.35, D / 2 - 0.23), box(0.94, 0.04, 0.46, M(0x3a3d40), -1.2, 0.72, D / 2 - 0.23));
-    g.add(box(0.45, 0.26, 0.32, wh, -1.35, 0.87, D / 2 - 0.22), box(0.28, 0.18, 0.01, M(0x111417), -1.4, 0.87, D / 2 - 0.385));
-    g.add(cyl(0.07, 0.18, st, -0.9, 0.83, D / 2 - 0.25, 12));
-    // davlumbaz + baca
-    const hood = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.45, 0.24, 4, 1), st); hood.rotation.y = Math.PI / 4; hood.scale.set(1, 1, 0.7); hood.position.set(-1.9, 1.32, -D / 2 + 0.3); g.add(hood);
-    g.add(box(0.2, H - 1.44, 0.2, st, -1.9, (H + 1.44) / 2, -D / 2 + 0.2));
-    // evye ve batarya
-    g.add(box(0.42, 0.03, 0.34, M(0x777d82, { metalness: 0.8, roughness: 0.25 }), -0.95, 0.625, -D / 2 + 0.35));
-    pipeRun(g, [V(-0.95, 0.62, -D / 2 + 0.12), V(-0.95, 0.85, -D / 2 + 0.12), V(-0.95, 0.85, -D / 2 + 0.28)], 0.015, st);
-    // üst dolaplar
-    g.add(box(0.7, 0.42, 0.3, WD(0xa98458), -1.05, 1.25, -D / 2 + 0.16), box(0.01, 0.4, 0.01, M(0x5a4a3a), -1.05, 1.25, -D / 2 + 0.315));
-    // duvar saati
-    const ck = cyl(0.12, 0.03, wh, -0.3, 1.25, D / 2 - 0.05, 20); ck.rotation.x = Math.PI / 2; g.add(ck);
-    g.add(box(0.012, 0.09, 0.01, dk, -0.3, 1.28, D / 2 - 0.07), box(0.07, 0.012, 0.01, dk, -0.27, 1.25, D / 2 - 0.07));
-  }
-
+  for (let row = 0; row < 3; row++) for (let i = 0; i < 8; i++) { const c = cyl(0.04, 0.1, canM[(i + row) % 4], -0.42 + i * 0.12, 0.465 + row * 0.35, 0, 10); shelf.add(c); cans.push(c); }
+  // su deposu göstergesi (arka duvarda, cam seviye borulu)
+  const tank = box(0.3, 0.9, 0.3, M(0x9fb7c8, { metalness: 0.4, roughness: 0.5 }), -0.25, 0.45, D / 2 - 0.2); g.add(tank);
+  const lvl = box(0.05, 1, 0.02, new THREE.MeshBasicMaterial({ color: 0x4fb3ff }), -0.25, 0, D / 2 - 0.36); g.add(lvl);
   const exitAt = V(-W / 2 + 0.15, 1.2, -D / 2 + 0.75);   // koridora çıkış kapısı
   return {
-    exit: { floor: 1, at: exitAt }, scene, cam: rig(V(0, 0.75, 0), 6.2, 0.62, 0.28, 5.0),
-    walk: [V(0.3, 0, 0.3), V(-0.8, 0, 0.7), V(-1.6, 0, -0.35), V(0.3, 0, -0.55), V(0.35, 0, -0.95)], fitH: H, fitD: D,
-    // Masa ve bankların içinden geçmesinler: masa tarafına banka arkasındaki koridordan girilir
+    exit: { floor: 1, at: exitAt }, scene, cam: rig(V(0, 0.75, 0), 6.2, 0.62, 0.28, 5.0), eye0: V(0.35, 1.28, 1.22),   // bölmenin ucunda: hem kuzine hem salon görünür
+    walk: [V(-1.2, 0, 0.3), V(-0.5, 0, 0.85), V(0.42, 0, 0.9), V(0.42, 0, -0.75), V(-1.5, 0, -0.35)], fitH: H, fitD: D,
+    // Bölmenin ve masanın içinden geçmesinler: kuzineden salona bölmenin ucundaki geçitten (z≈0.85) geçilir,
+    // sandalyelere masanın arkasındaki şeritlerden (kuzeyde z≈-0.75, güneyde z≈1.05) yaklaşılır
     route(a, b) {
-      const inT = q => q.x > 0.55, lane = q => q.z < 0.2 ? -0.82 : 1.2, pts = [];
-      if (inT(a)) { pts.push(V(a.x, 0, lane(a))); if (!inT(b) || lane(a) !== lane(b)) pts.push(V(0.42, 0, lane(a))); }
-      if (inT(b)) { if (!inT(a) || lane(a) !== lane(b)) pts.push(V(0.42, 0, lane(b))); pts.push(V(b.x, 0, lane(b))); }
+      const inM = q => q.x > 0.25, lane = q => q.z < 0.24 ? -0.75 : 1.05, pts = [], gate = V(0.1, 0, 0.88);
+      if (inM(a)) { pts.push(V(a.x, 0, lane(a))); if (!inM(b) || lane(a) !== lane(b)) pts.push(V(0.42, 0, lane(a))); if (!inM(b)) pts.push(V(0.42, 0, 0.9), gate); }
+      if (inM(b)) { if (!inM(a)) pts.push(gate, V(0.42, 0, 0.9)); if (!inM(a) || lane(a) !== lane(b)) pts.push(V(0.42, 0, lane(b))); pts.push(V(b.x, 0, lane(b))); }
       return pts;
     },
-    spots: { stove: V(-1.6, 1.25, -0.9), table: V(1.5, 1.2, 0.2) },
-    work: { cook: V(-1.75, 0, -0.18), bread: V(-1.05, 0, -0.18) }, workFace: { cook: Math.PI, bread: Math.PI },
-    idle: { yasar: V(-1.5, 0, -0.2) },
-    seats: { riza: V(1.0, 0, -0.45), hamdi: V(1.6, 0, -0.45), levan: V(2.1, 0, -0.45), deniz: V(1.2, 0, 0.85), yasar: V(1.9, 0, 0.85) },
+    spots: { stove: V(-2.02, 1.05, -1.0), table: V(1.3, 1.0, 0.24) },
+    work: { cook: V(-2.0, 0, -0.55), bread: V(-1.05, 0, -0.6) }, workFace: { cook: Math.PI, bread: Math.PI },
+    idle: { yasar: V(-1.4, 0, -0.25) },
+    seats: { riza: V(0.86, 0, -0.23), hamdi: V(1.3, 0, -0.23), levan: V(1.75, 0, -0.23), deniz: V(0.86, 0, 0.71), yasar: V(1.3, 0, 0.71) },
     face: { yasar: Math.PI },
     update(t, s, k) {
       R.lights(k, t);
@@ -608,7 +590,7 @@ function mess() {
       cans.forEach((c, i) => { c.visible = i < shown; });
       const w = s ? s.res.w / 100 : 0.5; lvl.scale.y = Math.max(0.02, w); lvl.position.y = 0.02 + w * 0.5;
       tv.material.emissiveIntensity = k * (0.3 + 0.15 * Math.sin(t * 7));
-      for (const p of steam) { p.userData.k = (p.userData.k + 0.006) % 1; const q = p.userData.k; p.position.set(-1.9 + Math.sin(q * 6 + t) * 0.04, 0.88 + q * 0.6, -D / 2 + 0.35); p.material.opacity = k * 0.35 * (1 - q); p.scale.setScalar(0.6 + q * 1.5); }
+      for (const p of steam) { p.userData.k = (p.userData.k + 0.006) % 1; const q = p.userData.k; p.position.set(potAt.x + Math.sin(q * 6 + t) * 0.04, potAt.y + 0.07 + q * 0.6, potAt.z); p.material.opacity = k * 0.35 * (1 - q); p.scale.setScalar(0.6 + q * 1.5); }
     }
   };
 }

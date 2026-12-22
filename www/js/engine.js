@@ -207,8 +207,40 @@ const FAULT_CARDS = { n_fight: ['levan', 'deniz'], c_drunk: ['riza'] };
 export function markFault(s, id, why) { if (!CREW.includes(id)) return; s.faults = s.faults || {}; s.faults[id] = { d: s.day, why }; }
 export function faultOf(s, id) { const f = s.faults?.[id]; return f && s.day - f.d <= 2 ? f : null; }
 const unfairCount = s => (s.unfair || []).filter(d => s.day - d <= 7).length;
+// Konuşmanın bağlamı: kişinin son günlerde yaşadıkları cevabı ve etkiyi değiştirir.
+// Öncelik sırasıyla ilk uyan bağlam seçilir; hiçbiri uymazsa karakterin kendi genel cevabı kullanılır.
+export function talkContext(s, id, topic) {
+  const p = s.crew[id], fd = foodDays(s), R = (d, k) => SO.recent(s, id, d, k);
+  const unfairRecent = R(3, ['scold']).length && !faultOf(s, id), hurtRecent = R(3, ['hurt', 'against', 'passed']).length || unfairRecent;
+  const lost = R(5, ['friendLeft'])[0], enemy = SO.enemiesOf(s, id)[0];
+  if (topic === 'ask') {
+    if (p.health < 35) return { k: 'sick', fx: { mo: { [id]: 4 }, t: { [id]: 2 } } };
+    if (unfairRecent) return { k: 'sulk', fx: { mo: { [id]: 2 }, t: { [id]: 1 } } };
+    if (lost) return { k: 'grief', o: lost.o, fx: { mo: { [id]: 5 }, t: { [id]: 2 } } };
+    if (fd < 3) return { k: 'hungry', fx: { mo: { [id]: 4 }, t: { [id]: 1 } } };
+    if (R(2, ['half', 'passed']).length) return { k: 'shortRation', fx: { mo: { [id]: 3 }, t: { [id]: 1 } } };
+    if (enemy) return { k: 'feud', o: enemy, fx: { mo: { [id]: 4 }, t: { [id]: 1 } } };
+    if (s.day >= 90) return { k: 'lastDays', fx: { mo: { [id]: 5 }, t: { [id]: 1 } } };
+    if (p.morale >= 70) return { k: 'good', fx: { mo: { [id]: 4 }, t: { [id]: 1 } } };
+  } else if (topic === 'family') {
+    if (hurtRecent) return { k: 'notNow', fx: {} };
+    if (p.health < 35) return { k: 'sickHome', fx: { t: { [id]: 4 }, mo: { [id]: 3 } } };
+    if (s.day >= 60 && p.trust >= 40) return { k: 'homesick', fx: { t: { [id]: 5 }, mo: { [id]: 3 } } };
+  } else if (topic === 'promise') {
+    if (fd < 3) return { k: 'emptyPromise', fx: { t: { [id]: -2 }, mo: { [id]: -1 } } };
+    if (hurtRecent) return { k: 'promiseHurt', fx: { t: { [id]: 1 } } };
+  } else if (topic === 'share') {
+    if (p.health < 40) return { k: 'shareSick', fx: { f: -1.5, mo: { [id]: 5 }, hp: { [id]: 8 } } };
+    if (R(3, ['share']).length) return { k: 'shareAgain', fx: { f: -1.5, mo: { [id]: 3 }, t: { [id]: 2 } } };
+    if (fd > 10 && p.morale >= 65) return { k: 'shareFull', fx: { f: -1.5, mo: { [id]: 2 }, t: { [id]: 3 } } };
+    if (fd < 3) return { k: 'shareStarving', fx: { f: -1.5, mo: { [id]: 6 }, t: { [id]: 4 }, hp: { [id]: 4 } } };
+  }
+  return null;
+}
 export function talkPreview(s, id, topic) {
   const p = s.crew[id], promises = (s.promises || {})[id] || 0;
+  const cx = topic !== 'scold' && !(topic === 'promise' && promises >= 2) ? talkContext(s, id, topic) : null;
+  if (cx) return cx.fx;
   switch (topic) {
     case 'ask': return { mo: { [id]: 4 }, t: { [id]: 1 } };
     case 'family': return p.trust >= 40 ? { t: { [id]: 4 }, mo: { [id]: 2 } } : { t: { [id]: 1 } };
@@ -225,14 +257,14 @@ export function talkPreview(s, id, topic) {
 export function talk(s, id, topic) {
   if (canTalk(s, id) !== 'ok' || !TALK_TOPICS.includes(topic)) return null;
   if (topic === 'share' && s.res.f < 2) return null;
-  const p = s.crew[id], before = mood(p), fx = talkPreview(s, id, topic);
+  const p = s.crew[id], before = mood(p), ctx = topic !== 'scold' && !(topic === 'promise' && ((s.promises || {})[id] || 0) >= 2) ? talkContext(s, id, topic) : null, fx = talkPreview(s, id, topic);
   const fair = topic === 'scold' ? !!faultOf(s, id) : true;
   const warm = topic === 'family' ? p.trust >= 40 : topic === 'promise' ? ((s.promises || {})[id] || 0) < 2 : topic === 'scold' ? fair && p.trust >= 35 : true;
   applyFx(s, fx);
   if (topic === 'promise') { s.promises = s.promises || {}; s.promises[id] = (s.promises[id] || 0) + 1; }
   // Hafıza: ne konuşulduysa hatırlanır. "Nasılsın?" sorulunca önce aklındakini söyler.
   let mem = null;
-  if (topic === 'ask') { mem = SO.salient(s, id); SO.markSaid(s, id, mem); }
+  if (topic === 'ask') { mem = SO.salient(s, id); if (mem && ctx && !SO.isBad(mem)) mem = null; else if (mem) SO.markSaid(s, id, mem); }
   if (topic === 'scold') {
     SO.remember(s, id, 'scold');
     if (fair) { s.faults[id] = null; for (const o of SO.friendsOf(s, id)) s.crew[o].trust = clamp(s.crew[o].trust - 1); }
@@ -244,11 +276,11 @@ export function talk(s, id, topic) {
   }
   if (topic === 'share') SO.remember(s, id, 'share');
   if (topic === 'promise') SO.remember(s, id, 'promise');
-  if (topic === 'family' && warm) SO.remember(s, id, 'listened');
+  if (topic === 'family' && warm && ctx?.k !== 'notNow') SO.remember(s, id, 'listened');
   s.talks = s.talks || {}; s.talks[id] = s.day;
   qbump(s, 'talk');
   s.log.push({ day: s.day, talk: id, topic });
-  return { fx, warm, mood: before, mem, fair, unfairN };
+  return { fx, warm, mood: before, mem, fair, unfairN, ctx: ctx && !mem ? { k: ctx.k, o: ctx.o } : null };
 }
 
 // Eski kayıtları yeni alanlarla tamamla

@@ -1,0 +1,39 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#111}canvas{display:block}</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script></head><body>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from '../vendor/addons/RoomEnvironment.js';
+import { messProposal } from './mess_props.js';
+const W = 1200, H = 800, r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(W, H); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0; r.outputColorSpace = THREE.SRGBColorSpace; document.body.appendChild(r.domElement);
+const sc = new THREE.Scene(); sc.background = new THREE.Color(0x222222);
+const pm = new THREE.PMREMGenerator(r); sc.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; sc.environmentIntensity = 0.35;
+const RW = 7.3, RD = 4.1, RH = 2.4;
+const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+const wallT = cv(512, 256, (x, w, h) => { x.fillStyle = '#d9d3c2'; x.fillRect(0, 0, w, h); for (let i = 0; i < 700; i++) { x.fillStyle = `rgba(${Math.random() < .5 ? '80,70,50' : '255,250,240'},${Math.random() * .06})`; x.fillRect(Math.random() * w, Math.random() * h, 3 + Math.random() * 9, 3 + Math.random() * 9); }
+  for (let px = 0; px <= w; px += 128) { x.fillStyle = 'rgba(80,70,60,.3)'; x.fillRect(px, 0, 3, h); for (let py = 12; py < h; py += 32) { x.beginPath(); x.arc(px + 9, py, 2.2, 0, 7); x.fill(); } }
+  const g = x.createLinearGradient(0, h * .65, 0, h); g.addColorStop(0, 'rgba(90,70,45,0)'); g.addColorStop(1, 'rgba(70,52,32,.45)'); x.fillStyle = g; x.fillRect(0, 0, w, h); });
+wallT.repeat.set(3, 1);
+const floorT = cv(256, 256, (x, w, h) => { for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { x.fillStyle = (i + j) % 2 ? '#6f6a5c' : '#5d5a4f'; x.fillRect(i * 32, j * 32, 32, 32); } for (let i = 0; i < 300; i++) { x.fillStyle = `rgba(30,25,20,${Math.random() * .15})`; x.beginPath(); x.arc(Math.random() * w, Math.random() * h, Math.random() * 8, 0, 7); x.fill(); } });
+floorT.repeat.set(RW / 2, RD / 2);
+const ceilT = cv(256, 128, (x, w, h) => { x.fillStyle = '#d3cfc1'; x.fillRect(0, 0, w, h); x.strokeStyle = 'rgba(70,65,55,.6)'; x.lineWidth = 3; for (let i = 0; i <= w; i += 64) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, h); x.stroke(); } for (let j = 0; j <= h; j += 64) { x.beginPath(); x.moveTo(0, j); x.lineTo(w, j); x.stroke(); } });
+ceilT.repeat.set(RW / 2.4, RD / 1.2);
+const mk = (geo, m, p, ry = 0, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(...p); o.rotation.set(rx, ry, 0); o.receiveShadow = true; sc.add(o); return o; };
+const wallM = new THREE.MeshStandardMaterial({ map: wallT, roughness: .85 });
+mk(new THREE.PlaneGeometry(RW, RD), new THREE.MeshStandardMaterial({ map: floorT, roughness: .7 }), [0, 0, 0], 0, -Math.PI / 2);
+mk(new THREE.PlaneGeometry(RW, RD), new THREE.MeshStandardMaterial({ map: ceilT, roughness: .9 }), [0, RH, 0], 0, Math.PI / 2);
+mk(new THREE.PlaneGeometry(RW, RH), wallM, [0, RH / 2, -RD / 2]);
+mk(new THREE.PlaneGeometry(RD, RH), wallM, [-RW / 2, RH / 2, 0], Math.PI / 2);
+mk(new THREE.PlaneGeometry(RD, RH), wallM, [RW / 2, RH / 2, 0], -Math.PI / 2);
+const back = mk(new THREE.PlaneGeometry(RW, RH), wallM, [0, RH / 2, RD / 2], Math.PI);
+// lombozlar sağ duvarda
+for (const z of [-0.8, 0.8]) { const p = mk(new THREE.CircleGeometry(0.2, 32), new THREE.MeshBasicMaterial({ color: 0xbfd8e6 }), [RW / 2 - 0.01, 1.45, z], -Math.PI / 2); const rim = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.035, 8, 32), new THREE.MeshStandardMaterial({ color: 0xb08a4a, metalness: .85, roughness: .3 })); rim.position.copy(p.position); rim.rotation.y = -Math.PI / 2; sc.add(rim); }
+// floresan armatürler
+for (const x of [-2.4, 0, 2.2]) { const f = mk(new THREE.BoxGeometry(1.2, 0.05, 0.18), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4dc, emissiveIntensity: 1.4 }), [x, RH - 0.03, 0]);
+  const l = new THREE.PointLight(0xfff1d8, 6, 7, 1.6); l.position.set(x, RH - 0.2, 0); l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.bias = -0.002; sc.add(l); }
+sc.add(new THREE.HemisphereLight(0xfff6e8, 0x4a4036, 0.5));
+const g = messProposal(); g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); sc.add(g);
+const cam = new THREE.PerspectiveCamera(55, W / H, 0.05, 50);
+window.shot = (px, py, pz, tx, ty, tz, fov = 55) => { back.visible = pz < RD / 2 - 0.05 ? true : false; cam.fov = fov; cam.updateProjectionMatrix(); cam.position.set(px, py, pz); cam.lookAt(tx, ty, tz); r.render(sc, cam); return true; };
+window.ready = true;
+</script></body></html>

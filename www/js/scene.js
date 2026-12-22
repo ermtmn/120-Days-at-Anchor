@@ -1548,6 +1548,7 @@ export function createScene(canvas) {
   const FP_FOV = [30, 84];
   const fpOn = () => active !== 'deck' && !!LOC[active]?.scene?.userData?.box;
   function fpEyeDefault(k) {
+    if (LOC[k].eye0 && !(LOC[k].floors && LOC[k].floor)) return LOC[k].eye0.clone();   // odaya özel başlangıç noktası
     const L = LOC[k], bx = L.scene.userData.box, y0 = L.cam.yaw0 ?? 0, m = Math.max(0.3, Math.min(bx.w, bx.d) * 0.22);   // duvardan biraz içeride: arkaya dönünce duvara yapışık kalmasın
     const fx = Math.sin(y0), fz = Math.cos(y0);         // bakışın tersi yönünde (yatayda) duvara yaslan
     const tx = fx > 0.01 ? bx.w / 2 - m : fx < -0.01 ? -bx.w / 2 + m : 0, tz = fz > 0.01 ? bx.d / 2 - m : fz < -0.01 ? -bx.d / 2 + m : 0;

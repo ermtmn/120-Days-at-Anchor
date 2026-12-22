@@ -176,6 +176,11 @@ npm run simulate     # denge testi (Node gerekir)
 
 1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
 
+### 0.32.0
+- Birebir konuşmalar bağlama göre: hastalık, açlık, yarım pay, dostunun gidişi, düşmanlığı, son günler, haksız azardan sonraki küslük; aile sorusuna kırgınken "şimdi değil", kiler boşken söz verince "söz karın doyurmaz", hasta ya da açken payını paylaşınca daha büyük etki.
+- Salon ve kuzine yeniden: deniz raylı ocak, davlumbaz, çaydanlık ve ince belli bardaklar, evyeli tezgâh, raylı tabak rafı, eski buzdolabı, servis pencereli bölme, muşamba örtülü sabit masa ve döner sandalyeler, tüplü televizyon, ilan panosu, saat. Kiler rafı ve su göstergesi korunuyor.
+- Diğer odalar için ekipman önerileri `tools/proposal` altında (oyuna eklenmedi, onay bekliyor).
+
 ### 0.31.1
 - İş kartında "Acele ettir" kaldırıldı; süre yalnız reklam izleyerek yarıya iner.
 - Kaptan kamarasında kameranın önünü kapatan gardırop köşeye alındı; odalarda kamera duvardan biraz içeride başlar.

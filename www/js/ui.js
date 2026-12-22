@@ -12,7 +12,7 @@ import { createScene } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.31.1';
+const VERSION = '0.32.0';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -584,7 +584,7 @@ function crewView() {
     const need = p.health < 40 ? 'health' : p.trust < 40 ? 'trust' : p.morale < 40 ? 'morale' : 'none';
     const can = E.canTalk(S, id), open = crewOpen === id;
     const res = talkRes && talkRes.id === id ? talkRes : null;
-    const reply = res ? (res.mem ? memLine({ ...res.mem, ago: S.day - res.mem.d }) : res.topic === 'scold' && res.fair === false ? t.scoldUnfair[id][Math.min(1, Math.max(0, (res.unfairN || 1) - 1))] : t.replies[id][res.topic][res.warm && (res.topic !== 'ask' || ['hopeful', 'tired'].includes(res.mood)) ? 0 : 1]) : '';
+    const reply = res ? (res.mem ? memLine({ ...res.mem, ago: S.day - res.mem.d }) : res.ctx && t.ctxLines[res.ctx.k] ? t.ctxLines[res.ctx.k][E.CREW.indexOf(id) % 2](res.ctx.o ? t.crew[res.ctx.o][0] : '') : res.topic === 'scold' && res.fair === false ? t.scoldUnfair[id][Math.min(1, Math.max(0, (res.unfairN || 1) - 1))] : t.replies[id][res.topic][res.warm && (res.topic !== 'ask' || ['hopeful', 'tired'].includes(res.mood)) ? 0 : 1]) : '';
     const names = l => l.length ? l.map(o => t.crew[o][0]).join(', ') : '';
     const good = E.CREW.filter(o => o !== id && S.crew[o].onboard && SO.rel(S, id, o) >= SO.FRIEND);
     const bad = E.CREW.filter(o => o !== id && S.crew[o].onboard && SO.rel(S, id, o) <= -15);
