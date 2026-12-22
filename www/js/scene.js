@@ -15,7 +15,7 @@ import { hullBand, halfBreadth, topY, deckShape, sheerLine, KEEL, Z_STERN, Z_BOW
 
 const FACE_CAM = -2.6;          // kameraya dönük bakış
 const JOB_FACE = { gen: 0, fish: -Math.PI / 2, rain: -Math.PI / 2, clean: 0, paint: -Math.PI / 2, net: Math.PI / 2 };
-const JOB_CLIP = { water: 'netcheck', gen: 'netcheck', fish: 'fishidle', rain: 'haul', clean: 'netcheck', maint: 'netcheck', paint: 'netcheck', cook: 'netcheck', bread: 'netcheck', net: 'netcheck', radio: 'talk', watch: 'lookout' };
+const JOB_CLIP = { water: 'netcheck', gen: 'netcheck', fish: 'fishidle', rain: 'haul', clean: 'netcheck', maint: 'netcheck', paint: 'netcheck', cook: 'talk', bread: 'talk', net: 'netcheck', radio: 'talk', watch: 'lookout' };
 const IDLE_CLIP = { riza: 'stand', hamdi: 'stand2', yasar: 'smoke', levan: 'lookout', deniz: 'stand' };
 const CREW_COLORS = { riza: 0x3b5f8a, hamdi: 0xd08a2e, yasar: 0xe8e2d4, levan: 0x5d8a4e, deniz: 0xc0504d };
 const DECK = 2.5;
@@ -748,13 +748,19 @@ export function createScene(canvas) {
     // Pruva direğinde çapraz seren ve fener
   }
   // Pruvada gemi adı (oyuncunun verdiği ad)
-  const nameMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
+  const nameMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
   {
+    // Ad şeridi gövdenin kavisini izler (düz levha kavisli pruvada gövdenin içine giriyordu)
     for (const sx of [-1, 1]) {
-      const nz = -15.6, ny = DECK + 0.55, nx = halfBreadth(nz, ny) + 0.03;
-      const ang = Math.atan2(halfBreadth(nz + 0.6, ny) - halfBreadth(nz - 0.6, ny), 1.2);
-      const pl = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 0.5), nameMat);
-      pl.position.set(sx * nx, ny, nz); pl.rotation.y = sx * (Math.PI / 2) - sx * ang; ship.add(pl);
+      const nz = -14.6, ny = DECK + 0.5, W = 3.4, H = 0.52, N = 32;
+      const g = new THREE.PlaneGeometry(W, H, N, 2), P = g.attributes.position;
+      for (let i = 0; i < P.count; i++) {
+        const u = P.getX(i), v = P.getY(i);                 // u: -W/2..W/2 (metin soldan sağa)
+        const z = nz + (sx > 0 ? -u : u), y = ny + v;        // sancakta baş sağda, iskelede baş solda
+        P.setXYZ(i, sx * (halfBreadth(z, y) + 0.05), y, z);
+      }
+      g.computeVertexNormals();
+      const pl = new THREE.Mesh(g, nameMat); pl.renderOrder = 2; ship.add(pl);
     }
   }
   const sternMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
@@ -863,7 +869,8 @@ export function createScene(canvas) {
   const ccSky = createSkyLayers(scene, renderer, sky);
   const waterN = new THREE.TextureLoader().load('tex/water_n.jpg'); waterN.wrapS = waterN.wrapT = THREE.RepeatWrapping;
   const ocean = createOcean(scene, ccSky, waterN, { grid: 130, size: 800 });
-  ocean.setWaves(2, 0.6);
+  ocean.setWaves(-0.6, 0.6); let seaF = -0.6, seaTarget = -0.6, seaState = 'calm';
+  const SEA_F = { calm: -0.62, light: 0.5, moderate: 1.9, storm: 4.4 };
   ocean.setHulls([{ x: 0, z: -0.75, head: Math.PI, L: 41.8, beam: 6.3, foam: 1 }]);
   // Işık durumu (ruh hâli + hava) yumuşak geçişle; gökyüzü katmanlarına ve okyanusa verilir
   const LT = { sun: new THREE.Vector3(-0.5, 0.62, 0.42).normalize(), day: 1, dusk: 0, night: 0, storm: 0 };
@@ -1099,6 +1106,7 @@ export function createScene(canvas) {
     props.fish.visible = running.has('fish');
     props.rain.visible = running.has('rain') || s.jobsToday.includes('rain');
     weather = DBG_WX || s.weather || 'clear';
+    seaState = s.sea || 'calm'; seaTarget = SEA_F[seaState] ?? -0.6;
     wetTarget = weather === 'rain' || running.has('rain') ? 1 : mood === 'night' ? 0.6 : mood === 'dusk' ? 0.35 : s.jobsToday.includes('rain') ? 0.45 : 0.12;
     props.bucket.visible = s.jobsToday.includes('fish') || running.has('fish');
     const busyWho = {};
@@ -1159,9 +1167,10 @@ export function createScene(canvas) {
     if (!LOC[k]) return;
     active = k; cam = LOC[k].cam; camFit(cam);
     if (!cam.base) cam.base = { target: cam.target.clone(), pitch: cam.pitch, yaw: cam.yaw };
-    if (k !== 'deck') { cam.yaw = cam.yaw0 ?? 0; cam.target.copy(cam.base.target); cam.pitch = cam.base.pitch; cam.zoom = 1; cam.yawFree = Math.PI; cam.pitchR = [0.05, 1.45]; }
+    if (k !== 'deck') { cam.yaw = cam.yaw0 ?? 0; cam.target.copy(cam.base.target); cam.pitch = cam.base.pitch; cam.zoom = 1; cam.yawFree = Math.PI; cam.pitchR = [0.05, 1.45];
+      if (LOC[k].scene?.userData?.box) { cam.pitch = Math.min(cam.base.pitch, 0.3); cam.pitchR = [-0.45, 1.3]; } }
     syncGoal(cam); vel.yaw = vel.pitch = 0;
-    camera.fov = k === 'deck' ? 38 : 46; camera.updateProjectionMatrix();
+    camera.fov = k === 'deck' ? 38 : 72; camera.updateProjectionMatrix();
   }
 
   const _lk = new THREE.Vector3();
@@ -1188,6 +1197,11 @@ export function createScene(canvas) {
     const P0 = 0.04, pc = Math.max(P0, cam.pitch), look = Math.min(1.25, Math.max(0, P0 - cam.pitch) * 1.25);
     const cx = Math.sin(cam.yaw) * Math.cos(pc), cy = Math.sin(pc), cz = Math.cos(cam.yaw) * Math.cos(pc);
     camera.position.set(cam.target.x + cx * d, cam.target.y + cy * d, cam.target.z + cz * d);
+    if (active !== 'deck') {   // oda içinde kal: kamera duvarların, tavanın ve zeminin içinde
+      const bx = LOC[active]?.scene?.userData?.box;
+      if (bx) { const m = 0.18, P = camera.position;
+        P.x = Math.max(-bx.w / 2 + m, Math.min(bx.w / 2 - m, P.x)); P.z = Math.max(-bx.d / 2 + m, Math.min(bx.d / 2 - m, P.z)); P.y = Math.max(0.35, Math.min(bx.h - 0.12, P.y)); }
+    }
     if (look > 0) { _lk.copy(cam.target); _lk.y += Math.tan(look) * d * Math.cos(pc); camera.lookAt(_lk); } else camera.lookAt(cam.target);
     lightK += ((lightsOn ? 1 : 0) - lightK) * Math.min(1, dt * 2.5);
     if (active !== 'deck') {   // oda ışığı: lambalar (lightK) + pencereden gün ışığı (gece azalır)
@@ -1201,7 +1215,7 @@ export function createScene(canvas) {
       // Okyanus ve gökyüzü (Catch & Capital): hedef ışık durumuna yumuşak geçiş
       {
         const mk = mood === 'dusk' ? 'dusk' : mood === 'night' ? 'night' : 'day';
-        const tg = { day: mk === 'day' ? 1 : mk === 'dusk' ? 0.3 : 0, dusk: mk === 'dusk' ? 1 : 0, night: mk === 'night' ? 1 : 0, storm: weather === 'rain' ? 0.6 : weather === 'cloudy' ? 0.3 : 0 };
+        const tg = { day: mk === 'day' ? 1 : mk === 'dusk' ? 0.3 : 0, dusk: mk === 'dusk' ? 1 : 0, night: mk === 'night' ? 1 : 0, storm: Math.max(weather === 'rain' ? 0.6 : weather === 'cloudy' ? 0.3 : 0, seaState === 'storm' ? 0.85 : seaState === 'moderate' ? 0.25 : 0) };
         const kk = Math.min(1, dt * 0.8); let ch = 0;
         for (const key of ['day', 'dusk', 'night', 'storm']) { const d = tg[key] - LT[key]; if (Math.abs(d) > 0.002) { LT[key] += d * kk; ch = 1; } }
         LT.sun.lerp(SKY[mk].dir.clone().normalize(), kk).normalize();
@@ -1209,6 +1223,8 @@ export function createScene(canvas) {
         if (ch && t - ccSetT > 0.4 || !ccSetT) { ccSetT = t || 0.01; ccSky.set(LT); }
         ccSky.update(t, cam.target);
         ocean.update(t, cam.target, LT, ccFog, weather === 'rain');
+        // deniz durumu yavaşça değişir (çarşaf ↔ fırtına)
+        if (Math.abs(seaTarget - seaF) > 0.01) { seaF += (seaTarget - seaF) * Math.min(1, dt * 0.25); ocean.setWaves(seaF, 0.6); }
       }
       foamU.uT.value = t;
       foamU.uLight.value += ((mood === 'night' ? 0.16 : mood === 'dusk' ? 0.62 : 1) - foamU.uLight.value) * Math.min(1, dt * 2);
@@ -1402,7 +1418,7 @@ export function createScene(canvas) {
       pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: cam.gZoom, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, ang: Math.atan2(b.y - a.y, b.x - a.x), yaw: cam.gYaw }; drag = null; return;
     }
     const now = performance.now();
-    if (now - lastTap < 280 && cam.base) { cam.gTarget.copy(cam.base.target); cam.gZoom = 1; cam.gPitch = cam.base.pitch; cam.gYaw = active === 'deck' ? cam.base.yaw : (cam.yaw0 ?? 0); }
+    if (now - lastTap < 280 && cam.base) { cam.gTarget.copy(cam.base.target); cam.gZoom = 1; cam.gPitch = active !== 'deck' && LOC[active].scene?.userData?.box ? Math.min(cam.base.pitch, 0.3) : cam.base.pitch; cam.gYaw = active === 'deck' ? cam.base.yaw : (cam.yaw0 ?? 0); }
     lastTap = now;
     drag = { x: e.clientX, y: e.clientY, yaw: cam.gYaw, pitch: cam.gPitch, lx: e.clientX, ly: e.clientY, lt: now };
   });

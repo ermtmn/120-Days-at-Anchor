@@ -12,8 +12,8 @@ const OCEAN_VS = `
 uniform float uT, uQ; uniform vec4 uW[6]; uniform vec2 uOff;
 varying vec3 vW; varying vec3 vN; varying float vH; varying float vJ;
 void main(){
-  vec2 xz = position.xz + uOff; vec3 p = vec3(xz.x, 0.0, xz.y); vec3 n = vec3(0.0,1.0,0.0); float jac = 0.0;
-  for(int i=0;i<6;i++){ vec2 D = uW[i].xy; float A = uW[i].z, L = uW[i].w; if(A<=0.0) continue; float k = 6.2831853/L, w = sqrt(9.8*k), ph = k*dot(D,xz) - w*uT + float(i)*1.7; float Cc = cos(ph), S = sin(ph);
+  vec2 xz = position.xz + uOff; vec3 p = vec3(xz.x, 0.0, xz.y); vec3 n = vec3(0.0,1.0,0.0); float jac = 0.0; float fall = 1.0 - smoothstep(260.0, 1100.0, length(position.xz));
+  for(int i=0;i<6;i++){ vec2 D = uW[i].xy; float A = uW[i].z * fall, L = uW[i].w; if(A<=0.0) continue; float k = 6.2831853/L, w = sqrt(9.8*k), ph = k*dot(D,xz) - w*uT + float(i)*1.7; float Cc = cos(ph), S = sin(ph);
     p.x += uQ*A*D.x*Cc; p.z += uQ*A*D.y*Cc; p.y += A*S; n.x -= D.x*k*A*Cc; n.z -= D.y*k*A*Cc; n.y -= uQ*k*A*S; jac += uQ*k*A*S; }
   vH = p.y; p.y += modelMatrix[3].y; vW = p; vN = n; vJ = jac; gl_Position = projectionMatrix*viewMatrix*vec4(p,1.0);
 }`;
@@ -140,6 +140,11 @@ export function createOcean(scene, env, waterN, opts = {}) {
   };
   const mat = new T.ShaderMaterial({ uniforms: U, vertexShader: OCEAN_VS, fragmentShader: OCEAN_FS });
   const mesh = new T.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = -1; scene.add(mesh);
+  // Ufka kadar kesintisiz deniz: aynı gölgelendiriciyle yakın ızgaranın dışında geniş bir halka (dalgalar uzakta söner, pus ufukta birleşir)
+  if (opts.ring !== false) {
+    const rg = new T.RingGeometry(SZ / 2 - 24, opts.ring || 4800, 160, 10); rg.rotateX(-Math.PI / 2);
+    const ring = new T.Mesh(rg, mat); ring.frustumCulled = false; ring.renderOrder = -1; mesh.add(ring); O.ring = ring;
+  }
   O.far = new T.Mesh(new T.PlaneGeometry(9000, 9000), new T.MeshBasicMaterial({ color: 0x0B3A52, fog: false })); O.far.rotation.x = -Math.PI / 2; O.far.renderOrder = -2; scene.add(O.far);
   O.mesh = mesh; O.U = U;
   O.setWaves = function (force, dir) {
@@ -168,7 +173,7 @@ export function createOcean(scene, env, waterN, opts = {}) {
     U.uStorm.value = L.storm; U.uNight.value = L.night; U.uDay.value = L.day; U.uRain.value = rain ? 1 : 0;
     U.uFogCol.value.set(fog.color.r, fog.color.g, fog.color.b); U.uFogD.value = fog.density;
     O.far.material.color.copy(deep).lerp(shal, 0.25).lerp(fog.color, 0.5);
-    O.far.position.set(camPos.x, -2.5, camPos.z);
+    O.far.position.set(camPos.x, -1.2, camPos.z); O.far.material.color.copy(fog.color);
   };
   return O;
 }

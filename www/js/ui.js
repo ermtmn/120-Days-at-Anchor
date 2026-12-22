@@ -8,11 +8,11 @@ import { CARD_BY_ID } from './cards.js';
 import { JOBS, JOB_IDS } from './jobs.js';
 import { STR, defaultLang } from './i18n.js';
 import { icon } from './icons.js';
-import { createScene, diagRead, diagClear } from './scene.js';
+import { createScene } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.28.0';
+const VERSION = '0.28.1';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -373,14 +373,14 @@ function edState() {
   const t = T();
   if (S.phase === 'night') {
     if (S.nightCard) return null;
-    if (E.running(S)) return { cls: 'wait', html: `${icon('clock')}${t.jobsRunning(fmt(Math.max(...S.jobs.map(j => E.remaining(j, now())))))}`, act: 'jobs' };
+    if (E.running(S)) return { cls: 'wait off', html: `${icon('clock')}${t.jobsRunning(fmt(Math.max(...S.jobs.map(j => E.remaining(j, now())))))}`, act: 'jobs' };
     return { cls: 'night', html: `${icon('sun')}${t.sleepBtn}`, act: 'sleep' };
   }
   if (S.phase !== 'day') return null;
   if (S.events.length) return { cls: 'wait', html: `<b class="exc">!</b>${t.eventsWaiting(S.events.length)}`, act: 'event' };
   if ((S.clock ?? E.DAY_START) < E.EVENING_AT) return { cls: '', html: `${icon('clock')}${t.advance}<small>${hhmm(S.clock ?? E.DAY_START)}</small>`, act: 'advance' };
   const b = E.endBlock(S);
-  if (b === 'jobs') return { cls: 'wait', html: `${icon('clock')}${t.jobsRunning(fmt(Math.max(...S.jobs.map(j => E.remaining(j, now())))))}`, act: 'jobs' };
+  if (b === 'jobs') return { cls: 'wait off', html: `${icon('clock')}${t.jobsRunning(fmt(Math.max(...S.jobs.map(j => E.remaining(j, now())))))}`, act: 'jobs' };
   if (b === 'crew') return { cls: 'wait', html: `${icon('crew')}${t.needJobs(E.idleCrew(S).map(id => t.crew[id][0]).join(', '))}`, act: 'crew' };
   return { cls: '', html: `${icon('bowl')}${t.supper}`, act: 'evening' };
 }
@@ -402,7 +402,7 @@ function reportSheet() {
     `<span class="chip ${r.delta[k] < 0 ? 'neg' : 'pos'}">${icon(k)}${r.delta[k] > 0 ? '+' : ''}${r.delta[k]}</span>`).join('') : '';
   const left = (r.left || []).map(id => `<p><b>${t.leftShip(t.crew[id][0])}</b></p>`).join('');
   return `<div class="sh"><div class="shh">${icon(S.weather === 'rain' ? 'rain' : S.weather === 'cloudy' ? 'cloud' : 'sun')}<b>${t.morning}</b><span>${t.day} ${S.day}</span></div>
-    <p>${t.news[r.news]}</p>${left}${grumbleHtml(r.grumble)}${chips ? `<div class="chips">${chips}</div>` : ''}
+    <p>${t.news[r.news]}</p>${S.day > 1 && t.seaNote[S.sea || 'calm'] ? `<p class="seanote ${S.sea}">${icon('wave')}${t.seaNote[S.sea || 'calm']}</p>` : ''}${left}${grumbleHtml(r.grumble)}${chips ? `<div class="chips">${chips}</div>` : ''}
     <button class="cta" data-act="report">${t.ok}</button></div>`;
 }
 
@@ -474,7 +474,7 @@ function bindSheet() {
   box.querySelectorAll('[data-side]').forEach(b => b.onclick = () => {
     haptic('medium');
     Audio.sfx('decide');
-    snapUndo();
+
     if (S.phase === 'night') E.chooseNight(S, b.dataset.side);
     else { E.resolveEvent(S, sheet.id, b.dataset.side, now()); for (const j of S.jobs) scheduleJobNotif(j); sheet = null; }
     render();
@@ -647,25 +647,34 @@ function logView() {
   return html;
 }
 function settingsView() {
-  const t = T();
-  return `<div class="pane">
+  const t = T(), full = M.isFull();
+  if (!full && !payPrice) M.price().then(p => { if (p && !payPrice) { payPrice = p; if (tab === 'settings') render(); } });
+  const tile = (key, on, ic, label) => `<button class="tgl ${on ? 'on' : ''}" data-tg="${key}">${icon(ic)}<span>${label}</span><i>${on ? t.on : t.off}</i></button>`;
+  return `<div class="setwrap">
+    ${full ? `<div class="store owned"><div class="stbadge">★</div><div><b>${t.fullLabel}</b><small>${t.fullOwned}</small></div></div>`
+    : `<div class="store"><div class="stglow"></div>
+        <div class="sttop"><span class="sttag">${t.storeTag}</span><b>${t.fullLabel}</b><small>${t.storeSub}</small></div>
+        <ul class="stlist">${t.payPts.map(x => `<li>${x}</li>`).join('')}</ul>
+        <button class="stbuy" data-pay="buy">${t.buyFull(payPrice || M.FALLBACK_PRICE)}</button>
+        <button class="stlink" data-pay="restore">${t.restore}</button></div>`}
+    <h4 class="sethd">${t.setSound}</h4>
+    <div class="tgls">${tile('music', prefs.music, 'note', t.music)}${tile('ambience', prefs.ambience, 'wave', t.ambienceShort)}${tile('haptics', prefs.haptics, 'vib', t.haptics)}</div>
+    <h4 class="sethd">${t.setGame}</h4>
+    <div class="pane slim">
       <div class="set"><span>${t.language}</span><div class="seg">${['tr', 'en'].map(l => `<button data-l="${l}" class="${lang === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</div></div>
-      <div class="set"><span>${t.haptics}</span><div class="seg"><button data-h="1" class="${prefs.haptics ? 'on' : ''}">${t.on}</button><button data-h="0" class="${!prefs.haptics ? 'on' : ''}">${t.off}</button></div></div>
-      <div class="set"><span>${t.music}</span><div class="seg"><button data-mu="1" class="${prefs.music ? 'on' : ''}">${t.on}</button><button data-mu="0" class="${!prefs.music ? 'on' : ''}">${t.off}</button></div></div>
-      <div class="set"><span>${t.ambience}</span><div class="seg"><button data-am="1" class="${prefs.ambience ? 'on' : ''}">${t.on}</button><button data-am="0" class="${!prefs.ambience ? 'on' : ''}">${t.off}</button></div></div>
-      <div class="set"><span>${t.gfx}<small class="sethelp">${t.gfxHelp}</small></span><div class="seg">${['high', 'mid', 'low'].map(q => `<button data-gfx="${q}" class="${(prefs.gfx || 'high') === q ? 'on' : ''}">${t.gfxOpt[q]}</button>`).join('')}</div></div>
-      <div class="set"><span>${t.fullLabel}<small class="sethelp">${M.isFull() ? t.fullOwned : t.fullHelp}</small></span>${M.isFull() ? `<span class="okb">✓</span>` : `<button class="mini" data-pay="buy">${t.buyShort}</button>`}</div>
-      <div class="set"><span>${t.restore}</span><button class="mini" data-pay="restore">${t.restoreShort}</button></div>
-      <div class="set"><span>${t.adPriv}</span><button class="mini" data-pay="privacy">${t.open}</button></div>
-      ${M.canTestUnlock() ? `<div class="set"><span>${t.testLabel}</span><button class="mini" data-pay="${M.isFull() ? 'testlock' : 'testunlock'}">${M.isFull() ? t.testLockB : t.testUnlockB}</button></div>` : ''}
-      <div class="set"><a class="linkrow" href="https://azaleasan.com" target="_blank" rel="noopener">${t.privacy}</a></div>
-      <div class="set"><span>${t.version}</span><span style="color:var(--mute)">${VERSION}</span></div>
-      <p class="credits"><b>${t.creditsT}</b><br>${t.credits}</p>
+      <div class="set"><span>${t.gfx}</span><div class="seg">${['high', 'mid', 'low'].map(q => `<button data-gfx="${q}" class="${(prefs.gfx || 'high') === q ? 'on' : ''}">${t.gfxOpt[q]}</button>`).join('')}</div></div>
+      <button class="setrow" id="tutagain"><span>${t.coachAgain}</span><b>›</b></button>
     </div>
-    <div class="pane diag"><div class="set"><span>${t.diag}</span><button class="mini" id="diagclr">${t.diagClear}</button></div>
-      ${(() => { const d = diagRead(); return d.length ? d.map(x => `<code>${esc(x)}</code>`).join('') : `<small>${t.diagEmpty} · ${esc(glInfo())}</small>`; })()}</div>
-    <button class="cta ghost" id="tutagain">${t.coachAgain}</button>
-    <button class="cta ghost danger" id="restart">${confirmRestart ? t.restartQ : t.restart}</button>`;
+    <h4 class="sethd">${t.setMore}</h4>
+    <div class="pane slim">
+      ${full ? `<button class="setrow" data-pay="restore"><span>${t.restore}</span><b>›</b></button>` : ''}
+      <button class="setrow" data-pay="privacy"><span>${t.adPriv}</span><b>›</b></button>
+      <a class="setrow" href="https://azaleasan.com" target="_blank" rel="noopener"><span>${t.privacy}</span><b>›</b></a>
+      ${M.canTestUnlock() ? `<button class="setrow" data-pay="${full ? 'testlock' : 'testunlock'}"><span>${t.testLabel}</span><b>${full ? t.testLockB : t.testUnlockB}</b></button>` : ''}
+    </div>
+    <button class="cta ghost danger" id="restart">${confirmRestart ? t.restartQ : t.restart}</button>
+    <details class="credits"><summary>${t.creditsT} · ${t.version} ${VERSION}</summary><p>${t.credits}</p></details>
+  </div>`;
 }
 function bindTab() {
   app.querySelectorAll('[data-open]').forEach(c => c.onclick = e => {
@@ -685,11 +694,8 @@ function bindTab() {
   if (tab !== 'settings') return;
   const ta = $('#tutagain'); if (ta) ta.onclick = () => { prefs.tut = []; prefs.tutOff = false; savePrefs(); haptic(); toast(T().coachReset); };
   app.querySelectorAll('[data-gfx]').forEach(b => b.onclick = () => { prefs.gfx = b.dataset.gfx; savePrefs(); if (scene) scene.setGfx(prefs.gfx); haptic(); render(); });
-  const dc = $('#diagclr'); if (dc) dc.onclick = () => { diagClear(); render(); };
   app.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { lang = b.dataset.l; haptic(); render(); });
-  app.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { prefs.haptics = b.dataset.h === '1'; savePrefs(); haptic(); render(); });
-  app.querySelectorAll('[data-mu]').forEach(b => b.onclick = () => { prefs.music = b.dataset.mu === '1'; savePrefs(); Audio.setPrefs(prefs); haptic(); render(); });
-  app.querySelectorAll('[data-am]').forEach(b => b.onclick = () => { prefs.ambience = b.dataset.am === '1'; savePrefs(); Audio.setPrefs(prefs); haptic(); render(); });
+  app.querySelectorAll('[data-tg]').forEach(b => b.onclick = () => { const k = b.dataset.tg; prefs[k] = !prefs[k]; savePrefs(); Audio.setPrefs(prefs); haptic(); render(); });
   $('#restart').onclick = () => {
     if (!confirmRestart) { confirmRestart = true; haptic('medium'); return render(); }
     E.clearSave(); cancelAllNotifs(); S = null; tab = 'deck'; sheet = null; confirmRestart = false; destroy(); render();

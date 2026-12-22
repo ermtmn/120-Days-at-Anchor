@@ -419,3 +419,39 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .shipcard dt { color: var(--mute); }
 .shipcard dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .daypill em { font-style: normal; font-variant-numeric: tabular-nums; color: var(--ink, #fff); margin-left: 4px; }
+
+/* 0.28.1 ayarlar: mobil oyun tarzı */
+.setwrap { display: flex; flex-direction: column; gap: 10px; }
+.store { position: relative; overflow: hidden; border-radius: 22px; padding: 18px 18px 14px; color: #1b1406;
+  background: linear-gradient(150deg, #ffe08a 0%, #f2b53c 45%, #d98a1e 100%); box-shadow: 0 10px 28px rgba(242,181,60,.28), inset 0 1px 0 rgba(255,255,255,.6); }
+.stglow { position: absolute; inset: -40% -20% auto auto; width: 70%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.55), transparent 65%); pointer-events: none; }
+.sttop b { display: block; font-size: 26px; font-weight: 800; letter-spacing: .2px; }
+.sttop small { display: block; font-size: 14px; opacity: .8; margin-top: 2px; }
+.sttag { display: inline-block; background: #1b1406; color: #ffd66b; font-size: 11px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; margin-bottom: 8px; }
+.stlist { list-style: none; padding: 0; margin: 12px 0 14px; font-size: 14px; font-weight: 600; }
+.stlist li { padding: 3px 0 3px 24px; position: relative; }
+.stlist li::before { content: '✓'; position: absolute; left: 0; top: 2px; width: 17px; height: 17px; border-radius: 50%; background: #1b1406; color: #ffd66b; font-size: 11px; display: grid; place-items: center; }
+.stbuy { width: 100%; border: 0; border-radius: 16px; padding: 16px; font-size: 18px; font-weight: 800; color: #fff; background: linear-gradient(180deg, #2f9e5b, #1f7a43);
+  box-shadow: 0 4px 0 #165a31, 0 8px 18px rgba(0,0,0,.25); animation: stpulse 2.2s ease-in-out infinite; }
+.stbuy:active { transform: translateY(3px); box-shadow: 0 1px 0 #165a31; }
+@keyframes stpulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+.stlink { display: block; margin: 10px auto 0; background: none; border: 0; color: #3a2a0a; font-size: 13px; text-decoration: underline; }
+.store.owned { display: flex; align-items: center; gap: 14px; padding: 14px 16px; }
+.store.owned b { font-size: 18px; } .store.owned small { display: block; font-size: 13px; opacity: .8; }
+.stbadge { width: 42px; height: 42px; border-radius: 50%; background: #1b1406; color: #ffd66b; display: grid; place-items: center; font-size: 22px; flex: none; }
+.sethd { margin: 8px 4px 0; font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: var(--mute); font-weight: 700; }
+.tgls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tgl { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 6px 10px; border-radius: 18px; border: 1px solid var(--line); background: var(--panel); color: var(--mute); font-size: 13px; }
+.tgl .ic { width: 26px; height: 26px; } .tgl i { font-style: normal; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.06); }
+.tgl.on { color: var(--ink, #fff); border-color: var(--brass); background: rgba(242,181,60,.1); } .tgl.on i { background: var(--brass); color: #1b1406; }
+.pane.slim { padding: 4px 16px; }
+.setrow { display: flex; width: 100%; align-items: center; justify-content: space-between; min-height: 52px; background: none; border: 0; border-top: 1px solid var(--line); color: inherit; font: inherit; font-size: 15px; text-decoration: none; padding: 0; }
+.pane.slim > :first-child { border-top: 0; } .pane.slim .set + .set, .pane.slim .set + .setrow { border-top: 1px solid var(--line); }
+.setrow b { color: var(--mute); font-weight: 500; font-size: 15px; }
+details.credits { color: var(--mute); font-size: 12px; padding: 4px 6px 10px; } details.credits summary { text-align: center; cursor: pointer; } details.credits p { margin-top: 8px; line-height: 1.45; }
+/* 0.28.1: konum çubuğu başlığın altında, rozetler kesilmesin */
+#app.deckmode .locbar { top: calc(var(--st) + 54px); padding-top: 7px; padding-bottom: 3px; z-index: 7; }
+.seanote { display: flex; gap: 8px; align-items: center; font-size: 14px !important; color: var(--mute); }
+.seanote .ic { width: 18px; height: 18px; flex: none; } .seanote.storm { color: #f0a090; } .seanote.moderate { color: var(--brass); }
+#app.deckmode .toast { top: calc(var(--st) + 108px); z-index: 8; }
+.endday.off { background: rgba(16, 30, 44, .78); color: var(--mute); border-style: dashed; box-shadow: none; font-variant-numeric: tabular-nums; }

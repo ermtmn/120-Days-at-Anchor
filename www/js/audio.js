@@ -4,7 +4,8 @@
 let ctx = null, master, musicBus, ambBus, verbIn, started = false;
 let prefs = { music: true, ambience: true };
 let mood = { night: 0, tension: 0.2, rain: 0, gen: 0, loc: 'deck' };
-let timers = [];
+const timers = new Set();
+function later(fn, ms) { const id = setTimeout(() => { timers.delete(id); try { if (ctx) fn(); } catch (e) {} }, ms); timers.add(id); }
 
 // Akorlar: Am(add9) – Fmaj7 – Dm7 – E7sus4 → Am …  (MIDI)
 const CHORDS = [[45, 57, 60, 64, 71], [41, 53, 57, 60, 64], [38, 50, 57, 60, 65], [40, 52, 57, 59, 62]];
@@ -54,7 +55,7 @@ function scheduleChords() {
   let i = 0, next = ctx.currentTime + 0.3;
   const step = () => {
     while (next < ctx.currentTime + 4) { pad(CHORDS[i % CHORDS.length], next, 9.5); i++; next += 9.5; }
-    timers.push(setTimeout(step, 1500));
+    later(step, 1500);
   };
   step();
 }
@@ -79,7 +80,7 @@ function schedulePiano() {
       }
       next += 1.5 + Math.random() * 1.5;
     }
-    timers.push(setTimeout(step, 700));
+    later(step, 700);
   };
   step();
 }
@@ -97,7 +98,7 @@ function schedulePulse() {
       }
       next += 2.2 - 0.6 * k;
     }
-    timers.push(setTimeout(step, 600));
+    later(step, 600);
   };
   step();
 }
@@ -130,9 +131,9 @@ function scheduleCreak() {
       const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.5, t + 0.3); g.gain.linearRampToValueAtTime(0, t + 1.0);
       src.connect(bp).connect(g).connect(ambBus); src.start(t); src.stop(t + 1.1);
     }
-    timers.push(setTimeout(step, 9000 + Math.random() * 14000));
+    later(step, 9000 + Math.random() * 14000);
   };
-  timers.push(setTimeout(step, 6000));
+  later(step, 6000);
 }
 
 // ---------- Jeneratör uğultusu ----------
@@ -174,9 +175,9 @@ function gull(t, vol = 0.12) {
 function scheduleGulls() {
   const step = () => {
     if (ctx.state === 'running' && mood.night < 0.5 && mood.rain < 0.5 && mood.loc === 'deck') gull(ctx.currentTime + 0.1, 0.05 + Math.random() * 0.06);
-    timers.push(setTimeout(step, 12000 + Math.random() * 25000));
+    later(step, 12000 + Math.random() * 25000);
   };
-  timers.push(setTimeout(step, 8000));
+  later(step, 8000);
 }
 // ---------- Demir zinciri: seyrek metal tıngırtısı (güvertede) ----------
 function clank(t, vol = 0.08) {
@@ -189,9 +190,9 @@ function clank(t, vol = 0.08) {
 function scheduleChain() {
   const step = () => {
     if (ctx.state === 'running' && mood.loc === 'deck') { const t = ctx.currentTime + 0.1; clank(t, 0.05 + mood.rain * 0.04); if (Math.random() < 0.5) clank(t + 0.18, 0.035); }
-    timers.push(setTimeout(step, 15000 + Math.random() * 20000 - mood.rain * 8000));
+    later(step, 15000 + Math.random() * 20000 - mood.rain * 8000);
   };
-  timers.push(setTimeout(step, 11000));
+  later(step, 11000);
 }
 // ---------- Tek seferlik efektler ----------
 // bell: gemi çanı (gün bitince iki vuruş) · ding: iş bitti · reel: olta makarası · splash: balık sudan çıkar
@@ -247,5 +248,28 @@ export function setMood(m) {
   if (rainGain && ctx) rainGain.gain.setTargetAtTime(mood.rain * 0.22, ctx.currentTime, 3);
   if (ctx) setGen();
 }
-export function pause() { if (ctx && ctx.state === 'running') ctx.suspend(); }
-export function resume() { if (ctx && started && ctx.state !== 'running') ctx.resume(); }
+let paused = false;
+export function pause() { paused = true; if (ctx && ctx.state === 'running') ctx.suspend(); }
+export function resume() { paused = false; if (ctx && started && ctx.state !== 'running') ctx.resume().catch(() => {}); }
+
+// iOS sesi zaman zaman keser: reklam, bildirim, arama, ekran kilidi ya da WebKit'in "interrupted" durumu.
+// Bekçi: oyun görünürken bağlam durmuşsa yeniden başlatır; saat ilerlemiyorsa bağlamı baştan kurar. Böylece müzik ve ortam sesi hiç bitmez.
+let lastT = -1, stall = 0;
+function rebuild() {
+  for (const id of timers) clearTimeout(id); timers.clear();
+  const old = ctx; ctx = null; seaGain = null; rainGain = null; lastT = -1; stall = 0;
+  try { old && old.close(); } catch (e) {}
+  init(); if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+}
+function watchdog() {
+  if (!started || paused || document.hidden) { lastT = -1; return; }
+  if (!ctx) { init(); return; }
+  if (ctx.state !== 'running') { ctx.resume().catch(() => {}); stall++; if (stall > 4) rebuild(); return; }
+  if (lastT >= 0 && ctx.currentTime - lastT < 0.5) { if (++stall > 2) rebuild(); } else stall = 0;
+  lastT = ctx.currentTime;
+}
+setInterval(watchdog, 2500);
+const kick = () => { if (started && ctx && ctx.state !== 'running' && !paused) ctx.resume().catch(() => {}); };
+window.addEventListener('pointerdown', kick, true);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { lastT = -1; kick(); } });
+try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {}

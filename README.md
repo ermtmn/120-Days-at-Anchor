@@ -7,7 +7,18 @@ Azaleasan mobil oyunu. Haciz konmuş 3.000 tonluk bir koster gemisi, Port Azalea
 - Yalnızca mobil, yalnızca dikey ekran. Web sürümü yayınlanmayacak; tarayıcı yalnızca geliştirme sırasında hızlı deneme için.
 - İlk etap yalnızca iOS (iPhone). Android şimdilik yok.
 
-## Durum: 0.28.0 — gün içi saat, MV Azaleasan
+## Durum: 0.28.1 — ayarlar, ses, deniz durumu, odalar
+
+- Ayarlar mobil oyun tarzında: üstte göze çarpan Tam Sürüm kartı, ses/titreşim için büyük düğmeler; Tanılama kaldırıldı.
+- Müzik ve ortam sesi kesilmez: iOS ses bağlamı durursa bekçi yeniden başlatır, gerekirse baştan kurar.
+- "Kararı geri al" seçeneği kaldırıldı.
+- Deniz durumu günlük: çarşaf / hafif / orta / fırtına (çoğu gün sakin; hikâye ilerledikçe ve gövde zayıfladıkça fırtına artar, fırtına gövdeyi biraz yorar). Sabah raporunda yazar; çarşaf denizde gemi kıpırdamaz.
+- Deniz ufka kadar kesintisiz (yakın ızgaranın dışında aynı gölgelendiricili halka).
+- Odalarda kamera oda içinde kalır, ön duvar ve tavan eklendi, geniş açı: her yöne dönüşte oda ekranı doldurur.
+- Pruvadaki gemi adı gövde kavisini izler; giriş görseli geminin tamamını gösterir; Yaşar'ın kuzine noktası tezgâhın önüne alındı.
+- Akşam saatinde açık görev varsa buton pasif görünür ("Açık görevler var · süre"), dokununca açıklama gelir.
+
+## 0.28.0 — gün içi saat, MV Azaleasan
 
 - "Günü bitir" yerine **Zamanı ilerlet**: her basışta saat 45–150 dk rastgele ilerler (06:00 → 18:00), arada olay/tartışma çıkabilir.
 - Akşama geçmek için: bekleyen olay yok, **süren iş yok** (iş bitmeden akşam olmaz), herkes günde en az bir görev almış.

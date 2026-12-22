@@ -195,6 +195,7 @@ export function migrate(s) {
   if (!s.pantry) initPantry(s, s.res.f);
   if (!s.quests) rollQuests(s);
   if (!s.weather) s.weather = 'clear';
+  if (!s.sea) s.sea = 'calm';
   if (!s.flag) s.flag = 'TR';
   if (s.clock == null) s.clock = s.phase === 'night' ? NIGHT_AT : DAY_START;
   s.ship = 'Azaleasan'; s.imo = '7704277';   // gemi herkes için aynı
@@ -259,12 +260,27 @@ function rollWeather(s) {
   if (s.day === 1) return 'clear';
   const y = s.weather || 'clear', r = rng(s);
   const pRain = y === 'rain' ? 0.4 : y === 'cloudy' ? 0.3 : 0.12;
-  const pCloud = y === 'rain' ? 0.35 : 0.3;
+  const pCloud = y === 'rain' ? 0.35 : 0.22;
   return r < pRain ? 'rain' : r < pRain + pCloud ? 'cloudy' : 'clear';
+}
+// Deniz durumu: çoğu gün çarşaf ya da hafif dalga; bazen orta dalga, seyrek fırtına.
+// Hikâye ilerledikçe (evre) ve gövde zayıfladıkça fırtına olasılığı artar.
+export const SEAS = ['calm', 'light', 'moderate', 'storm'];
+export function rollSea(s) {
+  if (s.day <= 2) return 'calm';
+  const w = s.weather || 'clear', r = rng(s);
+  const extra = (stage(s) - 1) * 0.03 + (s.res.h < 35 ? 0.08 : 0);
+  const p = w === 'rain' ? [0, 0.25, 0.45, 0.3] : w === 'cloudy' ? [0.22, 0.48, 0.25, 0.05] : [0.55, 0.38, 0.06, 0.01];
+  p[3] += extra; p[0] = Math.max(0, p[0] - extra);
+  const tot = p.reduce((a, b) => a + b, 0); let acc = 0;
+  for (let i = 0; i < 4; i++) { acc += p[i] / tot; if (r < acc) return SEAS[i]; }
+  return 'calm';
 }
 
 function startDay(s, before, left, forced = []) {
   s.weather = rollWeather(s);
+  s.sea = rollSea(s);
+  if (s.sea === 'storm') s.res.h = Math.max(1, s.res.h - (1 + Math.floor(rng(s) * 2)));   // fırtına gövdeyi yorar
   s.clock = DAY_START;
   const ev = [...forced];
   // Günlere bağlı olaylar (20. gün aşçı çıplak dolaştı, 40. gün herkes kilo veriyor…)
@@ -511,6 +527,7 @@ export function evening(s, mode) {
   s.nightCard = n2 ? n2.id : null; s.phase = 'night'; s.clock = NIGHT_AT;
   // Gece havası: gündüz yağdıysa çoğunlukla sürer, yoksa bazen bastırır
   s.weather = s.weather === 'rain' ? (rng(s) < 0.6 ? 'rain' : 'cloudy') : (rng(s) < 0.14 ? 'rain' : s.weather);
+  if (s.weather === 'rain' && (s.sea || 'calm') === 'calm') s.sea = 'light';
 }
 export function sleep(s) {
   if (s.phase !== 'night' || s.nightCard || running(s)) return;

@@ -62,7 +62,7 @@ export const STR = {
     endShare: (p, k) => `Oyuncuların %${p}'i bu sonla bitirdi: ${k}.`, topTitle: 'En uzun dayanan kaptanlar',
     sleepBtn: 'Sabahı bekle', advance: 'Zamanı ilerlet', supper: 'Akşam yemeği',
     advanced: (h, m, c) => `${h ? h + ' sa ' : ''}${m ? m + ' dk' : ''} geçti · saat ${c}`,
-    jobsRunning: r => `İşler sürüyor · ${r}`, waitJobs: 'İşler bitmeden akşam olmaz. Bekle ya da işi hızlandır.',
+    jobsRunning: r => `Açık görevler var · ${r}`, waitJobs: 'Açık görevler bitmeden akşam olmaz. Görev bitince buton açılır; beklemek istemezsen sayaca dokunup işi hızlandır.',
     needJobs: n => `Görev bekliyor: ${n}`, needJobsHelp: 'Herkese günde en az bir görev ver. Görevler kişinin bulunduğu yerde, işaretli noktalarda.',
     coachSkip: 'Rehberi kapat', coachAgain: 'Rehberi yeniden göster', coachReset: 'Rehber yeni günlerde yeniden gösterilecek',
     coach: {
@@ -174,7 +174,7 @@ export const STR = {
     trust: 'Güven', morale: 'Moral', health: 'Sağlık', leftTag: 'Gemide değil',
     holdTitle: 'Kumanya', holdEmpty: 'Boş (balastta)', rewardL: 'Ödül', cargoLabel: 'Ambar', crewTitle: 'Mürettebat', aboard: 'gemide',
     logTitle: 'Kaptanın jurnali', logEmpty: 'Henüz bir karar yok.', rationLog: 'Akşam payı',
-    settingsTitle: 'Ayarlar', music: 'Müzik', ambience: 'Deniz ve gemi sesleri', language: 'Dil', haptics: 'Titreşim', on: 'Açık', off: 'Kapalı',
+    settingsTitle: 'Ayarlar', seaNote: { calm: 'Deniz çarşaf gibi. Gemi kıpırdamıyor.', light: 'Hafif dalga var.', moderate: 'Deniz kabardı, gemi yalpalıyor. Güvertede dikkat.', storm: 'Fırtına! Dalgalar bordaya vuruyor, gövde zorlanıyor.' }, storeTag: 'Tek seferlik', storeSub: '120 günün tamamı, reklamsız', setSound: 'Ses ve titreşim', setGame: 'Oyun', setMore: 'Diğer', ambienceShort: 'Ortam sesi', music: 'Müzik', ambience: 'Deniz ve gemi sesleri', language: 'Dil', haptics: 'Titreşim', on: 'Açık', off: 'Kapalı',
     restart: 'Yeni oyuna başla', restartQ: 'Mevcut oyun silinecek. Emin misin?', privacy: 'Gizlilik ve destek',
     version: 'Sürüm', night: 'Gece', dayTime: 'Gündüz', backToDeck: 'Güverteye dön',
     jobs: {
@@ -262,7 +262,7 @@ export const STR = {
     endShare: (p, k) => `${p}% of players ended like this: ${k}.`, topTitle: 'Longest-serving captains',
     sleepBtn: 'Wait for morning', advance: 'Pass time', supper: 'Supper',
     advanced: (h, m, c) => `${h ? h + ' h ' : ''}${m ? m + ' min' : ''} passed · ${c}`,
-    jobsRunning: r => `Jobs running · ${r}`, waitJobs: 'Evening won\'t come until the jobs are done. Wait, or speed a job up.',
+    jobsRunning: r => `Jobs still open · ${r}`, waitJobs: 'Evening won\'t come until the open jobs are done. The button unlocks when they finish; tap a timer to speed a job up.',
     needJobs: n => `Waiting for a job: ${n}`, needJobsHelp: 'Give everyone at least one job a day. Jobs are at the marked spots where each person works.',
     coachSkip: 'Turn off guide', coachAgain: 'Show the guide again', coachReset: 'The guide will show again',
     coach: {
@@ -374,7 +374,7 @@ export const STR = {
     trust: 'Trust', morale: 'Morale', health: 'Health', leftTag: 'Not aboard',
     holdTitle: 'Stores', holdEmpty: 'Empty (in ballast)', rewardL: 'Reward', cargoLabel: 'Hold', crewTitle: 'Crew', aboard: 'aboard',
     logTitle: 'Captain\'s log', logEmpty: 'No decisions yet.', rationLog: 'Evening rations',
-    settingsTitle: 'Settings', music: 'Music', ambience: 'Sea and ship sounds', language: 'Language', haptics: 'Haptics', on: 'On', off: 'Off',
+    settingsTitle: 'Settings', seaNote: { calm: 'The sea is flat as glass. The ship barely moves.', light: 'A light swell.', moderate: 'The sea is up and the ship is rolling. Careful on deck.', storm: 'Storm! Waves pound the side and the hull is straining.' }, storeTag: 'One-time', storeSub: 'All 120 days, no ads', setSound: 'Sound and haptics', setGame: 'Game', setMore: 'More', ambienceShort: 'Ambience', music: 'Music', ambience: 'Sea and ship sounds', language: 'Language', haptics: 'Haptics', on: 'On', off: 'Off',
     restart: 'Start a new game', restartQ: 'The current game will be deleted. Are you sure?', privacy: 'Privacy and support',
     version: 'Version', night: 'Night', dayTime: 'Day', backToDeck: 'Back to deck',
     jobs: {

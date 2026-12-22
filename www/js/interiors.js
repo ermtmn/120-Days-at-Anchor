@@ -202,8 +202,14 @@ function shell(w, d, h, { floor = 0x4a4f52, wall = 0xd9dcd6, ceil = false, floor
   if (back) gB.add(box(w, h, 0.08, wB, 0, h / 2, -d / 2));            // arka duvar
   gL.add(box(0.08, h, d, wS, -w / 2, h / 2, 0));            // sol duvar
   gR.add(box(0.08, h, d, wS, w / 2, h / 2, 0));             // sağ duvar
-  scene.userData.walls = [{ g: gL, axis: 'x', lim: -w / 2, sign: -1 }, { g: gR, axis: 'x', lim: w / 2, sign: 1 }, { g: gB, axis: 'z', lim: -d / 2, sign: -1 }];
-  if (ceil) g.add(box(w, 0.08, d, M(0xbfc3bd), 0, h, 0));
+  // Ön duvar ve tavan: kamera oda içinde kalır, her yöne dönüşte oda ekranı doldurur (dışarıdaki boşluk görünmez)
+  const gF = new THREE.Group(), gC = new THREE.Group(); g.add(gF, gC);
+  const wF = wB.clone(); wF.side = THREE.DoubleSide;
+  gF.add(box(w, h, 0.08, wF, 0, h / 2, d / 2));
+  gC.add(box(w, 0.08, d, M(ceil ? 0xbfc3bd : 0x8f948f), 0, h, 0));
+  scene.userData.walls = [{ g: gL, axis: 'x', lim: -w / 2, sign: -1 }, { g: gR, axis: 'x', lim: w / 2, sign: 1 }, { g: gB, axis: 'z', lim: -d / 2, sign: -1 },
+    { g: gF, axis: 'z', lim: d / 2, sign: 1 }, { g: gC, axis: 'y', lim: h, sign: 1 }];
+  scene.userData.box = { w, d, h };
   shipDetails(back ? g : new THREE.Group(), w, d, h, wall, { gB: back ? gB : new THREE.Group(), gL, gR });
   // kesit kenarı (koyu çerçeve)
   const frame = M(0x1d2b3a);
@@ -466,8 +472,8 @@ function mess() {
     scene, cam: rig(V(0, 0.75, 0), 6.2, 0.62, 0.28, 5.0),
     walk: [V(0.3, 0, 0.3), V(-0.8, 0, 0.7), V(-1.6, 0, -0.35), V(0.3, 0, -0.55), V(2.3, 0, 0.25)], fitH: H, fitD: D,
     spots: { stove: V(-1.6, 1.25, -0.9), table: V(1.5, 1.2, 0.2) },
-    work: { cook: V(-1.6, 0, -0.55), bread: V(-0.9, 0, -0.55) }, workFace: { cook: Math.PI, bread: Math.PI },
-    idle: { yasar: V(-1.5, 0, -0.55) },
+    work: { cook: V(-1.75, 0, -0.18), bread: V(-1.05, 0, -0.18) }, workFace: { cook: Math.PI, bread: Math.PI },
+    idle: { yasar: V(-1.5, 0, -0.2) },
     seats: { riza: V(1.0, 0, -0.45), hamdi: V(1.6, 0, -0.45), levan: V(2.1, 0, -0.45), deniz: V(1.2, 0, 0.85), yasar: V(1.9, 0, 0.85) },
     face: { yasar: Math.PI },
     update(t, s, k) {
