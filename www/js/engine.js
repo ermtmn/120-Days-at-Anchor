@@ -408,6 +408,15 @@ export function rush(s, id, now = Date.now()) {
   return { accident };
 }
 // Ödüllü reklam karşılığı hızlandırma: risksiz, iş başına bir kez
+// Ödüllü reklam karşılığı erzak teknesi: günde bir kez küçük yiyecek ve su takviyesi
+export function supplyBoat(s) {
+  s.monet = s.monet || {};
+  if (s.monet.boatDay === s.day) return false;
+  s.monet.boatDay = s.day;
+  applyFx(s, { f: 3, fKind: 'cans', w: 4, m: 1 });
+  s.log.push({ day: s.day, boat: true });
+  return true;
+}
 export function boost(s, id, now = Date.now()) {
   const j = s.jobs.find(x => x.id === id); if (!j || j.boosted) return false;
   j.end = now + remaining(j, now) / 2; j.boosted = true;

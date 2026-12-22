@@ -1,6 +1,8 @@
 // 120 Days at Anchor — arayüz (yalnızca dikey mobil). Ana ekran 3D gemi; olaylar ve işler sahnenin üstünde.
 import * as E from './engine.js';
 import * as SO from './social.js';
+import * as M from './monet.js';
+import * as ST from './stats.js';
 import { CARD_BY_ID } from './cards.js';
 import { JOBS, JOB_IDS } from './jobs.js';
 import { STR, defaultLang } from './i18n.js';
@@ -9,7 +11,7 @@ import { createScene, diagRead, diagClear } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.26.0';
+const VERSION = '0.27.0';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -19,6 +21,7 @@ const now = () => TS === 1 ? Date.now() : T0 + (Date.now() - T0) * TS;
 
 const PREF0 = { haptics: true, music: true, ambience: true };
 let S = E.load();
+M.check();
 let lang = S?.lang || defaultLang();
 let tab = 'deck';
 let sheet = null;            // { type: 'event'|'job', id }
@@ -64,6 +67,60 @@ function fmt(ms) {
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`;
 }
 function fmtDur(sec) { const m = Math.round(sec / 60); return lang === 'tr' ? `${m} dk` : `${m} min`; }
+
+// ---------- Gelir: reklam, satın alma, geri alma ----------
+// Web'de (tarayıcı testi) sahte reklam: 3 sn'lik kart
+M.setFakeAd(kind => new Promise(res => {
+  const t = T(), el = document.createElement('div'); el.className = 'fakead';
+  el.innerHTML = `<div class="fakead-c"><small>${t.adTest}</small><b>${kind === 'rewarded' ? t.adRewarded : t.adInter}</b><i></i><button>${t.close}</button></div>`;
+  document.body.appendChild(el); let ok = false; setTimeout(() => { ok = true; el.querySelector('i').textContent = '✓'; }, 3000);
+  el.querySelector('button').onclick = () => { el.remove(); res(ok ? 'rewarded' : 'dismissed'); };
+}));
+async function watchAd(onReward) {
+  if (S && E.onboard(S)) {}
+  const r = await M.rewarded();
+  if (r === 'rewarded') { onReward(); return true; }
+  toast(r === 'unavailable' ? T().adNone : T().adSkipped); return false;
+}
+// Kararı geri al: her karardan hemen önceki durum (oyun başına 3 kez, ödüllü reklamla)
+let undoSnap = null, undoUntil = 0;
+const UNDO_MAX = 3;
+function snapUndo() { undoSnap = JSON.stringify(S); undoUntil = performance.now() + 15000; }
+function undoLeft() { return UNDO_MAX - (S?.monet?.undo || 0); }
+function renderUndo() {
+  let el = document.getElementById('undo');
+  const show = S && tab === 'deck' && undoSnap && performance.now() < undoUntil && undoLeft() > 0 && S.phase !== 'end' && !$('#sheet.on');
+  if (!show) { if (el) el.remove(); return; }
+  if (!el) {
+    const host = document.getElementById('dk') || app; host.insertAdjacentHTML('beforeend', `<button id="undo" class="undo"></button>`); el = document.getElementById('undo');
+    el.onclick = () => { haptic(); const snap = undoSnap; const used = (S.monet?.undo || 0) + 1;
+      watchAd(() => { S = JSON.parse(snap); S.monet = S.monet || {}; S.monet.undo = used; undoSnap = null; E.save(S); if (scene) scene.setState(S); render(); toast(T().undone); }); };
+  }
+  el.innerHTML = `${icon('undo')}${T().undo} <small>${undoLeft()}</small>`;
+}
+// Devam et: kötü sona düşülen günün sabahına dön (oyun başına 1 kez)
+const MORNING = 'anchor120.morning';
+function saveMorning() { try { localStorage.setItem(MORNING, JSON.stringify(S)); } catch (e) {} }
+function morningSnap() { try { const v = localStorage.getItem(MORNING); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+const BAD_END = ['mutiny', 'lifeboat', 'blackmarket', 'storm', 'evacuation', 'alone'];
+// Tam Sürüm kapısı: 30. günün sonu
+function paywallSheet() {
+  const t = T();
+  return `<div class="sh pay"><div class="shh">${icon('deck')}<b>${t.payTitle}</b><button class="x" data-act="close" aria-label="${t.close}">×</button></div>
+    <p>${t.payText}</p>
+    <ul class="paylist">${t.payPts.map(x => `<li>${x}</li>`).join('')}</ul>
+    <button class="cta" data-act="buy" id="buybtn">${t.buyFull(payPrice || M.FALLBACK_PRICE)}</button>
+    <button class="cta ghost" data-act="restore">${t.restore}</button>
+    ${M.canTestUnlock() ? `<button class="cta ghost testu" data-act="testunlock">${t.testUnlock}</button>` : ''}</div>`;
+}
+let payPrice = null;
+async function doBuy() {
+  const t = T();
+  const r = await M.buy(() => new Promise(res => res(confirm(t.fakeBuy(M.FALLBACK_PRICE)))));
+  if (r === 'purchased') { toast(t.bought); Audio.sfx('coin'); sheet = null; render(); return; }
+  toast(r === 'cancelled' ? t.buyCancelled : r === 'unavailable' ? t.storeNone : t.buyFailed);
+}
+async function doRestore() { const ok = await M.restore(); toast(ok ? T().restored : T().notOwned); if (ok) { sheet = null; render(); } }
 
 // ---------- Rehber (ilk 3 gün) ----------
 // Her adım bir hedef öğeyi parlatır ve yanına balon koyar. Ekranı kilitlemez: oyuncu gösterilen şeye dokunabilir.
@@ -162,7 +219,11 @@ function build() {
       // Bekleyen ilk olayın bölümüne git ve kartı aç
       haptic(); const id = S.events[0]; goLoc(eventLoc(CARD_BY_ID[id])); sheet = { type: 'event', id }; renderSheet(); return;
     }
-    haptic('medium'); Audio.sfx('bell'); sheet = null; E.endDay(S); render();
+    if (S.day >= M.FREE_DAYS && !M.isFull()) { haptic(); sheet = { type: 'pay' }; M.price().then(p => { payPrice = p; if (sheet?.type === 'pay') renderSheet(); }); renderSheet(); return; }
+    haptic('medium'); Audio.sfx('bell'); sheet = null; undoSnap = null; E.endDay(S); render();
+    // Geçiş reklamı: yalnız ücretsiz bölümde, rehber günlerinden sonra, en fazla 3 günde bir
+    S.monet = S.monet || {};
+    if (!M.isFull() && S.day > 3 && S.day <= M.FREE_DAYS && S.day - (S.monet.lastInter || 0) >= 3) { S.monet.lastInter = S.day; E.save(S); setTimeout(() => M.interstitial(), 900); }
   };
   requestAnimationFrame(loop);
 }
@@ -204,7 +265,7 @@ function loop() {
   if (!S || S.phase === 'end' || tab !== 'deck') return;
   const t = now();
   if (t - lastTick > 500) {
-    lastTick = t; coachCheck();
+    lastTick = t; coachCheck(); renderUndo();
     const done = E.tick(S, t);
     if (done.length) {
       for (const d of done) toast(T().jobDone[d.id]);
@@ -284,6 +345,7 @@ function renderSheet() {
   else if (!S.report.seen) html = reportSheet();
   else if (sheet?.type === 'event' && S.events.includes(sheet.id)) html = cardSheet(CARD_BY_ID[sheet.id], false);
   else if (sheet?.type === 'job') html = jobSheet(sheet.id);
+  else if (sheet?.type === 'pay') html = paywallSheet();
   else sheet = null;
   box.innerHTML = html;
   box.className = html ? 'on' : '';
@@ -361,7 +423,10 @@ function bindSheet() {
   const box = $('#sheet');
   box.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
     const a = b.dataset.act; haptic();
-    if (a === 'report') { S.report.seen = true; E.save(S); }
+    if (a === 'report') { S.report.seen = true; E.save(S); saveMorning(); if (S.day >= 4) M.startAds(); }
+    if (a === 'buy') { doBuy(); return; }
+    if (a === 'restore') { doRestore(); return; }
+    if (a === 'testunlock') { M.testUnlock(); toast(T().bought); sheet = null; render(); return; }
     if (a === 'close') sheet = null;
     if (a === 'start') { const j = E.startJob(S, sheet.id, now()); if (j) { scheduleJobNotif(j); sheet = null; haptic('medium'); } }
     if (a === 'rush') {
@@ -369,12 +434,13 @@ function bindSheet() {
       if (r?.accident) toast(T().accident(T().crew[JOBS[sheet.id].who][0]));
       const j = S.jobs.find(x => x.id === sheet.id); if (j) scheduleJobNotif(j);
     }
-    if (a === 'boost') { E.boost(S, sheet.id, now()); const j = S.jobs.find(x => x.id === sheet.id); if (j) scheduleJobNotif(j); }
+    if (a === 'boost') { const id = sheet.id; watchAd(() => { E.boost(S, id, now()); const j = S.jobs.find(x => x.id === id); if (j) scheduleJobNotif(j); E.save(S); render(); }); return; }
     render();
   });
   box.querySelectorAll('[data-side]').forEach(b => b.onclick = () => {
     haptic('medium');
     Audio.sfx('decide');
+    snapUndo();
     if (S.phase === 'night') E.chooseNight(S, b.dataset.side);
     else { E.resolveEvent(S, sheet.id, b.dataset.side, now()); for (const j of S.jobs) scheduleJobNotif(j); sheet = null; }
     render();
@@ -501,7 +567,13 @@ function holdView() {
     <div class="pgroup"><h3>${t.fresh}</h3>${['fish', 'potato', 'onion'].map(line).join('')}</div>
     <div class="pgroup"><h3>${t.dry}</h3>${['rice', 'pasta', 'flour', 'bulgur', 'lentil', 'cans', 'oil', 'sugar', 'tea'].map(line).join('')}</div>
     <div class="pgroup"><h3>${t.tanks}</h3>${tank('w', t.waterTank)}${tank('u', t.fuelTank)}</div>
-    <div class="row">${icon('hold')}<div class="grow"><small>${t.cargoLabel}</small><strong>${t.holdEmpty}</strong></div></div>`;
+    <div class="row">${icon('hold')}<div class="grow"><small>${t.cargoLabel}</small><strong>${t.holdEmpty}</strong></div></div>
+    ${boatHtml()}`;
+}
+function boatHtml() {
+  const t = T(), used = S.monet?.boatDay === S.day;
+  return `<div class="boat ${used ? 'used' : ''}">${icon('boat')}<div class="grow"><b>${t.boatTitle}</b><small>${used ? t.boatUsed : t.boatText(rewardText({ f: 3, fKind: 'cans', w: 4 }).replace(/<[^>]+>/g, ''))}</small></div>
+    ${used ? '' : `<button class="qbtn" data-boat="1">${M.isFull() ? t.boatCall : t.boatAd}</button>`}</div>`;
 }
 // Görev ödülü: hayatta kalma kaynağı, miktar ve birimiyle (ör. "4 kg pirinç", "160 lt mazot")
 function rewardText(fx) {
@@ -548,6 +620,10 @@ function settingsView() {
       <div class="set"><span>${t.music}</span><div class="seg"><button data-mu="1" class="${prefs.music ? 'on' : ''}">${t.on}</button><button data-mu="0" class="${!prefs.music ? 'on' : ''}">${t.off}</button></div></div>
       <div class="set"><span>${t.ambience}</span><div class="seg"><button data-am="1" class="${prefs.ambience ? 'on' : ''}">${t.on}</button><button data-am="0" class="${!prefs.ambience ? 'on' : ''}">${t.off}</button></div></div>
       <div class="set"><span>${t.gfx}<small class="sethelp">${t.gfxHelp}</small></span><div class="seg">${['high', 'mid', 'low'].map(q => `<button data-gfx="${q}" class="${(prefs.gfx || 'high') === q ? 'on' : ''}">${t.gfxOpt[q]}</button>`).join('')}</div></div>
+      <div class="set"><span>${t.fullLabel}<small class="sethelp">${M.isFull() ? t.fullOwned : t.fullHelp}</small></span>${M.isFull() ? `<span class="okb">✓</span>` : `<button class="mini" data-pay="buy">${t.buyShort}</button>`}</div>
+      <div class="set"><span>${t.restore}</span><button class="mini" data-pay="restore">${t.restoreShort}</button></div>
+      <div class="set"><span>${t.adPriv}</span><button class="mini" data-pay="privacy">${t.open}</button></div>
+      ${M.canTestUnlock() ? `<div class="set"><span>${t.testLabel}</span><button class="mini" data-pay="${M.isFull() ? 'testlock' : 'testunlock'}">${M.isFull() ? t.testLockB : t.testUnlockB}</button></div>` : ''}
       <div class="set"><a class="linkrow" href="https://azaleasan.com" target="_blank" rel="noopener">${t.privacy}</a></div>
       <div class="set"><span>${t.version}</span><span style="color:var(--mute)">${VERSION}</span></div>
       <p class="credits"><b>${t.creditsT}</b><br>${t.credits}</p>
@@ -567,6 +643,10 @@ function bindTab() {
     const id = b.dataset.who, r = E.talk(S, id, b.dataset.topic); if (!r) return;
     talkRes = { id, topic: b.dataset.topic, ...r }; talkOpen = null; E.save(S); haptic(); render();
   });
+  app.querySelectorAll('[data-boat]').forEach(b => b.onclick = () => { haptic(); watchAd(() => { if (E.supplyBoat(S)) { E.save(S); Audio.sfx('coin'); toast(T().boatCame); render(); } }); });
+  app.querySelectorAll('[data-pay]').forEach(b => b.onclick = () => { haptic(); const a = b.dataset.pay;
+    if (a === 'buy') doBuy(); else if (a === 'restore') doRestore(); else if (a === 'privacy') M.privacyOptions().then(ok => { if (!ok) toast(T().adPrivNone); });
+    else if (a === 'testlock') { M.testLock(); render(); } else if (a === 'testunlock') { M.testUnlock(); render(); } });
   app.querySelectorAll('[data-claim]').forEach(b => b.onclick = () => { const fx = E.claimQuest(S, b.dataset.claim); if (fx) { E.save(S); haptic('medium'); Audio.sfx('coin'); render(); toast('+ ' + rewardText(fx).replace(/<[^>]+>/g, '')); } });
   if (tab !== 'settings') return;
   const ta = $('#tutagain'); if (ta) ta.onclick = () => { prefs.tut = []; prefs.tutOff = false; savePrefs(); haptic(); toast(T().coachReset); };
@@ -627,6 +707,7 @@ function introView() {
 function endView() {
   destroy(); cancelAllNotifs(); coachHide();
   const t = T(), e = S.ending, [title, text] = t.end[e.kind], J = E.journal(S);
+  const ms = morningSnap(), canCont = BAD_END.includes(e.kind) && !S.monet?.cont && ms && ms.day === e.day && ms.phase !== 'end';
   app.className = 'full';
   const crewRows = J.crew.map(c => {
     const [name, role] = t.crew[c.id], col = c.trust < 25 ? 'var(--bad)' : c.trust < 50 ? 'var(--warn)' : 'var(--ok)';
@@ -649,9 +730,22 @@ function endView() {
     ${dec(J.hardest && J.hardest.d < 0 ? J.hardest : null, t.endHardest)}
     ${dec(J.best && J.best.d > 0 ? J.best : null, t.endBest)}
     ${chips ? `<div class="jchips">${chips}</div>` : ''}
+    <div id="gstats"></div>
+    ${canCont ? `<button class="cta warm" id="cont1">${icon('undo')}${t.contDay}</button>` : ''}
     <button class="cta" id="share">${icon('share')}${t.shareJ}</button>
     <button class="cta ghost" id="again">${t.again}</button></div>`;
-  $('#again').onclick = () => { E.clearSave(); S = null; render(); };
+  $('#again').onclick = () => { E.clearSave(); try { localStorage.removeItem(MORNING); } catch (e) {} S = null; render(); };
+  const cb = $('#cont1');
+  if (cb) cb.onclick = () => { haptic(); const snap = morningSnap();
+    watchAd(() => { S = snap; S.monet = S.monet || {}; S.monet.cont = true; S.report.seen = true; E.save(S); saveMorning(); render(); toast(T().contDone); }); };
+  // Dünya istatistiği: bu sonla bitirenlerin oranı ve en uzun dayanan kaptanlar
+  if (ST.statsOn()) (async () => {
+    if (await ST.submit(S, J)) E.save(S);
+    const [sh, tp] = await Promise.all([ST.share(e.kind), ST.top(10)]);
+    const box = $('#gstats'); if (!box) return;
+    box.innerHTML = `${sh ? `<p class="gshare">${t.endShare(sh.pct, title)}</p>` : ''}
+      ${tp.length ? `<h3 class="jh">${t.topTitle}</h3><div class="toplist">${tp.map((r, i) => `<div class="toprow"><em>${i + 1}</em><span>${flagEmoji(r.flag)} <b>${esc(r.captain)}</b><small>${esc(mvName(r.ship))} · ${(T().end[r.kind] || [''])[0]}</small></span><strong>${r.day}</strong></div>`).join('')}</div>` : ''}`;
+  })();
   $('#share').onclick = () => { haptic(); shareJournal(J, title).catch(() => toast(t.shareFail)); };
 }
 

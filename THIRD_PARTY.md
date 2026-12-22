@@ -28,3 +28,9 @@ Oltacı düzeni (kamış, misina, balık çekme döngüsü) Catch & Capital kayn
 ## Bayraklar
 
 `www/img/flags/*.svg` — flag-icons 7.9.0, Panayiotis Lipiridis, https://github.com/lipis/flag-icons — MIT (`www/img/flags/LICENSE`).
+
+## Reklam ve satın alma
+
+- `@capacitor-community/admob` — MIT. Google Mobile Ads SDK ve UMP (Google'ın kendi koşulları).
+- `@capgo/native-purchases` — MPL-2.0 (değiştirilmeden kullanılıyor; kaynak kodu npm'de açık). StoreKit 2.
+- `@capacitor/share`, `@capacitor/filesystem` — MIT.

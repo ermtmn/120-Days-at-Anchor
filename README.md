@@ -7,7 +7,15 @@ Azaleasan mobil oyunu. Haciz konmuş 3.000 tonluk bir koster gemisi, Port Azalea
 - Yalnızca mobil, yalnızca dikey ekran. Web sürümü yayınlanmayacak; tarayıcı yalnızca geliştirme sırasında hızlı deneme için.
 - İlk etap yalnızca iOS (iPhone). Android şimdilik yok.
 
-## Durum: 0.26.0 — rehber, ses, kamera
+## Durum: 0.27.0 — Tam Sürüm, reklamlar, istatistik
+
+- **Tam Sürüm** (`com.azaleasan.demirde.full`, tüketilmeyen, $3,99): ilk 30 gün ücretsiz; 30. günün sonunda kilit ekranı. Satın al / geri yükle (StoreKit 2, `@capgo/native-purchases`). Ayarlar'da da var. `www/js/monet.js`.
+- **Ödüllü reklamlar** (Google AdMob, UMP izin formu + ATT): erzak teknesi (Kumanya, günde 1), kararı geri al (kararın ardından 15 sn, oyun başına 3), bir gün geri dön (kötü sonda, oyun başına 1), işi hızlandır (iş kartında, iş başına 1). Tam Sürüm sahibi bunları reklamsız alır.
+- **Geçiş reklamı:** yalnız ücretsiz bölümde, 4. günden sonra, en fazla 3 günde bir (günü bitirince).
+- **İstatistik** (`www/js/stats.js`, Firestore REST): oyun sonunda "oyuncuların %X'i bu sonla bitirdi" ve "en uzun dayanan kaptanlar". Kurallar `firestore.rules`. Yapılandırma `www/js/build.js` → `firebase`.
+- **Derleme ayarı** `www/js/build.js`: `live: false` iken Google test reklamları ve "Test: kilidi aç" düğmesi; mağaza sürümünde `live: true`, gerçek AdMob birimleri ve `ios/App/App/Info.plist` → `GADApplicationIdentifier` gerçek uygulama kimliği.
+
+## 0.26.0 — rehber, ses, kamera
 
 - **Rehber (ilk 3 gün):** hedef öğeyi parlatan ipucu balonları (gemiyi gezme, olay, kart, gerçek zamanlı iş, günü bitirme, akşam payı, mürettebat, kumanya, görevler, bölümler). Ekranı kilitlemez; istenen yapılınca kendiliğinden kapanır. Ayarlar'dan "Rehberi yeniden göster".
 - **Ses:** jeneratör uğultusu (makine dairesinde yüksek, başka yerde boğuk), martılar, demir zinciri, olta makarası ve balığın sudan çıkışı, gün sonunda gemi çanı, iş bitince çan, kart/karar/ödül sesleri. Hepsi Web Audio ile üretilir.

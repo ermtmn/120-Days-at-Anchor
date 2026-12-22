@@ -386,3 +386,26 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #coach .cbtn { display: flex; justify-content: space-between; margin-top: 8px; }
 #coach .cbtn button { background: none; border: 0; font: inherit; font-size: 14px; padding: 6px 4px; color: #6b7a88; }
 #coach .cbtn .cok { color: #b07b12; font-weight: 700; padding: 6px 10px; }
+
+/* Gelir: Tam Sürüm, reklamlar, geri al (0.27) */
+.fakead { position: fixed; inset: 0; z-index: 120; background: rgba(4, 10, 16, .82); display: grid; place-items: center; }
+.fakead-c { width: 78%; background: #f4efe3; color: #1b2a3a; border-radius: 18px; padding: 22px; text-align: center; }
+.fakead-c small { display: block; font-size: 11px; letter-spacing: .1em; opacity: .6; }
+.fakead-c b { display: block; font-size: 20px; margin: 8px 0; }
+.fakead-c i { display: block; font-style: normal; font-size: 28px; height: 36px; }
+.fakead-c button { margin-top: 10px; border: 0; background: #1b2a3a; color: #fff; padding: 10px 18px; border-radius: 12px; font: inherit; }
+.undo { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 150px); z-index: 30; display: flex; align-items: center; gap: 6px;
+  background: rgba(15, 28, 42, .92); color: #eef3f7; border: 1px solid rgba(227, 176, 75, .5); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 14px; }
+.undo svg { width: 18px; height: 18px; } .undo small { background: #e3b04b; color: #1b2a3a; border-radius: 999px; padding: 0 7px; font-weight: 700; }
+.sh.pay p { line-height: 1.45; }
+.paylist { margin: 6px 0 12px; padding-left: 20px; line-height: 1.6; font-size: 14.5px; }
+.sh.pay .cta { width: 100%; margin-top: 8px; }
+.sh.pay .testu { opacity: .7; font-size: 13px; }
+.boat { display: flex; gap: 10px; align-items: center; margin-top: 14px; padding: 12px; border-radius: 14px; background: rgba(111, 167, 204, .12); border: 1px solid rgba(111, 167, 204, .3); }
+.boat svg { width: 26px; height: 26px; flex: none; } .boat b { display: block; } .boat small { opacity: .75; font-size: 12.5px; } .boat.used { opacity: .6; }
+.okb { color: var(--ok); font-weight: 700; }
+.cta.warm { background: #e3b04b; color: #1b2a3a; }
+.gshare { margin: 14px 0 4px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.05); font-size: 14px; }
+.toplist { display: flex; flex-direction: column; gap: 2px; }
+.toprow { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
+.toprow em { font-style: normal; width: 20px; opacity: .6; } .toprow span { flex: 1; } .toprow small { display: block; opacity: .65; font-size: 12px; } .toprow strong { font-size: 18px; }
