@@ -88,7 +88,8 @@ function foodDelta(s, df, kind) {
   } else if (k < 0) {
     let need = -k;
     for (const id of ['fish', 'eggs', 'potato', 'onion']) {           // taze olanlar önce (ihtiyacın en çok %80'i; kuru erzak korunur)
-      const have = (s.pantry[id] || 0) * PANTRY[id].kcal, take = Math.min(have, need * 0.8);
+      const cap = id === 'fish' ? 0.55 : 0.28;     // taze kalemler birkaç güne yayılır (patates, soğan, yumurta ~3-4 gün)
+      const have = (s.pantry[id] || 0) * PANTRY[id].kcal * cap, take = Math.min(have, need * 0.8);
       s.pantry[id] -= take / PANTRY[id].kcal; need -= take;
     }
     for (let pass = 0; pass < 4 && need > 1; pass++) {               // kuru erzak: kalanla orantılı
@@ -304,7 +305,7 @@ export const WEATHER = ['clear', 'cloudy', 'rain'];
 function rollWeather(s) {
   if (s.day === 1) return 'clear';
   const y = s.weather || 'clear', r = rng(s);
-  const pRain = y === 'rain' ? 0.4 : y === 'cloudy' ? 0.3 : 0.12;
+  const pRain = y === 'rain' ? 0.45 : y === 'cloudy' ? 0.34 : 0.18;   // su yapıcısız da bir süre dayanılsın diye biraz daha sık
   const pCloud = y === 'rain' ? 0.35 : 0.22;
   return r < pRain ? 'rain' : r < pRain + pCloud ? 'cloudy' : 'clear';
 }

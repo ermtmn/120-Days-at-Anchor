@@ -590,15 +590,20 @@ export function createScene(canvas) {
       const st = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.14), mat(0x2a2f33)); st.position.set(0, 2.15, -rAt(2.15) * SZ - 0.02); fg.add(st); }
     // Azaleasan logosu: beyaz daire + vektör logo (SVG tuvale çizilir)
     const lc = document.createElement('canvas'); lc.width = lc.height = 512; const g = lc.getContext('2d');
-    const paintBase = () => { g.clearRect(0, 0, 512, 512); g.fillStyle = '#f4f5f2'; g.beginPath(); g.arc(256, 256, 250, 0, 7); g.fill(); };
+    const paintBase = () => { g.clearRect(0, 0, 512, 512); };   // zeminsiz: yalnız A işareti bacanın boyasına basılı
     paintBase();
     const lt = new THREE.CanvasTexture(lc); lt.colorSpace = THREE.SRGBColorSpace; lt.anisotropy = 4;
-    const img = new Image(); img.onload = () => { paintBase(); const w = 430, h = w * 150 / 256; g.drawImage(img, 256 - w / 2 - 6, 256 - h / 2 - 6, w, h); lt.needsUpdate = true; };
-    img.src = 'img/azaleasan_logo.svg';
+    const img = new Image(); img.onload = () => { paintBase(); const w = 480, h = w * 150 / 240; g.drawImage(img, 256 - w / 2, 256 - h / 2, w, h); lt.needsUpdate = true; };
+    img.src = 'img/azaleasan_mark.svg';
     const ly = 1.2, tilt = Math.atan(0.12 * SX / H);
-    for (const sx of [-1, 1]) {
-      const lg = new THREE.Mesh(new THREE.CircleGeometry(0.52, 40), new THREE.MeshStandardMaterial({ map: lt, roughness: 0.6, transparent: true }));
-      lg.position.set(sx * (rAt(ly) * SX + 0.045), ly, 0); lg.rotation.set(0, sx * Math.PI / 2, 0); lg.rotation.z = sx * tilt; fg.add(lg);
+    for (const sx of [-1, 1]) {   // işaret bacanın kavisli yüzüne oturur (düz levha değil)
+      const pg = new THREE.PlaneGeometry(1.3, 1.3, 24, 8), P = pg.attributes.position;
+      for (let i = 0; i < P.count; i++) {
+        const u = P.getX(i), y = ly + P.getY(i), r = rAt(y), z = -sx * u, k = Math.max(0, 1 - (z / (SZ * r)) ** 2);
+        P.setXYZ(i, sx * (SX * r * Math.sqrt(k) + 0.012), y, z);
+      }
+      pg.computeVertexNormals();
+      const lg = new THREE.Mesh(pg, new THREE.MeshStandardMaterial({ map: lt, roughness: 0.6, transparent: true, depthWrite: false, side: THREE.DoubleSide })); fg.add(lg);
     }
   }
     // --- Kosterin karakteristik parçaları (referans: klasik Türk kosteri) ---

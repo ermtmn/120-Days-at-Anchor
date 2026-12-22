@@ -66,7 +66,7 @@ export const JOBS = {
     who: 'deniz', dur: 10 * 60, icon: 'w', night: true,
     // Yalnız yağmur yağarken; gece de (kaptan Deniz'i uyandırır)
     avail: s => s.weather === 'rain' && fit(s, 'deniz') && s.rainTag !== s.day + s.phase,
-    done: (s, r) => { s.rainTag = s.day + s.phase; return { w: 5 + Math.floor(r() * 6), hp: { deniz: -1 } }; }
+    done: (s, r) => { s.rainTag = s.day + s.phase; return { w: 12 + Math.floor(r() * 9), hp: { deniz: -1 } }; }   // yağmur günü tanklara ciddi su girer
   },
   radio: {
     who: 'deniz', dur: 8 * 60, icon: 'chat', once: true,

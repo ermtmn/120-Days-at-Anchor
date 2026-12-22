@@ -48,6 +48,11 @@ const SC = [
   ['Balık + su yapıcı, jeneratör hep kapalı', { gen: 'off' }],
   ['Yarım pay sürekli', { ration: 'half' }]
 ];
+// birden çok tohumla ortalama (hava rastgele)
+{
+  const days = []; for (let seed = 1; seed <= 40; seed++) { const r = run('x', { maker: false, seed }); days.push(+r.end.match(/\((\d+)/)[1]); }
+  days.sort((a, b) => a - b); console.log(`\nSu yapıcısız (40 tohum): ortalama ${(days.reduce((a, b) => a + b, 0) / days.length).toFixed(1)} gün, medyan ${days[20]}, en az ${days[0]}, en çok ${days[39]}`);
+}
 for (const [name, o] of SC) {
   const r = run(name, o);
   console.log(`\n== ${name}\n  son: ${r.end} · yiyecek bitti: ${r.foodZero ?? 'hiç'} · su bitti: ${r.waterZero ?? 'hiç'} · en düşük yiyecek %${r.minF.toFixed(0)} su %${r.minW.toFixed(0)}`);

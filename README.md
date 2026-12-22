@@ -7,7 +7,14 @@ Azaleasan mobil oyunu. Haciz konmuş 3.000 tonluk bir koster gemisi, Port Azalea
 - Yalnızca mobil, yalnızca dikey ekran. Web sürümü yayınlanmayacak; tarayıcı yalnızca geliştirme sırasında hızlı deneme için.
 - İlk etap yalnızca iOS (iPhone). Android şimdilik yok.
 
-## Durum: 0.29.2
+## Durum: 0.29.3 — köprüüstü, logo, taze yiyecek, yağmur
+
+- Köprüüstü yeniden: açık gri çelik perde, 5 büyük cam (güneşlik perdeleri, silecekler), boydan boya seyir konsolu (iki radar, elektronik harita, otopilot, düğmeler, makine kolları, telgraf, dümen, telsiz ahizeleri, manyetik pusula), tavan gösterge konsolu, yüksek kaptan koltuğu, perdeli harita masası (kâğıt harita, paralel cetvel, lamba, seyir defteri), telsiz köşesi. Ekranlar jeneratörle yanar.
+- Baca logosu: yalnız "A" işareti ve kavisi, beyaz zemin yok, bordanın lacivert tonunda; bacanın kavisli yüzüne oturur (`img/azaleasan_mark.svg`).
+- Taze yiyecek birkaç güne yayılır (bir öğünde kalemin en çok %28'i, balığın %55'i).
+- Yağmur biraz daha sık ve yağmur suyu işi daha çok su verir (12–20): su yapıcısız ortalama ~31 gün dayanılır (40 tohum).
+
+## 0.29.2
 
 - Direk köşkü, direklerin alt kısmı, mantar havalandırmalar ve vinç tamburları ambar kapaklarıyla aynı soluk, paslı kırmızı tona çekildi.
 

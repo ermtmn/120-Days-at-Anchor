@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 150" role="img" aria-label="Azaleasan">
+  <!-- Azaleasan işareti: yalnız "A" ve altındaki kavis (gemi bordasının lacivert tonu) -->
+  <path d="M60 140 L120 16 L180 140" fill="none" stroke="#1f3a66" stroke-width="22" stroke-linejoin="miter" stroke-miterlimit="10"/>
+  <path d="M6 112 Q98 60 236 82 Q112 76 6 112 Z" fill="#1f3a66"/>
+</svg>
