@@ -2,6 +2,7 @@
 import * as E from './engine.js';
 import * as SO from './social.js';
 import * as M from './monet.js';
+import { SHIP } from './ship.js';
 import * as ST from './stats.js';
 import { CARD_BY_ID } from './cards.js';
 import { JOBS, JOB_IDS } from './jobs.js';
@@ -11,7 +12,7 @@ import { createScene, diagRead, diagClear } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.27.1';
+const VERSION = '0.28.0';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -215,11 +216,21 @@ function build() {
   try { window.__dbg = { scene, get S() { return S; } }; } catch (e) {}
   built = true;
   $('#endday').onclick = () => {
-    if (S.phase === 'night') { haptic('medium'); Audio.sfx('bell'); undoSnap = null; E.sleep(S); render(); return; }
-    if (!E.canEndDay(S)) {
+    const st = edState(); if (!st) return;
+    const t = T();
+    if (st.act === 'sleep') { haptic('medium'); Audio.sfx('bell'); undoSnap = null; E.sleep(S); render(); return; }
+    if (st.act === 'event') {
       // Bekleyen ilk olayın bölümüne git ve kartı aç
       haptic(); const id = S.events[0]; goLoc(eventLoc(CARD_BY_ID[id])); sheet = { type: 'event', id }; renderSheet(); return;
     }
+    if (st.act === 'advance') {
+      haptic(); const n0 = S.events.length, d = E.advance(S); E.save(S);
+      toast(t.advanced(Math.floor(d / 60), d % 60, hhmm(S.clock)));
+      if (S.events.length > n0) { haptic('medium'); Audio.sfx('card'); }
+      render(); return;
+    }
+    if (st.act === 'jobs') { haptic(); toast(t.waitJobs); return; }
+    if (st.act === 'crew') { haptic(); toast(t.needJobsHelp); tab = 'crew'; render(); return; }
     if (S.day >= M.FREE_DAYS && !M.isFull()) { haptic(); sheet = { type: 'pay' }; M.price().then(p => { payPrice = p; if (sheet?.type === 'pay') renderSheet(); }); renderSheet(); return; }
     haptic('medium'); Audio.sfx('bell'); sheet = null; undoSnap = null; E.endDay(S); render();
     // Geçiş reklamı: yalnız ücretsiz bölümde, rehber günlerinden sonra, en fazla 3 günde bir
@@ -233,7 +244,7 @@ function destroy() { if (scene) scene.dispose(); scene = null; built = false; la
 // Konuşmacı → sahnedeki yer ve bölüm
 const LOCS = ['deck', 'bridge', 'captain', 'mess', 'engine', 'hold'];   // kamaralar kaldırıldı (mürettebat geceleri orada uyur)
 const LOC_ICON = { deck: 'deck', bridge: 'wheel', captain: 'cap', cabins: 'bed', mess: 'bowl', engine: 'gear', hold: 'hold' };
-const JOB_LOC = { gen: ['engine', 'gen'], fish: ['deck', 'stern'], rain: ['deck', 'hatch'], clean: ['hold', 'floor'] };
+const JOB_LOC = { water: ['engine', 'evap'], gen: ['engine', 'gen'], maint: ['engine', 'tank'], fish: ['deck', 'stern'], net: ['deck', 'net'], rain: ['deck', 'hatch'], radio: ['bridge', 'radio'], watch: ['bridge', 'wheel'], clean: ['hold', 'floor'], paint: ['deck', 'paint'], cook: ['mess', 'stove'], bread: ['mess', 'table'] };
 function anchorKey(speaker) {
   if (E.CREW.includes(speaker)) return speaker;
   return { agent: 'radio', radio: 'radio', captain: 'desk', deck: 'hatch' }[speaker] || 'radio';
@@ -266,7 +277,7 @@ function loop() {
   if (!S || S.phase === 'end' || tab !== 'deck') return;
   const t = now();
   if (t - lastTick > 500) {
-    lastTick = t; coachCheck(); renderUndo();
+    lastTick = t; coachCheck(); renderUndo(); if (tab === 'deck') updateEndday();
     const done = E.tick(S, t);
     if (done.length) {
       for (const d of done) toast(T().jobDone[d.id]);
@@ -352,16 +363,37 @@ function renderSheet() {
   box.className = html ? 'on' : '';
   setTimeout(coachCheck, 60);
   // Günü bitir butonu
-  const ed = $('#endday');
-  const show = (S.phase === 'day' || (S.phase === 'night' && !S.nightCard)) && !html;
-  ed.style.display = show ? '' : 'none';
-  if (show && S.phase === 'night') { ed.className = 'endday night'; ed.innerHTML = `${icon('sun')}${t.sleepBtn}`; }
-  else if (show) {
-    const n = S.events.length;
-    ed.className = 'endday' + (n ? ' wait' : '');
-    ed.innerHTML = n ? `<b class="exc">!</b>${t.eventsWaiting(n)}` : `${icon('moon')}${t.endDay}`;
-  }
+  updateEndday(!!html);
   bindSheet();
+}
+
+// Alttaki ana düğme: olay → zamanı ilerlet → (engel nedeni) → akşam yemeği; gece: sabahı bekle
+const hhmm = m => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+function edState() {
+  const t = T();
+  if (S.phase === 'night') {
+    if (S.nightCard) return null;
+    if (E.running(S)) return { cls: 'wait', html: `${icon('clock')}${t.jobsRunning(fmt(Math.max(...S.jobs.map(j => E.remaining(j, now())))))}`, act: 'jobs' };
+    return { cls: 'night', html: `${icon('sun')}${t.sleepBtn}`, act: 'sleep' };
+  }
+  if (S.phase !== 'day') return null;
+  if (S.events.length) return { cls: 'wait', html: `<b class="exc">!</b>${t.eventsWaiting(S.events.length)}`, act: 'event' };
+  if ((S.clock ?? E.DAY_START) < E.EVENING_AT) return { cls: '', html: `${icon('clock')}${t.advance}<small>${hhmm(S.clock ?? E.DAY_START)}</small>`, act: 'advance' };
+  const b = E.endBlock(S);
+  if (b === 'jobs') return { cls: 'wait', html: `${icon('clock')}${t.jobsRunning(fmt(Math.max(...S.jobs.map(j => E.remaining(j, now())))))}`, act: 'jobs' };
+  if (b === 'crew') return { cls: 'wait', html: `${icon('crew')}${t.needJobs(E.idleCrew(S).map(id => t.crew[id][0]).join(', '))}`, act: 'crew' };
+  return { cls: '', html: `${icon('bowl')}${t.supper}`, act: 'evening' };
+}
+function updateEndday(sheetOpen) {
+  const ed = $('#endday'); if (!ed || !S) return;
+  const open = sheetOpen ?? !!$('#sheet.on');
+  const st = open ? null : edState();
+  if (!st) { ed.style.display = 'none'; return; }
+  ed.style.display = '';
+  const cls = 'endday ' + st.cls;
+  if (ed.className !== cls) ed.className = cls;
+  if (ed.dataset.h !== st.html) { ed.dataset.h = st.html; ed.innerHTML = st.html; }
+  ed.dataset.act = st.act;
 }
 
 function reportSheet() {
@@ -472,8 +504,8 @@ function headerHtml() {
     const p = S.crew[id], [name] = t.crew[id];
     return `<div class="cf ${p.onboard ? '' : 'gone'}" data-c="${id}"><div class="av">${ring(p.onboard ? p.trust : 0)}<b>${name[0]}</b></div><span class="nm">${name}</span></div>`;
   }).join('');
-  return `<div class="hrow"><div class="ship">${flagEmoji(S.flag || 'TR')} ${esc(mvName(S.ship))}<small>IMO ${S.imo || ''} · ${t.anchorage}</small></div>
-      <div class="daypill">${icon(S.weather === 'rain' ? 'rain' : S.weather === 'cloudy' ? 'cloud' : night ? 'moon' : 'sun')}${S.day}<span>/120</span></div></div>
+  return `<div class="hrow"><div class="ship">${flagEmoji(SHIP.flag)} ${esc(SHIP.name)}<small>IMO ${SHIP.imo} · ${SHIP.port}</small></div>
+      <div class="daypill">${icon(S.weather === 'rain' ? 'rain' : S.weather === 'cloudy' ? 'cloud' : night ? 'moon' : 'sun')}${S.day}<span>/120</span><em>${hhmm(S.clock ?? E.DAY_START)}</em></div></div>
 `;
 }
 function tabTitle() { const t = T(); return { crew: t.crewTitle, hold: t.holdTitle, log: t.logTitle, settings: t.settingsTitle }[tab]; }
@@ -680,25 +712,28 @@ function introView() {
   app.className = 'full';
   app.innerHTML = `<div class="intro">
     <div class="lang"><div class="seg">${['tr', 'en'].map(l => `<button data-l="${l}" class="${l === lang ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</div></div>
-    <div class="logo"><h1>${t.title}</h1><p>${t.subtitle}</p></div>${hullSvg()}
+    <div class="logo"><h1>${t.title}</h1><p>${t.subtitle}</p></div>
+    <div class="shipcard"><img src="img/ship_intro.jpg" alt="${SHIP.name}" onerror="this.remove()">
+      <div class="shipinfo"><b>${flagEmoji(SHIP.flag)} ${SHIP.name}</b>
+        <dl><dt>IMO</dt><dd>${SHIP.imo}</dd><dt>${t.sType}</dt><dd>${SHIP.type}</dd><dt>${t.sCat}</dt><dd>${SHIP.category}</dd>
+        <dt>AIS</dt><dd>${SHIP.ais}</dd><dt>${t.sSize}</dt><dd>${String(SHIP.loa).replace('.', lang === 'tr' ? ',' : '.')} × ${String(SHIP.beam).replace('.', lang === 'tr' ? ',' : '.')} m</dd><dt>${t.sPort}</dt><dd>${SHIP.port}</dd></dl></div></div>
     <div class="field"><label>${t.captainName}</label><input id="cap" maxlength="20" value="${esc(form.captain)}" autocomplete="off" autocapitalize="words" enterkeyhint="next"></div>
     <div class="field"><label>${t.gender}</label><div class="gender">
       <button data-g="m" class="${form.gender === 'm' ? 'on' : ''}">${t.male}</button><button data-g="f" class="${form.gender === 'f' ? 'on' : ''}">${t.female}</button></div></div>
-    <div class="field"><label>${t.shipName}</label><div class="mvin"><span>MV</span><input id="ship" maxlength="20" placeholder="${t.shipPh}" value="${esc(form.ship)}" autocomplete="off" autocapitalize="words" enterkeyhint="go"></div></div>
     <div class="field"><label>${t.flagLabel}</label><div class="flagsel"><select id="flag">${sortedCountries(lang).map(o => `<option value="${o.c}" ${o.c === form.flag ? 'selected' : ''}>${flagEmoji(o.c)}  ${esc(o.n)}</option>`).join('')}</select></div></div>
     <div class="grow1"></div>
     <button class="cta" id="go">${t.start}</button>
     ${saved && saved.phase !== 'end' ? `<button class="cta ghost" id="cont">${t.cont}</button>` : ''}
     <p class="note">${t.proto}</p></div>`;
-  const cap = $('#cap'), ship = $('#ship');
-  cap.oninput = () => form.captain = cap.value; ship.oninput = () => form.ship = ship.value;
+  const cap = $('#cap');
+  cap.oninput = () => form.captain = cap.value;
   $('#flag').onchange = e => { form.flag = e.target.value; haptic(); };
-  ship.onkeydown = e => { if (e.key === 'Enter') ship.blur(); };
+  cap.onkeydown = e => { if (e.key === 'Enter') cap.blur(); };
   app.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { lang = b.dataset.l; render(); });
   app.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { form.gender = b.dataset.g; haptic(); render(); });
   $('#go').onclick = () => {
     haptic('medium'); cancelAllNotifs();
-    S = E.newGame({ captain: form.captain.trim() || (lang === 'tr' ? 'Kaptan' : 'Captain'), gender: form.gender, ship: form.ship.trim() || 'Lodos', flag: form.flag, lang, now: now() });
+    S = E.newGame({ captain: form.captain.trim() || (lang === 'tr' ? 'Kaptan' : 'Captain'), gender: form.gender, ship: SHIP.bare, flag: form.flag, lang, now: now() });
     tab = 'deck'; sheet = null; render();
   };
   const c = $('#cont');

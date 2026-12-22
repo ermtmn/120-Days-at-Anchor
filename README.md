@@ -7,7 +7,17 @@ Azaleasan mobil oyunu. Haciz konmuş 3.000 tonluk bir koster gemisi, Port Azalea
 - Yalnızca mobil, yalnızca dikey ekran. Web sürümü yayınlanmayacak; tarayıcı yalnızca geliştirme sırasında hızlı deneme için.
 - İlk etap yalnızca iOS (iPhone). Android şimdilik yok.
 
-## Durum: 0.27.0 — Tam Sürüm, reklamlar, istatistik
+## Durum: 0.28.0 — gün içi saat, MV Azaleasan
+
+- "Günü bitir" yerine **Zamanı ilerlet**: her basışta saat 45–150 dk rastgele ilerler (06:00 → 18:00), arada olay/tartışma çıkabilir.
+- Akşama geçmek için: bekleyen olay yok, **süren iş yok** (iş bitmeden akşam olmaz), herkes günde en az bir görev almış.
+- 12 görev (Rıza: jeneratör, su yapıcı, bakım · Hamdi: temizlik, boya · Yaşar: yemek, ekmek · Levan: balık, ağ · Deniz: yağmur suyu, telsiz, vardiya).
+- Yağmur suyu yalnız yağmurda; gece yağarsa kaptan tayfayı uyandırıp gönderebilir (moral cezası).
+- 38 tarihli olay (3–118. günler; 20. gün Yaşar güvertede çıplak, 40. gün tartı/kilo kaybı, 100. gün…).
+- Gemi kimliği sabit: MV Azaleasan, IMO 7704277, bağlama limanı İstanbul, Class A AIS, Dry Cargo / General Cargo Ship, 93,3 × 13,75 m; giriş ekranında gemi kartı (`www/js/ship.js`, `img/ship_intro.jpg`).
+- Dış görünüş referans fotoğraflara göre: lacivert borda, yüksek kırmızı karina, pas kırmızı güverte/ambar kapakları, kırmızı-beyaz iki bumba direği (öne/arkaya yatık bumbalar, çarmıhlar, mantar havalandırmalar), beyaz kafes A-çerçeve radar direği (dönen radar), turuncu-kırmızı baca.
+
+## 0.27.0 — Tam Sürüm, reklamlar, istatistik
 
 - **Tam Sürüm** (`com.azaleasan.demirde.full`, tüketilmeyen, $3,99): ilk 30 gün ücretsiz; 30. günün sonunda kilit ekranı. Satın al / geri yükle (StoreKit 2, `@capgo/native-purchases`). Ayarlar'da da var. `www/js/monet.js`.
 - **Ödüllü reklamlar** (Google AdMob, UMP izin formu + ATT): erzak teknesi (Kumanya, günde 1), kararı geri al (kararın ardından 15 sn, oyun başına 3), bir gün geri dön (kötü sonda, oyun başına 1), işi hızlandır (iş kartında, iş başına 1). Tam Sürüm sahibi bunları reklamsız alır.

@@ -409,3 +409,13 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .toplist { display: flex; flex-direction: column; gap: 2px; }
 .toprow { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
 .toprow em { font-style: normal; width: 20px; opacity: .6; } .toprow span { flex: 1; } .toprow small { display: block; opacity: .65; font-size: 12px; } .toprow strong { font-size: 18px; }
+
+/* 0.28 giriş: gemi kartı + saat */
+.intro > * { flex-shrink: 0; }
+.shipcard { margin: 10px 0 14px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--panel); }
+.shipcard img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; }
+.shipinfo b { display: block; margin: 10px 12px 6px; font-size: 17px; letter-spacing: .02em; }
+.shipcard dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 0 12px 12px; font-size: 12.5px; }
+.shipcard dt { color: var(--mute); }
+.shipcard dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.daypill em { font-style: normal; font-variant-numeric: tabular-nums; color: var(--ink, #fff); margin-left: 4px; }

@@ -314,6 +314,7 @@ function bridge() {
     scene, cam: rig(V(0, 0.8, 0), 6.4, 0.62, 0.28, 5.2),
     walk: [V(-0.5, 0, 0.6), V(0.9, 0, 0.5), V(1.6, 0, 0.1), V(-1.5, 0, 0.5), V(0.05, 0, 0.05)], fitH: H, fitD: D,
     spots: { radio: V(-W / 2 + 0.3, 1.4, -0.2), wheel: V(0, 1.3, -0.4) },
+    work: { radio: V(-W / 2 + 0.75, 0, -0.2), watch: V(0.05, 0, 0.15) }, workFace: { radio: -Math.PI / 2, watch: Math.PI },
     idle: { deniz: V(0.05, 0, -0.05), riza: V(0.9, 0, 0.5), hamdi: V(1.2, 0, 0.3), levan: V(-1.2, 0, 0.4), yasar: V(-0.8, 0, 0.6) },
     face: { deniz: Math.PI },
     update(t, s, k) {
@@ -465,6 +466,7 @@ function mess() {
     scene, cam: rig(V(0, 0.75, 0), 6.2, 0.62, 0.28, 5.0),
     walk: [V(0.3, 0, 0.3), V(-0.8, 0, 0.7), V(-1.6, 0, -0.35), V(0.3, 0, -0.55), V(2.3, 0, 0.25)], fitH: H, fitD: D,
     spots: { stove: V(-1.6, 1.25, -0.9), table: V(1.5, 1.2, 0.2) },
+    work: { cook: V(-1.6, 0, -0.55), bread: V(-0.9, 0, -0.55) }, workFace: { cook: Math.PI, bread: Math.PI },
     idle: { yasar: V(-1.5, 0, -0.55) },
     seats: { riza: V(1.0, 0, -0.45), hamdi: V(1.6, 0, -0.45), levan: V(2.1, 0, -0.45), deniz: V(1.2, 0, 0.85), yasar: V(1.9, 0, 0.85) },
     face: { yasar: Math.PI },
@@ -543,11 +545,11 @@ function engine() {
   return {
     scene, cam: rig(V(0, 0.9, 0), 7.0, 0.62, 0.28, 5.4),
     walk: [V(0.6, 0, 0.55), V(-1.5, 0, 0.6), V(-0.4, 0, 0.6), V(1.6, 0, 0.3), V(0.7, 0, -0.4)], fitH: H, fitD: D,
-    spots: { gen: V(1.4, 1.0, -0.2), tank: V(2.25, 2.0, -1.05) },
+    spots: { gen: V(1.4, 1.0, -0.2), tank: V(2.25, 2.0, -1.05), evap: V(-1.2, 1.2, -0.6) },
     idle: { riza: V(0.6, 0, 0.55) },
-    work: { gen: V(1.3, 0, 0.15) },
+    work: { gen: V(1.3, 0, 0.15), maint: V(1.9, 0, -0.45), water: V(-1.2, 0, 0.2) },
     face: { riza: Math.PI },
-    workFace: { gen: Math.PI },
+    workFace: { gen: Math.PI, maint: Math.PI / 2, water: Math.PI },
     update(t, s, k, dt, busy) {
       R.lights(k, t);
       for (const lm of lamps) lm.emissiveIntensity = k * 1.4;

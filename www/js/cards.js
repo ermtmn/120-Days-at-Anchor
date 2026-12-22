@@ -8,6 +8,7 @@ import { CARDS_S1 } from './cards_s1.js';
 import { CARDS_S2 } from './cards_s2.js';
 import { CARDS_S3 } from './cards_s3.js';
 import { CARDS_DAILY } from './cards_daily.js';
+import { CARDS_DAYS } from './cards_days.js';
 
 export const CARDS = [
   // ---------- GÜNDÜZ KARTLARI ----------
@@ -678,6 +679,6 @@ export const CARDS = [
     left: { label: { tr: 'Anlaş', en: 'Make the deal' }, fx: { t: { hamdi: 12, all: -3 }, set: 'pactHamdi' } },
     right: { label: { tr: 'Kapıyı göster', en: 'Show him the door' }, fx: { t: { hamdi: -12 }, set: 'hamdiEnemy' } }
   }
-].concat(CARDS_S1, CARDS_S2, CARDS_S3, CARDS_DAILY);
+].concat(CARDS_S1, CARDS_S2, CARDS_S3, CARDS_DAILY, CARDS_DAYS);
 
 export const CARD_BY_ID = Object.fromEntries(CARDS.map(c => [c.id, c]));

@@ -17,6 +17,7 @@ const P = {
   cloud: '<path d="M7 18h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7.1 9.2 4.4 4.4 0 0 0 7 18z"/>',
   rain: '<path d="M7 15h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7.1 6.2 4.4 4.4 0 0 0 7 15z"/><path d="M8.5 18l-1 2.5M12.5 18l-1 2.5M16.5 18l-1 2.5"/>',
   chat: '<path d="M4 5h16v10H9l-5 4z"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/>',
   boat: '<path d="M3 17l2 3h14l2-3z"/><path d="M6 17v-5h9l3 5"/><path d="M10 12V7h3"/>',
   share: '<path d="M12 15V4"/><path d="M8 8l4-4 4 4"/><path d="M6 11v8.5h12V11"/>',

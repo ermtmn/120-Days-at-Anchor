@@ -196,6 +196,8 @@ export function migrate(s) {
   if (!s.quests) rollQuests(s);
   if (!s.weather) s.weather = 'clear';
   if (!s.flag) s.flag = 'TR';
+  if (s.clock == null) s.clock = s.phase === 'night' ? NIGHT_AT : DAY_START;
+  s.ship = 'Azaleasan'; s.imo = '7704277';   // gemi herkes için aynı
   SO.initSocial(s);
   if (!s.imo) { let q = (s.seed || 1) >>> 0; s.imo = makeIMO(() => ((q = (q * 1664525 + 1013904223) >>> 0) / 4294967296)); }
   s.ship = bareName(s.ship || '') || 'Lodos';
@@ -215,7 +217,7 @@ export function newGame({ captain, gender, ship, flag = 'TR', lang, seed, now = 
   initPantry(s, s.res.f);
   SO.initSocial(s);
   s.cargo = CARGOS[Math.floor(rng(s) * CARGOS.length)];
-  s.imo = makeIMO(() => rng(s));
+  s.imo = '7704277'; s.ship = 'Azaleasan';
   startDay(s, null, [], ['c_gen_fail']);   // 1. gün: jeneratör durmuş olarak başlar
   return s;
 }
@@ -263,7 +265,10 @@ function rollWeather(s) {
 
 function startDay(s, before, left, forced = []) {
   s.weather = rollWeather(s);
+  s.clock = DAY_START;
   const ev = [...forced];
+  // Günlere bağlı olaylar (20. gün aşçı çıplak dolaştı, 40. gün herkes kilo veriyor…)
+  for (const c of CARDS) if (c.onDay === s.day && flagOk(s, c.need) && (!CREW.includes(c.speaker) || s.crew[c.speaker].onboard) && !ev.includes(c.id)) ev.push(c.id);
   // Her 7. gün dış dünyadan haftalık haber (hikâye bayraklarına göre sürümü seçilir)
   if (s.day % 7 === 0) {
     const wk = CARDS.find(c => c.week === s.day / 7 && flagOk(s, c.need));
@@ -282,10 +287,11 @@ function startDay(s, before, left, forced = []) {
   // Aynı gün aynı kişiden iki olay gelmesin (sahnede üst üste binmesin)
   const speakers = () => ev.map(id => CARD_BY_ID[id].speaker);
   pool = pool.filter(c => !speakers().includes(c.speaker));
-  while (ev.length < DAY_EVENTS && pool.length) {
+  while (ev.length < 1 && pool.length) {
     const c = pick(pool, s); ev.push(c.id); pool = pool.filter(x => x !== c && x.speaker !== c.speaker);
   }
   s.events = ev;
+  s.todayCards = [...ev];
   s.jobsToday = [];
   rollQuests(s);
   s.phase = 'day';
@@ -384,6 +390,7 @@ export function jobState(s, id) {
   if (s.jobs.some(j => j.id === id)) return 'running';
   if (!s.crew[def.who].onboard) return 'nocrew';
   if (def.once && s.jobsToday.includes(id)) return 'doneToday';
+  if (s.phase === 'evening' || (s.phase === 'night' && !def.night)) return 'night';
   if (busy(s, def.who)) return 'busy';
   if (!def.avail(s)) return 'unavailable';
   return 'ready';
@@ -393,6 +400,7 @@ export function startJob(s, id, now = Date.now(), force = false) {
   if (st !== 'ready' && !(force && st === 'doneToday')) return null;
   const j = { id, start: now, end: now + JOBS[id].dur * 1000, boosted: false, rushed: false };
   s.jobs.push(j);
+  if (s.phase === 'night') applyFx(s, { mo: { [JOBS[id].who]: -2 } });   // kaptan gece uyandırdı
   s.log.push({ day: s.day, job: id, start: true });
   qbump(s, 'jobStart');
   return j;
@@ -442,14 +450,49 @@ export function tick(s, now = Date.now()) {
 }
 
 // ---------- Gün sonu ----------
-export function canEndDay(s) { return s.phase === 'day' && s.events.length === 0; }
+// ---------- Gün içi saat ----------
+// Gün 06.00'da başlar. "Zamanı ilerlet" saati rastgele 45 dk – 2,5 sa ilerletir; yolda olay çıkabilir.
+// 18.00'den sonra akşam yemeği: olaylar bitmiş, süren iş kalmamış ve herkes bugün en az bir iş yapmış olmalı.
+export const DAY_START = 6 * 60, EVENING_AT = 18 * 60, NIGHT_AT = 21 * 60;
+export const running = s => s.jobs.length > 0;
+// Bugün henüz hiç iş yapmamış (ve yapabilecek durumda olan) tayfa
+export function idleCrew(s) {
+  return onboard(s).filter(id => s.crew[id].health >= 25 && !s.jobsToday.some(j => JOBS[j]?.who === id) && !s.jobs.some(j => JOBS[j.id].who === id));
+}
+export function canAdvance(s) { return s.phase === 'day' && s.events.length === 0 && (s.clock ?? DAY_START) < EVENING_AT; }
+export function advance(s) {
+  if (!canAdvance(s)) return 0;
+  const step = 45 + Math.round(rng(s) * 21) * 5;            // 45–150 dk
+  const before = s.clock ?? DAY_START;
+  s.clock = Math.min(EVENING_AT, before + step);
+  // Yolda olay: tartışma, ilginç bir an… (öğleden sonra biraz daha sık)
+  const p = 0.32 + (s.clock > 13 * 60 ? 0.08 : 0) + (stage(s) - 1) * 0.04;
+  if (rng(s) < p) {
+    const busySpk = new Set(s.events.map(id => CARD_BY_ID[id].speaker));
+    const pool = CARDS.filter(c => eligible(c, s, false) && !s.events.includes(c.id) && !busySpk.has(c.speaker) && !(s.todayCards || []).includes(c.id));
+    const c = pick(pool, s);
+    if (c) { s.events.push(c.id); s.todayCards = [...(s.todayCards || []), c.id]; }
+  }
+  return s.clock - before;
+}
+// Akşama geçiş koşulları; engel varsa nedenini döndürür
+export function endBlock(s) {
+  if (s.phase !== 'day') return 'phase';
+  if (s.events.length) return 'events';
+  if ((s.clock ?? DAY_START) < EVENING_AT) return 'early';
+  if (running(s)) return 'jobs';
+  if (idleCrew(s).length) return 'crew';
+  return null;
+}
+export function canEndDay(s) { return !endBlock(s); }
 export function endDay(s) { if (canEndDay(s)) s.phase = 'evening'; }
 
 // Akşam payı: 'equal' eşit, 'half' yarım pay, 'workers' çalışana öncelik
 export function evening(s, mode) {
   if (s.phase !== 'evening') return;
   const n = onboard(s).length + 1;
-  const mult = mode === 'half' ? 0.6 : 1;
+  // Yaşar bugün yemek pişirdiyse elindekini iyi kullanır: kumanya daha uzun gider
+  const mult = (mode === 'half' ? 0.6 : 1) * (s.jobsToday.includes('cook') ? 0.8 : 1);
   foodDelta(s, -FOOD_PER * n * mult);
   s.pantry.tea = Math.max(0, s.pantry.tea - 0.012 * n);
   if (s.pantry.tea <= 0) applyFx(s, { m: -2 });
@@ -465,10 +508,12 @@ export function evening(s, mode) {
   if (fac.length === 1 && s.day - (s.lastFaction || -20) >= 8) { s.pair = { a: 'hamdi', b: fac[0] }; s.lastFaction = s.day; s.nightCard = 'n_faction'; s.phase = 'night'; return; }
   const n2 = pick(CARDS.filter(c => eligible(c, s, true)), s);
   // Gece her zaman oynanır: olay olsa da olmasa da gemide dolaşılır; sabahı oyuncu başlatır (sleep)
-  s.nightCard = n2 ? n2.id : null; s.phase = 'night';
+  s.nightCard = n2 ? n2.id : null; s.phase = 'night'; s.clock = NIGHT_AT;
+  // Gece havası: gündüz yağdıysa çoğunlukla sürer, yoksa bazen bastırır
+  s.weather = s.weather === 'rain' ? (rng(s) < 0.6 ? 'rain' : 'cloudy') : (rng(s) < 0.14 ? 'rain' : s.weather);
 }
 export function sleep(s) {
-  if (s.phase !== 'night' || s.nightCard) return;
+  if (s.phase !== 'night' || s.nightCard || running(s)) return;
   endOfDay(s);
 }
 
