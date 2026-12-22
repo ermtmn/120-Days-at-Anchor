@@ -176,6 +176,15 @@ npm run simulate     # denge testi (Node gerekir)
 
 1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
 
+### 0.33.0
+- Onaylanan oda önerileri oyunda:
+  - Kamaralar: sol duvar boyunca yalpa tahtalı ranza (çekmece, okuma lambası, perde), çelik dolap, enine masa ve sandalye, aynalı lavabo, askıda tulum ve çizme, pirinç lomboz; battaniye/perde rengi kişiye göre, kişisel eşyalar korunuyor.
+  - Kaptan kamarası: yeşil deri üstlü maun masa ve lamba, deri döner koltuk, Chesterfield kanepe, kenar raylı sehpa, pirinç çubuklu kitaplık, barometre ve saat, gemi tablosu, kasa, halı, yatak.
+  - Köprüüstü: yüksek döner kaptan koltuğu, çekmeceli harita masası (lamba, pergel, cetvel), tavandan gösterge paneli.
+  - Makine dairesi: 6 silindirli ana makine (izoleli egzoz, turbo), kumanda konsolu, sarı korkuluklar.
+  - Ambar: kalas yığınları, eski paletler, branda, halat kangalı, bağlama zinciri, sintine ızgaraları (2. ambarda farklı yerleşim).
+- Kamaraya girince ilk görüntü ranzaya bakıyor.
+
 ### 0.32.0
 - Birebir konuşmalar bağlama göre: hastalık, açlık, yarım pay, dostunun gidişi, düşmanlığı, son günler, haksız azardan sonraki küslük; aile sorusuna kırgınken "şimdi değil", kiler boşken söz verince "söz karın doyurmaz", hasta ya da açken payını paylaşınca daha büyük etki.
 - Salon ve kuzine yeniden: deniz raylı ocak, davlumbaz, çaydanlık ve ince belli bardaklar, evyeli tezgâh, raylı tabak rafı, eski buzdolabı, servis pencereli bölme, muşamba örtülü sabit masa ve döner sandalyeler, tüplü televizyon, ilan panosu, saat. Kiler rafı ve su göstergesi korunuyor.
