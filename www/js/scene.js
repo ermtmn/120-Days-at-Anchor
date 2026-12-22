@@ -1308,8 +1308,8 @@ export function createScene(canvas) {
   const upTo1 = sd => [V3(sd * 2.4, DECK, 9.95), V3(sd * 2.4, L1, 11.9)];
   const upToWing = sd => [...upTo1(sd), V3(sd * 0.45, L1, 12.45), V3(sd * 2.9, DECK + 4.17, 12.45), V3(sd * 3.05, WG, 12.9)];
   function roomRoute(loc, sd) {           // güverteden odaya: son nokta kapı/kaybolma noktası
-    if (loc === 'bridge') return [...upToWing(sd), V3(sd * 3.0, WG, 13.6), V3(sd * 2.45, WG, 13.6)];
-    if (loc === 'captain' || loc === 'cabins') return [...upTo1(sd), V3(sd * 1.2, L1, 12.55), V3(sd * 1.2, L1, 12.95)];
+    if (loc === 'bridge' || loc === 'captain') return [...upToWing(sd), V3(sd * 3.0, WG, 13.6), V3(sd * 2.45, WG, 13.6)];   // üst kat
+    if (loc === 'mess' || loc.startsWith('cabin_')) return [...upTo1(sd), V3(sd * 1.2, L1, 12.55), V3(sd * 1.2, L1, 12.95)];   // orta kat
     if (loc === 'hold') return [V3(sd * 2.65, DECK, -12.0), V3(sd * 1.6, DECK, -12.4), V3(sd * 1.6, DECK, -13.0)];
     return [V3(sd * 1.6, DECK, 11.4), V3(sd * 1.6, DECK, 11.95)];
   }
@@ -1350,7 +1350,7 @@ export function createScene(canvas) {
       const on = CREW_ORDER.filter(x => s.crew[x]?.onboard), k = on.indexOf(id), n = on.length || 1, w = s.day % n;
       if (k === w) return { loc: 'deck', pos: new THREE.Vector3(-2.65, DECK, -9.5), face: Math.PI, mode: 'idle' };
       if (LOC.mess && (k === (w + 1) % n || k === (w + 2) % n)) return { loc: 'mess', pos: LOC.mess.seats[id], face: LOC.mess.seats[id].z > 0 ? Math.PI : 0, mode: 'sit' };
-      if (LOC.cabins) return { loc: 'cabins', pos: LOC.cabins.beds[id], face: 0, mode: 'sleep' };
+      const C = LOC['cabin_' + id]; if (C) return { loc: 'cabin_' + id, pos: C.bed, face: C.bedFace ?? 0, mode: 'sleep' };   // herkes kendi kamarasında uyur
     }
     if (s.phase === 'evening' && LOC.mess) return { loc: 'mess', pos: LOC.mess.seats[id], face: LOC.mess.seats[id].z > 0 ? Math.PI : 0, mode: 'sit' };
     const w = crew[id]?.userData.wander;
@@ -1628,7 +1628,7 @@ export function createScene(canvas) {
       }
       for (const l of navLights) l.visible = mood !== 'day' || lightK > 0.5;
     } else if (L.update) {
-      if (t - viewT > 1.2 && ['bridge', 'captain', 'cabins', 'mess'].includes(active)) {
+      if (t - viewT > 1.2 && (['bridge', 'captain', 'mess'].includes(active) || active.startsWith('cabin_'))) {
         viewT = t;
         ccSky.update(t, cam.target.clone().set(0, 0, 0)); ocean.update(t, _vt.set(0, 0, 0), LT, ccFog, weather === 'rain');
         renderViews(t, active === 'bridge' ? ['front'] : ['side']);

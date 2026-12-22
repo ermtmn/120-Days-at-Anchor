@@ -7,7 +7,15 @@ Azaleasan mobil oyunu. Haciz konmuş 3.000 tonluk bir koster gemisi, Port Azalea
 - Yalnızca mobil, yalnızca dikey ekran. Web sürümü yayınlanmayacak; tarayıcı yalnızca geliştirme sırasında hızlı deneme için.
 - İlk etap yalnızca iOS (iPhone). Android şimdilik yok.
 
-## Durum: 0.29.3 — köprüüstü, logo, taze yiyecek, yağmur
+## Durum: 0.30.0 — giriş ekranı, üç katlı koridor, kişisel kamaralar
+
+- Giriş: ad her dilde "120 Days at Anchor"; sol üstte uygulama logosu; gemi görseli artık dönüyor (oyundaki gemiden çizilmiş 36 karelik çevre görüntüsü `img/ship_turn.jpg`), parmakla döndürülür, bırakınca savrulur; inşa yılı 1978.
+- Koridor üç kat: alt (makine, ambar, ana güverte çıkışı), orta (beş mürettebat kamarası, salon, filika güvertesi çıkışı), üst (köprüüstü, kaptan, köprü kanadı çıkışı). Pirinç kapı levhaları; merdiven düğmeleri ekranda sabit ve büyük (Yukarı çık / Aşağı in), kat değişince adı gösterilir.
+- Eski ve terk edilmeye yüz tutmuş dokular (tuvalde üretilir): pas akıntılı, dökülmüş boyalı perdeler; lekeli, aşınmış muşamba; su lekeli, eksik panelli tavan; sarkan kablo, boru demetleri, titreyen floresan.
+- Her mürettebatın ayrı kamarası (cabin_riza … cabin_deniz), sahibinin tarzında: Rıza derli toplu (kitaplar, alet çantası, radyo, fotoğraf), Hamdi dağınık (kül tablası, rakı, iskambil), Yaşar (baharatlar, önlük, aşçı şapkası, çamaşır), Levan (olta, boş votka şişeleri, ağ, posterler), Deniz (kitaplar, dizüstü, gitar, rulo haritalar). Geceleri herkes kendi kamarasında uyur.
+- Güvertede yollar: orta kat (salon, kamaralar) 1. kat kapısından, üst kat (köprüüstü, kaptan) köprü kanadından.
+
+## 0.29.3 — köprüüstü, logo, taze yiyecek, yağmur
 
 - Köprüüstü yeniden: açık gri çelik perde, 5 büyük cam (güneşlik perdeleri, silecekler), boydan boya seyir konsolu (iki radar, elektronik harita, otopilot, düğmeler, makine kolları, telgraf, dümen, telsiz ahizeleri, manyetik pusula), tavan gösterge konsolu, yüksek kaptan koltuğu, perdeli harita masası (kâğıt harita, paralel cetvel, lamba, seyir defteri), telsiz köşesi. Ekranlar jeneratörle yanar.
 - Baca logosu: yalnız "A" işareti ve kavisi, beyaz zemin yok, bordanın lacivert tonunda; bacanın kavisli yüzüne oturur (`img/azaleasan_mark.svg`).

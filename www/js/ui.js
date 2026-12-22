@@ -12,7 +12,7 @@ import { createScene } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.29.3';
+const VERSION = '0.30.0';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -243,7 +243,7 @@ function destroy() { if (scene) scene.dispose(); scene = null; built = false; la
 
 // Konuşmacı → sahnedeki yer ve bölüm
 const LOCS = ['deck', 'corridor', 'bridge', 'captain', 'mess', 'engine', 'hold'];   // kamaralar kaldırıldı (mürettebat geceleri orada uyur)
-const LOC_ICON = { deck: 'deck', corridor: 'door', bridge: 'wheel', captain: 'cap', cabins: 'bed', mess: 'bowl', engine: 'gear', hold: 'hold' };
+const LOC_ICON = { cabin_riza: 'bed', cabin_hamdi: 'bed', cabin_yasar: 'bed', cabin_levan: 'bed', cabin_deniz: 'bed', deck: 'deck', corridor: 'door', bridge: 'wheel', captain: 'cap', cabins: 'bed', mess: 'bowl', engine: 'gear', hold: 'hold' };
 const JOB_LOC = { water: ['engine', 'evap'], gen: ['engine', 'gen'], maint: ['engine', 'tank'], fish: ['deck', 'stern'], net: ['deck', 'net'], rain: ['deck', 'hatch'], radio: ['bridge', 'radio'], watch: ['bridge', 'wheel'], clean: ['hold', 'floor'], paint: ['deck', 'paint'], cook: ['mess', 'stove'], bread: ['mess', 'table'] };
 function anchorKey(speaker) {
   if (E.CREW.includes(speaker)) return speaker;
@@ -310,9 +310,12 @@ function drawMarks(t) {
   if (scene.location === 'corridor') {
     const t = T();
     for (const [k, d] of scene.doorsHere()) {
-      const name = d.to === 'up' ? t.floorUp : d.to === 'down' ? t.floorDown : t.locs[d.to];
-      const ic = d.to === 'up' || d.to === 'down' ? 'stairs' : LOC_ICON[d.to] || 'door';
-      items.push({ key: 'door-' + k, html: `${icon(ic)}<span>${name}</span>`, cls: 'mk door', at: 'door_' + k, data: `data-door="${d.to}"` });
+      const st = d.to === 'up' || d.to === 'down', cab = d.to.startsWith('cabin_') ? d.to.slice(6) : null;
+      const name = st ? (d.to === 'up' ? t.floorUp : t.floorDown) : cab ? t.crew[cab][0] : t.locs[d.to];
+      const ic = st ? 'stairs' : cab ? 'bed' : LOC_ICON[d.to] || 'door';
+      // merdivenler ekranda sabit, büyük düğmeler (kamera nereye bakarsa baksın görünür): aşağı solda, yukarı sağda
+      items.push({ key: 'door-' + k, html: `${icon(ic)}<span>${name}</span>`, cls: 'mk door' + (st ? ' stairs' : ''), at: 'door_' + k, data: `data-door="${d.to}"`,
+        fixed: st ? (d.to === 'up' ? 'right' : 'left') : null });
     }
   }
   // Süren işler: sağ üstte küçük sayaçlar (kişinin üstünü kapatmasın); dokununca işin kartı açılır
@@ -334,6 +337,8 @@ function drawMarks(t) {
       if (el.className !== it.cls) el.className = it.cls;
       if (el.innerHTML !== it.html) el.innerHTML = it.html;
     }
+    if (it.fixed) { const W2 = box.clientWidth || innerWidth, H2 = box.clientHeight || innerHeight; el.style.visibility = '';
+      el.style.transform = it.fixed === 'right' ? `translate(${W2 - 16}px, ${H2 - 96}px) translate(-100%, -100%)` : `translate(16px, ${H2 - 96}px) translate(0, -100%)`; continue; }
     const p = scene.anchorOf(it.at);
     if (!p) { el.style.visibility = 'hidden'; continue; }
     el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
@@ -345,7 +350,7 @@ function drawMarks(t) {
 function onMark(el) {
   if (el.dataset.door) {
     haptic(); const to = el.dataset.door;
-    if (to === 'up' || to === 'down') { scene.setFloor(to === 'up' ? 1 : 0); $('#marks').innerHTML = ''; Audio.sfx('door'); return; }
+    if (to === 'up' || to === 'down') { scene.setFloor(scene.floor + (to === 'up' ? 1 : -1)); $('#marks').innerHTML = ''; Audio.sfx('door'); toast(T().floorName[scene.floor]); return; }
     sheet = null; Audio.sfx('door'); goLoc(to); renderSheet(); return;
   }
   haptic(); if (el.dataset.ev) Audio.sfx('card');
@@ -745,16 +750,33 @@ function hullSvg() {
     <line x1="40" y1="70" x2="40" y2="104" stroke="#8399ad" stroke-width="1.5" stroke-dasharray="3 3"/>
     <path d="M0 96 Q20 92 40 96 T80 96 T120 96 T160 96 T200 96 T240 96 T280 96 T320 96 T360 96 V110 H0 Z" fill="#1d3a52"/></svg>`;
 }
+// Giriş ekranında dönen gemi: 36 karelik çevre görüntüsü (oyundaki gemiden çizildi). Kendi kendine yavaşça döner;
+// parmakla sağa-sola kaydırınca döndürülür, bırakınca savrulup yavaşlar ve sonra yeniden kendi döner.
+function turntable(el) {
+  if (!el) return; const N = 36; let f = 0, vel = 0.25, drag = null, idleUntil = 0, last = performance.now();
+  const show = () => { const i = ((Math.round(f) % N) + N) % N; el.style.backgroundPosition = `${(i % 6) * 20}% ${Math.floor(i / 6) * 20}%`; };
+  const step = t => {
+    if (!el.isConnected) return; const dt = Math.min(0.05, (t - last) / 1000); last = t;
+    if (!drag) { if (t > idleUntil) vel += (2.2 - vel) * Math.min(1, dt * 0.8); else vel *= Math.exp(-dt * 2.5); f += vel * dt; }
+    show(); requestAnimationFrame(step);
+  };
+  el.onpointerdown = e => { drag = { x: e.clientX, f, lx: e.clientX, lt: performance.now() }; vel = 0; el.setPointerCapture(e.pointerId); el.classList.add('dragging'); };
+  el.onpointermove = e => { if (!drag) return; const k = N / Math.max(240, el.clientWidth * 1.1); f = drag.f - (e.clientX - drag.x) * k;
+    const now = performance.now(), dtm = Math.max(1, now - drag.lt) / 1000; vel = -(e.clientX - drag.lx) * k / dtm; drag.lx = e.clientX; drag.lt = now; };
+  el.onpointerup = el.onpointercancel = () => { drag = null; idleUntil = performance.now() + 2500; vel = Math.max(-30, Math.min(30, vel)); el.classList.remove('dragging'); };
+  show(); requestAnimationFrame(step);
+}
 function introView() {
   destroy();
   const t = T(), saved = E.load();
   app.className = 'full';
   app.innerHTML = `<div class="intro">
     <div class="lang"><div class="seg">${['tr', 'en'].map(l => `<button data-l="${l}" class="${l === lang ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</div></div>
+    <img class="applogo" src="img/app_icon.png" alt="">
     <div class="logo"><h1>${t.title}</h1><p>${t.subtitle}</p></div>
-    <div class="shipcard"><img src="img/ship_intro.jpg" alt="${SHIP.name}" onerror="this.remove()">
+    <div class="shipcard"><div class="turn" id="turn" role="img" aria-label="${SHIP.name}"><span class="turnhint">${t.dragHint}</span></div>
       <div class="shipinfo"><b>${flagEmoji(SHIP.flag)} ${SHIP.name}</b>
-        <dl><dt>IMO</dt><dd>${SHIP.imo}</dd><dt>${t.sType}</dt><dd>${SHIP.type}</dd><dt>${t.sCat}</dt><dd>${SHIP.category}</dd>
+        <dl><dt>IMO</dt><dd>${SHIP.imo}</dd><dt>${t.sBuilt}</dt><dd>${SHIP.built}</dd><dt>${t.sType}</dt><dd>${SHIP.type}</dd><dt>${t.sCat}</dt><dd>${SHIP.category}</dd>
         <dt>AIS</dt><dd>${SHIP.ais}</dd><dt>${t.sSize}</dt><dd>${String(SHIP.loa).replace('.', lang === 'tr' ? ',' : '.')} × ${String(SHIP.beam).replace('.', lang === 'tr' ? ',' : '.')} m</dd><dt>${t.sPort}</dt><dd>${SHIP.port}</dd></dl></div></div>
     <div class="field"><label>${t.captainName}</label><input id="cap" maxlength="20" value="${esc(form.captain)}" autocomplete="off" autocapitalize="words" enterkeyhint="next"></div>
     <div class="field"><label>${t.gender}</label><div class="gender">
@@ -764,6 +786,7 @@ function introView() {
     <button class="cta" id="go">${t.start}</button>
     ${saved && saved.phase !== 'end' ? `<button class="cta ghost" id="cont">${t.cont}</button>` : ''}
     <p class="note">${t.proto}</p></div>`;
+  turntable($('#turn'));
   const cap = $('#cap');
   cap.oninput = () => form.captain = cap.value;
   $('#flag').onchange = e => { form.flag = e.target.value; haptic(); };

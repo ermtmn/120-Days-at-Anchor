@@ -1,7 +1,7 @@
 // Arayüz metinleri (TR + EN)
 export const STR = {
   tr: {
-    title: 'Demirde',
+    title: '120 Days at Anchor',
     subtitle: 'Hacizli gemide 120 gün. Mürettebatı ayakta tut.',
     captainName: 'Kaptanın adı', gender: 'Cinsiyet', male: 'Erkek', female: 'Kadın',
     flagLabel: 'Ülken', shipName: 'Geminin adı', shipPh: 'örn. Lodos', start: 'Başla', cont: 'Devam et', newGame: 'Yeni oyun',
@@ -13,7 +13,7 @@ export const STR = {
     },
     speakers: { agent: 'Acente (telsiz)', radio: 'Telsiz', deck: 'Güverte', captain: 'Kaptan kamarası' },
     cargo: { cement: 'çuvallı çimento', corn: 'dökme mısır', scrap: 'hurda demir', rebar: 'inşaat demiri' },
-    sType: 'Tip', sCat: 'Kategori', sSize: 'Boy × en', sPort: 'Bağlama limanı',
+    sType: 'Tip', sCat: 'Kategori', sBuilt: 'İnşa yılı', dragHint: 'Döndürmek için kaydır', sSize: 'Boy × en', sPort: 'Bağlama limanı',
     morning: 'Sabah raporu', anchorage: 'Port Azaleasan demir yeri', toDecisions: 'Güne başla',
     news: {
       first: 'Haciz kararı dün tebliğ edildi. Gemi boş, ambarlar balastta. Armatör telefonlara çıkmıyor, maaşlar dört aydır ödenmedi. Gece jeneratör durdu. Beş adamın gözü sende: onları bu gemide kaptan olarak sen tutacaksın.',
@@ -180,7 +180,7 @@ export const STR = {
     trust: 'Güven', morale: 'Moral', health: 'Sağlık', leftTag: 'Gemide değil',
     holdTitle: 'Kumanya', holdEmpty: 'Boş (balastta)', rewardL: 'Ödül', cargoLabel: 'Ambar', crewTitle: 'Mürettebat', aboard: 'gemide',
     logTitle: 'Görevler ve hediyeler', logEmpty: 'Henüz bir karar yok.', rationLog: 'Akşam payı',
-    settingsTitle: 'Ayarlar', floorUp: 'Üst kat', floorDown: 'Alt kat', seaNote: { calm: 'Deniz çarşaf gibi. Gemi kıpırdamıyor.', light: 'Hafif dalga var.', moderate: 'Deniz kabardı, gemi yalpalıyor. Güvertede dikkat.', storm: 'Fırtına! Dalgalar bordaya vuruyor, gövde zorlanıyor.' }, storeTag: 'Tek seferlik', storeSub: '120 günün tamamı, reklamsız', setSound: 'Ses ve titreşim', setGame: 'Oyun', setMore: 'Diğer', ambienceShort: 'Ortam sesi', music: 'Müzik', ambience: 'Deniz ve gemi sesleri', language: 'Dil', haptics: 'Titreşim', on: 'Açık', off: 'Kapalı',
+    settingsTitle: 'Ayarlar', floorUp: 'Yukarı çık', floorDown: 'Aşağı in', floorName: ['Alt kat: makine, ambar, güverte', 'Orta kat: kamaralar, salon, güverte', 'Üst kat: köprüüstü, kaptan, güverte'], seaNote: { calm: 'Deniz çarşaf gibi. Gemi kıpırdamıyor.', light: 'Hafif dalga var.', moderate: 'Deniz kabardı, gemi yalpalıyor. Güvertede dikkat.', storm: 'Fırtına! Dalgalar bordaya vuruyor, gövde zorlanıyor.' }, storeTag: 'Tek seferlik', storeSub: '120 günün tamamı, reklamsız', setSound: 'Ses ve titreşim', setGame: 'Oyun', setMore: 'Diğer', ambienceShort: 'Ortam sesi', music: 'Müzik', ambience: 'Deniz ve gemi sesleri', language: 'Dil', haptics: 'Titreşim', on: 'Açık', off: 'Kapalı',
     restart: 'Yeni oyuna başla', restartQ: 'Mevcut oyun silinecek. Emin misin?', privacy: 'Gizlilik ve destek',
     version: 'Sürüm', night: 'Gece', dayTime: 'Gündüz', backToDeck: 'Güverteye dön',
     jobs: {
@@ -219,7 +219,7 @@ export const STR = {
     },
     speakers: { agent: 'Agent (radio)', radio: 'Radio', deck: 'On deck', captain: 'Captain\'s cabin' },
     cargo: { cement: 'bagged cement', corn: 'bulk corn', scrap: 'scrap iron', rebar: 'rebar' },
-    sType: 'Type', sCat: 'Category', sSize: 'Length × beam', sPort: 'Port of registry',
+    sType: 'Type', sCat: 'Category', sBuilt: 'Built', dragHint: 'Drag to turn', sSize: 'Length × beam', sPort: 'Port of registry',
     morning: 'Morning report', anchorage: 'Port Azaleasan anchorage', toDecisions: 'Start the day',
     news: {
       first: 'The arrest order was served yesterday. The ship is empty, holds in ballast. The owner is not answering the phone and wages are four months late. The generator died overnight. Five men are looking at you: as their captain, you have to hold them together.',
@@ -386,7 +386,7 @@ export const STR = {
     trust: 'Trust', morale: 'Morale', health: 'Health', leftTag: 'Not aboard',
     holdTitle: 'Stores', holdEmpty: 'Empty (in ballast)', rewardL: 'Reward', cargoLabel: 'Hold', crewTitle: 'Crew', aboard: 'aboard',
     logTitle: 'Tasks and gifts', logEmpty: 'No decisions yet.', rationLog: 'Evening rations',
-    settingsTitle: 'Settings', floorUp: 'Upstairs', floorDown: 'Downstairs', seaNote: { calm: 'The sea is flat as glass. The ship barely moves.', light: 'A light swell.', moderate: 'The sea is up and the ship is rolling. Careful on deck.', storm: 'Storm! Waves pound the side and the hull is straining.' }, storeTag: 'One-time', storeSub: 'All 120 days, no ads', setSound: 'Sound and haptics', setGame: 'Game', setMore: 'More', ambienceShort: 'Ambience', music: 'Music', ambience: 'Sea and ship sounds', language: 'Language', haptics: 'Haptics', on: 'On', off: 'Off',
+    settingsTitle: 'Settings', floorUp: 'Go up', floorDown: 'Go down', floorName: ['Lower deck: engine, hold, deck', 'Middle deck: cabins, mess, deck', 'Upper deck: bridge, master, deck'], seaNote: { calm: 'The sea is flat as glass. The ship barely moves.', light: 'A light swell.', moderate: 'The sea is up and the ship is rolling. Careful on deck.', storm: 'Storm! Waves pound the side and the hull is straining.' }, storeTag: 'One-time', storeSub: 'All 120 days, no ads', setSound: 'Sound and haptics', setGame: 'Game', setMore: 'More', ambienceShort: 'Ambience', music: 'Music', ambience: 'Sea and ship sounds', language: 'Language', haptics: 'Haptics', on: 'On', off: 'Off',
     restart: 'Start a new game', restartQ: 'The current game will be deleted. Are you sure?', privacy: 'Privacy and support',
     version: 'Version', night: 'Night', dayTime: 'Day', backToDeck: 'Back to deck',
     jobs: {

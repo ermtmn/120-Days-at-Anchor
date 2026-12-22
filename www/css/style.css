@@ -483,3 +483,11 @@ details.credits { color: var(--mute); font-size: 12px; padding: 4px 6px 10px; } 
 .quest { display: flex; align-items: center; gap: 10px; }
 .quest .qic { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.05); color: var(--mute); flex: none; }
 .quest .qic .ic { width: 18px; height: 18px; } .quest.done .qic { background: var(--brass); color: #1b1406; } .quest.claimed .qic { color: #7fd19b; }
+/* 0.30 giriş: uygulama logosu ve dönen gemi */
+.intro { position: relative; }
+.applogo { position: absolute; left: 20px; top: calc(14px + var(--st)); width: 46px; height: 46px; border-radius: 11px; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+.turn { position: relative; width: 100%; aspect-ratio: 16/9; background: #0d1b26 url(../img/ship_turn.jpg) 0 0 / 600% 600% no-repeat; touch-action: pan-y; cursor: grab; }
+.turn.dragging { cursor: grabbing; }
+.turnhint { position: absolute; right: 8px; bottom: 6px; font-size: 11px; color: #fff; background: rgba(10,20,30,.55); padding: 3px 8px; border-radius: 10px; pointer-events: none; }
+.mk.door.stairs { height: 46px; padding: 0 16px 0 12px; border-radius: 23px; font-size: 16px; font-weight: 700; background: var(--brass); color: #1b1406; border-color: #fff3cf; box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+.mk.door.stairs .ic { width: 24px; height: 24px; color: #1b1406; }
