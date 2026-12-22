@@ -12,7 +12,7 @@ import { createScene } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.30.1';
+const VERSION = '0.31.0';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -261,7 +261,7 @@ function goLoc(k) {
 }
 function renderLocbar() {
   const bar = $('#locbar'); if (!bar || !S) return;
-  const t = T(), cur = scene.location;
+  const t = T(), cur = scene.location === 'hold2' ? 'hold' : scene.location;
   const evAt = new Set(S.phase === 'day' ? S.events.map(id => eventLoc(CARD_BY_ID[id])) : []);
   for (const j of S.jobs) evAt.add('job:' + JOB_LOC[j.id][0]);
   bar.innerHTML = LOCS.map(k => `<button data-loc="${k}" class="${k === cur ? 'on' : ''}">${icon(LOC_ICON[k])}<span>${t.locs[k]}</span>${evAt.has(k) ? '<i class="dot2">!</i>' : evAt.has('job:' + k) ? '<i class="dot3"></i>' : ''}</button>`).join('');
@@ -318,13 +318,20 @@ function drawMarks(t) {
         fixed: st ? (d.to === 'up' ? 'right' : 'left') : null });
     }
   }
+  // Ambar: iki ambar var; altta 1. / 2. ambar seçici
+  if (scene.location === 'hold' || scene.location === 'hold2') for (const [k, n] of [['hold', 1], ['hold2', 2]])
+    items.push({ key: 'hsel' + n, html: `<span>${T().holdNo(n)}</span>`, cls: 'mk hsel' + (scene.location === k ? ' on' : ''), fixed: 'h' + n, data: `data-hsel="${k}"` });
   // Odalarda kapının üstünde "Koridor" düğmesi: basınca odanın bulunduğu koridor katına çıkılır
   { const ex = scene.exitHere && scene.exitHere(); if (ex) items.push({ key: 'exit', html: `${icon('door')}<span>${T().locs.corridor}</span>`, cls: 'mk door stairs', at: 'door_exit', fixed: 'left', data: `data-exit="${ex.floor}"` }); }
   // Süren işler: sağ üstte küçük sayaçlar (kişinin üstünü kapatmasın); dokununca işin kartı açılır
   const tb = $('#timers');
   if (tb) {
-    const html = S.jobs.map(j => `<button class="tmr" data-job="${j.id}">${icon(JOBS[j.id].icon)}<b>${fmt(E.remaining(j, t))}</b><small>${T().crew[JOBS[j.id].who][0]}</small></button>`).join('');
-    if (tb.dataset.h !== html) { tb.dataset.h = html; tb.innerHTML = html; tb.querySelectorAll('[data-job]').forEach(b => b.onclick = () => onMark(b)); }
+    // düğmeler yalnız iş listesi değişince kurulur; her saniye sadece süre yazısı güncellenir (dokunuş kaybolmasın)
+    const keyS = S.jobs.map(j => j.id).join(',') + lang;
+    if (tb.dataset.k !== keyS) { tb.dataset.k = keyS;
+      tb.innerHTML = S.jobs.map(j => `<button class="tmr" data-job="${j.id}">${icon(JOBS[j.id].icon)}<b></b><small>${T().crew[JOBS[j.id].who][0]}</small></button>`).join('');
+      tb.querySelectorAll('[data-job]').forEach(b => b.onclick = () => onMark(b)); }
+    for (const j of S.jobs) { const bEl = tb.querySelector(`[data-job="${j.id}"] b`), v = fmt(E.remaining(j, t)); if (bEl && bEl.textContent !== v) bEl.textContent = v; }
   }
   // Var olan düğümleri koru, yalnızca konum ve metni güncelle (dokunma kaybolmasın)
   const seen = new Set();
@@ -333,13 +340,15 @@ function drawMarks(t) {
     let el = box.querySelector(`[data-k="${it.key}"]`);
     if (!el) {
       box.insertAdjacentHTML('beforeend', `<button data-k="${it.key}" ${it.data} class="${it.cls}">${it.html}</button>`);
-      el = box.lastElementChild;
+      el = box.lastElementChild; el._h = it.html;
       el.onclick = () => onMark(el);
     } else {
+      // içerik yalnız gerçekten değişince yazılır: her karede yeniden yazmak dokunuşu yutuyordu (birkaç kez basmak gerekiyordu)
       if (el.className !== it.cls) el.className = it.cls;
-      if (el.innerHTML !== it.html) el.innerHTML = it.html;
+      if (el._h !== it.html) { el.innerHTML = it.html; el._h = it.html; }
     }
     if (it.fixed) { const W2 = box.clientWidth || innerWidth, H2 = box.clientHeight || innerHeight; el.style.visibility = '';
+      if (it.fixed === 'h1' || it.fixed === 'h2') { el.style.transform = `translate(${W2 / 2 + (it.fixed === 'h1' ? -4 : 4)}px, ${H2 - 158}px) translate(${it.fixed === 'h1' ? '-100%' : '0'}, -100%)`; continue; }
       el.style.transform = it.fixed === 'right' ? `translate(${W2 - 16}px, ${H2 - 96}px) translate(-100%, -100%)` : `translate(16px, ${H2 - 96}px) translate(0, -100%)`; continue; }
     const p = scene.anchorOf(it.at);
     if (!p) { el.style.visibility = 'hidden'; continue; }
@@ -350,6 +359,7 @@ function drawMarks(t) {
 }
 
 function onMark(el) {
+  if (el.dataset.hsel) { haptic(); Audio.sfx('door'); sheet = null; goLoc(el.dataset.hsel); renderSheet(); return; }
   if (el.dataset.exit != null) {
     haptic(); Audio.sfx('door'); sheet = null; const f = +el.dataset.exit; goLoc('corridor'); scene.setFloor(f); $('#marks').innerHTML = ''; renderSheet(); toast(T().floorName[f]); return;
   }
@@ -360,7 +370,7 @@ function onMark(el) {
   }
   haptic(); if (el.dataset.ev) Audio.sfx('card');
   if (el.dataset.ev) sheet = { type: 'event', id: el.dataset.ev };
-  else if (el.dataset.job) sheet = { type: 'job', id: el.dataset.job };
+  else if (el.dataset.job) { sheet = { type: 'job', id: el.dataset.job }; if (JOB_LOC[el.dataset.job][0] === scene.location) scene.focusJob(el.dataset.job); }
   renderSheet();
 }
 

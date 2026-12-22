@@ -176,6 +176,14 @@ npm run simulate     # denge testi (Node gerekir)
 
 1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
 
+### 0.31.0
+- Dokunma düzeltmesi: işaretler, iş sayaçları ve "Zamanı ilerlet" düğmesi içerik güncellenirken dokunuşu yutuyordu; artık tek basış yeter.
+- Balık tutma: işe dokununca kamera kıç taraftan Levan'ı gösterir, işaret başının üstünde; kova ve olta takımı ambar mezarnasının dışına alındı. Ara ara kamışı küpeşteye dayar, mezarnaya oturup sigara içer, izmariti yere atıp oltaya döner.
+- Çarpışma önleme: yürüyen karakter önündekini sağından dolaşır, iç içe geçenler ayrılır; duran iki kişi üst üste gelirse boştaki kenara çekilir.
+- İskele merdiveninin dibindeki halat kangalı kaldırıldı.
+- İki ambar: ambarda "1. Ambar / 2. Ambar" seçici; 2. ambar ayrı (daha kısa) bölüm.
+- Yıpranma: 15 günde bir kademe. Boya kirlenir, duvar/tavanda kir ve pas akıntısı, güverte/ambar/makinede yağ-mazot lekeleri; ~80. günden sonra koridor ve odalarda örümcek ağları, ambarda 20. günden itibaren ağlar ve örümcekler. Test için `?wear=0..7`.
+
 ### 0.30.1
 - Geminin baş tarafındaki gri şerit düzeltildi.
 - Kumanya'da erzak teknesi (reklam izle) kartı en üste alındı.

@@ -495,3 +495,9 @@ details.credits { color: var(--mute); font-size: 12px; padding: 4px 6px 10px; } 
 /* erzak teknesi kartı en üstte ve dikkat çekici */
 .boat { margin: 0 0 12px; background: linear-gradient(135deg, rgba(242,181,60,.18), rgba(111,167,204,.12)); border-color: rgba(242,181,60,.55); }
 .boat svg { color: var(--brass); } .boat .qbtn { white-space: nowrap; }
+
+.mk.hsel { padding: 9px 16px; border-radius: 22px; font: 700 14px/1 inherit; background: rgba(12,22,32,.78); color: #e9eef2; border: 1.5px solid rgba(214,170,90,.55); backdrop-filter: blur(6px); }
+.mk.hsel.on { background: linear-gradient(#e9b949,#c9952c); color: #1b1408; border-color: #f3d27a; }
+
+/* dokunuş her zaman düğmenin kendisine gelsin (içerik güncellenirken dokunuş kaybolmasın) */
+#endday *, .mk *, .tmr *, .cta *, .locbar button * { pointer-events: none; }

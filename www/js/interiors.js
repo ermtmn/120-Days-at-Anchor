@@ -720,10 +720,10 @@ function engine() {
 }
 
 // ---------- Ambar ----------
-function hold(cargo) {
+function hold(cargo, no = 1) {
   // Uzun, boş ambar (gemi balastta): paslı yan duvarlar ve postalar, enine kaynak dikişli paslı taban saçı,
   // yer yer su birikintisi ve çamur, üstte turuncu mezarna kenarı, köşede dikey merdiven, yukarıdan gün ışığı.
-  const W = 15.0, D = 4.2, H = 3.2, R = shell(W, D, H, { floor: 0x4e3624, wall: 0x5e2a1e, ceil: false, floorTex: 'metal', wallTex: 'paint', dirt: 1.0 });
+  const W = no === 1 ? 15.0 : 11.6, D = 4.2, H = 3.2, R = shell(W, D, H, { floor: 0x4e3624, wall: 0x5e2a1e, ceil: false, floorTex: 'metal', wallTex: 'paint', dirt: 1.0 });
   const { scene, g } = R;
   const rustW = grime(PT(0x52261a, 1, 2, { roughness: 0.85 }), 'wall', W, D, 1.0), seam = PT(0x3e2418, 1, 1, { roughness: 0.9 });
   for (let x = -W / 2 + 0.7; x < W / 2 - 0.3; x += 0.75) g.add(box(0.06, H, 0.09, rustW, x, H / 2, -D / 2 + 0.09));
@@ -732,7 +732,7 @@ function hold(cargo) {
   g.add(box(W - 0.2, 0.022, 0.05, seam, 0, 0.011, -0.6), box(W - 0.2, 0.022, 0.05, seam, 0, 0.011, 0.9));
   // su birikintileri (parlak, koyu) ve çamur lekeleri
   const pud = new THREE.MeshStandardMaterial({ color: 0x3a2a1e, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.55 });
-  for (const [x, z, r] of [[-4.5, 0.6, 0.7], [1.2, -0.8, 0.5], [5.4, 1.1, 0.9], [-1.8, 1.4, 0.4]]) { const p = new THREE.Mesh(new THREE.CircleGeometry(r, 20), pud); p.rotation.x = -Math.PI / 2; p.position.set(x, 0.015, z); p.scale.y = 0.6; g.add(p); }
+  for (const [x, z, r] of (no === 1 ? [[-4.5, 0.6, 0.7], [1.2, -0.8, 0.5], [5.4, 1.1, 0.9], [-1.8, 1.4, 0.4]] : [[-3.2, -0.9, 0.6], [2.6, 0.9, 0.8], [0.2, 1.5, 0.35]])) { const p = new THREE.Mesh(new THREE.CircleGeometry(r, 20), pud); p.rotation.x = -Math.PI / 2; p.position.set(x, 0.015, z); p.scale.y = 0.6; g.add(p); }
   // üst mezarna kenarı, merdiven
   const coam = PT(0xc0502e, 2, 1, { roughness: 0.6 });
   g.add(box(W, 0.16, 0.22, coam, 0, H, -D / 2 + 0.11), box(0.22, 0.16, D, coam, -W / 2 + 0.11, H, 0), box(0.22, 0.16, D, coam, W / 2 - 0.11, H, 0));
@@ -758,7 +758,19 @@ function hold(cargo) {
     for (let i = 0; i < 10; i++) g.add(box(0.03, 0.03, 0.4, lad2, W / 2 - 0.22, 0.25 + i * 0.3, D / 2 - 0.7));
   }
 
+  // perdeye boyanmış ambar numarası
+  { const c2 = document.createElement('canvas'); c2.width = 512; c2.height = 128; const y = c2.getContext('2d');
+    y.fillStyle = 'rgba(235,228,210,.82)'; y.font = '800 84px Arial'; y.textAlign = 'center'; y.fillText(`No.${no} HOLD`, 256, 96);
+    y.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 260; i++) { y.fillStyle = `rgba(0,0,0,${Math.random() * 0.8})`; y.fillRect(Math.random() * 512, Math.random() * 128, 2 + Math.random() * 9, 2 + Math.random() * 5); }
+    const tx = new THREE.CanvasTexture(c2); tx.colorSpace = THREE.SRGBColorSpace;
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.65), new THREE.MeshStandardMaterial({ map: tx, transparent: true, roughness: 0.9 })); sg.position.set(0.4, 2.2, -D / 2 + 0.16); g.add(sg); }
+  if (no === 2) { bucket.visible = false; broom.visible = false; }
   const exitAt = V(-W / 2 + 0.42, 1.6, -D / 2 + 0.38);   // koridora çıkış kapısı
+  if (no === 2) return {
+    exit: { floor: 0, at: exitAt }, scene, cam: Object.assign(rig(V(-1.2, 0.6, 0), 8.0, 0.42, 0.28, 4.4), { yaw: Math.PI / 2 }),
+    walk: [V(-3, 0, 1.0), V(0, 0, 0.6), V(3, 0, -0.5)], fitH: H, fitD: 3.0, spots: {}, idle: {}, work: {}, face: {}, workFace: {},
+    update(t, s, k) { R.lights(Math.max(k, 0.35), t); }
+  };
   return {
     exit: { floor: 0, at: exitAt }, scene, cam: Object.assign(rig(V(-1.5, 0.6, 0), 9.0, 0.42, 0.28, 4.4), { yaw: Math.PI / 2 }),   // ambarın ucundan boylamasına bakış
     walk: [V(-4.5, 0, 1.2), V(0, 0, 0.8), V(4, 0, -0.5), V(-2, 0, -1), V(5.5, 0, 1.2)], fitH: H, fitD: 3.0,
@@ -1014,7 +1026,7 @@ function crewCabin(id) {
   };
 }
 export function buildInteriors(cargo) {
-  const out = { corridor: corridor(), bridge: bridge(), captain: captain(), mess: mess(), engine: engine(), hold: hold(cargo) };
+  const out = { corridor: corridor(), bridge: bridge(), captain: captain(), mess: mess(), engine: engine(), hold: hold(cargo, 1), hold2: hold(cargo, 2) };
   for (const id of CABIN_IDS) out['cabin_' + id] = crewCabin(id);
   for (const v of Object.values(out)) enableShadows(v.scene);
   return out;

@@ -7,6 +7,7 @@ import { mergeGeometries } from '../vendor/addons/BufferGeometryUtils.js';
 import { CARDS } from './cards.js';
 import { SHIP } from './ship.js';
 import { buildInteriors, initRoomEnv, VIEWS } from './interiors.js';
+import { wearStage, roomWear, deckWear, tintTree } from './wear.js';
 import { RoomEnvironment } from '../vendor/addons/RoomEnvironment.js';
 import { texMat, enableShadows } from './tex.js';
 import { Sky } from '../vendor/addons/Sky.js';
@@ -24,7 +25,7 @@ const DECK = 2.5;
 // Sahnedeki yerler (işlerin ve konuşmacıların yeri)
 export const SPOTS = {
   engine: new THREE.Vector3(1.6, DECK + 1.9, 12.1), // makine dairesi kapısı (köşk önü, sancak)
-  stern: new THREE.Vector3(-2.65, DECK, 5.5),   // iskele küpeştesi (balık tutma)
+  stern: new THREE.Vector3(-2.65, DECK + 1.75, 5.6),   // iskele küpeştesi (balık tutma): işaret başın üstünde, karakteri kapatmaz
   hatch: new THREE.Vector3(0.6, DECK + 1.2, 5.6),  // ambar kapakları (en kıçtaki)
   bridge: new THREE.Vector3(0, DECK + 6.6, 13), // köprüüstü (telsiz)
   galley: new THREE.Vector3(-1.6, DECK, 11.4),  // kuzine kapısı
@@ -964,7 +965,7 @@ export function createScene(canvas) {
       const x = sx * Math.min(2.6, halfBreadth(z, DECK) - 0.45);   // bordanın içinde kalsın
       for (const dz of [-0.22, 0.22]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.38, 10), bm); b.position.set(x, DECK + 0.19, z + dz); ship.add(b); }
     }
-    for (const [x, z] of [[-2.3, 10.2], [Math.min(2.4, halfBreadth(-11.9, DECK) - 0.55), -11.9]]) { const c = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.09, 6, 16), rope); c.rotation.x = Math.PI / 2; c.position.set(x, DECK + 0.1, z); ship.add(c); }
+    for (const [x, z] of [[Math.min(2.4, halfBreadth(-11.9, DECK) - 0.55), -11.9]]) { const c = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.09, 6, 16), rope); c.rotation.x = Math.PI / 2; c.position.set(x, DECK + 0.1, z); ship.add(c); }
   }
   // Köprüüstü kanatları, ön camlar, seyir fenerleri (iskele kırmızı, sancak yeşil)
   {
@@ -1110,13 +1111,13 @@ export function createScene(canvas) {
     fg2.visible = false; props.catchFish = fg2; props.fish.add(fg2); }
   props.fishT = { st: 'fish', next: 25, ct: 0 };
   props.fish.visible = false; ship.add(props.fish);
-  props.bucket = new THREE.Group(); props.bucket.position.set(-2.15, DECK, 6.35); props.bucket.visible = false; ship.add(props.bucket);
+  props.bucket = new THREE.Group(); props.bucket.position.set(-2.62, DECK, 6.45); props.bucket.visible = false; ship.add(props.bucket);
   // Catch & Capital olta takımı ve balık kovası (Sketchfab, FrodoUndead, CC BY 4.0)
   {
     const gl = new GLTFLoader(), fit = (o, h) => { const bb = new THREE.Box3().setFromObject(o), sz = bb.getSize(new THREE.Vector3()); const k = h / Math.max(sz.x, sz.y, sz.z); o.scale.setScalar(k); const b2 = new THREE.Box3().setFromObject(o); o.position.y -= b2.min.y; const c = b2.getCenter(new THREE.Vector3()); o.position.x -= c.x; o.position.z -= c.z; };
     const prep = o => o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
     gl.load('models/props/bucket_fish.glb', g => { const o = g.scene; fit(o, 0.36); prep(o); const w = new THREE.Group(); w.add(o); props.bucket.add(w); applyGfx(props.bucket); }, undefined, () => {});
-    gl.load('models/props/tackle.glb', g => { const o = g.scene; fit(o, 0.5); prep(o); const w = new THREE.Group(); w.add(o); w.position.set(-2.15, DECK, 4.75); w.rotation.y = 0.6; props.fish.add(w); applyGfx(props.fish); }, undefined, () => {});
+    gl.load('models/props/tackle.glb', g => { const o = g.scene; fit(o, 0.5); prep(o); const w = new THREE.Group(); w.add(o); w.position.set(-2.6, DECK, 4.55); w.rotation.y = 0.6; props.fish.add(w); applyGfx(props.fish); }, undefined, () => {});
   }
   // Makine dairesinde iş: kapı önünde alet çantası + kıvılcım ışığı
   props.gen = new THREE.Group();
@@ -1242,6 +1243,7 @@ export function createScene(canvas) {
     gfx = ['high', 'mid', 'low'].includes(q) ? q : 'high';
     applyGfx(ship); applyGfx(sea); applyGfx(farSea); applyGfx(port);
     for (const [k, L] of Object.entries(LOC)) if (k !== 'deck') applyGfx(L.scene, true);
+    if (wearStageNow >= 0) applyWear(wearStageNow, true);
     diagLog('gfx ' + gfx);
   }
 
@@ -1271,10 +1273,34 @@ export function createScene(canvas) {
     if (interiorsBuilt) return; interiorsBuilt = true;
     initRoomEnv(renderer, RoomEnvironment, NOENV);
     const ins = buildInteriors(cargo);
-    for (const [k, v] of Object.entries(ins)) { v.root = v.scene.children.find(c => c.isGroup) || v.scene; v.cam.yaw0 = v.cam.yaw; if (v.exit) { v.spots = v.spots || {}; v.spots.door_exit = v.exit.at; } LOC[k] = v; applyGfx(v.scene, true); }
+    for (const [k, v] of Object.entries(ins)) { v.root = v.scene.children.find(c => c.isGroup) || v.scene; v.cam.yaw0 = v.cam.yaw; if (v.exit) { v.spots = v.spots || {}; v.spots.door_exit = v.exit.at; } LOC[k] = v;
+      const bx = v.scene.userData.box, cfg = WEAR_CFG[k] || WEAR_CFG[k.startsWith('cabin_') ? 'cabin' : 'room'];
+      if (bx) v.wear = roomWear(v.root, bx, { seed: k.length * 31 + k.charCodeAt(0), levels: v.floors || [0], ...cfg }); applyGfx(v.scene, true); }
+    wearStageNow = -1;
   }
   let active = 'deck';
   let cam = deckLoc.cam;
+
+  // ---------- Yıpranma (15 günde bir kademe) ----------
+  const WEAR_CFG = {
+    corridor: { grime: 1.2, rust: 0.6, webs: 1.2, webFrom: 5 },
+    engine: { grime: 1.5, oil: 2.2, soot: 1.2, webs: 0.6, webFrom: 5, tint: 0.35, dirt: 0x2e2822 },
+    hold: { grime: 0.8, oil: 1.2, rust: 1, webs: 2.2, webFrom: 2, spiders: 1, tint: 0.18 },
+    hold2: { grime: 0.8, oil: 1.4, rust: 1, webs: 2.4, webFrom: 2, spiders: 1, tint: 0.18 },
+    bridge: { grime: 0.6, webs: 0.4, webFrom: 6, tint: 0.12 }, room: { grime: 0.7, webs: 0.4, webFrom: 6 }, cabin: { grime: 0.6, webs: 0.3, webFrom: 6 }
+  };
+  let wearStageNow = -1, deckW = null;
+  const notCrew = o => !!o.userData.person || Object.values(crew).includes(o);
+  function applyWear(stage, force) {
+    if (stage === wearStageNow && !force) return; wearStageNow = stage;
+    if (!deckW) { const pts = []; const r = (a, b) => a + Math.random() * (b - a);
+      for (let i = 0; i < 26; i++) { const z = r(-11.5, 9.5), side = Math.random() < 0.5 ? -1 : 1; pts.push([side * r(2.3, 2.7), z, 1]); }   // kapak ile küpeşte arası
+      for (let i = 0; i < 8; i++) pts.push([r(-1.6, 2.6), r(10.2, 11.6), 1.2]);                                                         // makine kapısı önü
+      for (let i = 0; i < 5; i++) pts.push([r(-1.5, 1.5), r(-14.5, -13.3), 0.9]);                                                       // baş tarafı
+      deckW = deckWear(ship, pts, DECK, 11); }
+    deckW.set(stage); tintTree(ship, stage / 7 * 0.22, 0x5a3e2c, notCrew);
+    for (const [k, L] of Object.entries(LOC)) if (L.wear) { L.wear.set(stage); const cfg = WEAR_CFG[k] || WEAR_CFG[k.startsWith('cabin_') ? 'cabin' : 'room']; tintTree(L.root, stage / 7 * (cfg.tint ?? 0.2), cfg.dirt ?? 0x4a3a2a, notCrew); }
+  }
 
   // ---------- Mürettebat ----------
   const crew = {};
@@ -1400,6 +1426,7 @@ export function createScene(canvas) {
   const CREW_SPEAKER = Object.fromEntries(CARDS.map(c => [c.id, ['riza', 'hamdi', 'yasar', 'levan', 'deniz'].includes(c.speaker) ? c.speaker : null]));
   let wanderT = 0;
   const DBG_WX = (() => { try { return new URLSearchParams(location.search).get('wx'); } catch { return null; } })();
+  const DBG_WEAR = (() => { try { const v = new URLSearchParams(location.search).get('wear'); return v == null ? null : +v; } catch { return null; } })();
   const DBG_WET = (() => { try { const v = new URLSearchParams(location.search).get('wet'); return v == null ? null : +v; } catch { return null; } })();
   let mood = 'day', lightsOn = false, lightK = 0, moodK = 0, lastState = null;
   const tmp = { bot: new THREE.Color() };
@@ -1409,6 +1436,7 @@ export function createScene(canvas) {
     ensureInteriors(s.cargo);
     setName(SHIP.bare, SHIP.flag, SHIP.imo, SHIP.port);
     lightsOn = s.gen === 'on';
+    applyWear(DBG_WEAR ?? wearStage(s.day));
     mood = s.phase === 'night' ? 'night' : (s.phase === 'evening' || (s.phase === 'day' && (s.clock || 0) >= 17 * 60)) ? 'dusk' : 'day';
     const running = new Set(s.jobs.map(j => j.id));
     props.gen.visible = false;
@@ -1635,7 +1663,7 @@ export function createScene(canvas) {
       }
       renderer.toneMappingExposure = 1.0;
       const busy = Object.values(crew).some(g => g.userData.loc === active && g.userData.mode === 'job');
-      L.update(t, lastState, lightK, dt, busy);
+      L.update(t, lastState, lightK, dt, busy); if (L.wear) L.wear.tick(t);
       for (const wl of (L.scene.userData.walls || [])) wl.g.visible = !(camera.position[wl.axis] * wl.sign > Math.abs(wl.lim) + 0.05);
     }
     if (t - wanderT > 1) { wanderT = t; wanderTick(); }
@@ -1643,13 +1671,15 @@ export function createScene(canvas) {
     for (const [id, g] of Object.entries(crew)) {
       const u = g.userData; if (u.loc !== active) continue;
       const hd = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+      if (!u.path.length && hd(g.position, u.target) < 0.5 && hd(g.position, u.target) > 0.05 && peers(g).some(o => hd(o.position, u.target) < R_PERS && o.position.distanceTo(o.userData.target) < 0.05)) { u.target.x = g.position.x; u.target.z = g.position.z; }
       if (u.path.length && hd(g.position, u.target) < 0.06) { g.position.y = u.target.y; u.target.copy(u.path.shift()); }
       if (!u.seg || !u.seg.t.equals(u.target)) u.seg = { t: u.target.clone(), y0: g.position.y, len: Math.max(0.001, hd(g.position, u.target)) };
       const dv = u.target.clone().sub(g.position); dv.y = 0;
       const dist = dv.length();
       let clip;
       if (dist > 0.05) {
-        g.position.addScaledVector(dv.normalize(), Math.min(dist, dt * 1.5));
+        dv.normalize(); avoid(g, dv, u.path.length === 0 && dist < 0.5);
+        g.position.addScaledVector(dv, Math.min(dist, dt * 1.5));
         // merdivende: yükseklik yürünen yolla orantılı değişir
         const k = 1 - Math.min(1, hd(g.position, u.target) / u.seg.len); g.position.y = u.seg.y0 + (u.target.y - u.seg.y0) * k;
         turnTo(g, Math.atan2(dv.x, dv.z), dt * 8);
@@ -1661,12 +1691,13 @@ export function createScene(canvas) {
         }
         turnTo(g, u.face, dt * 4);
         const smoking = u.mode === 'idle' && u.wander?.smoke != null && !u.path.length;
-        clip = u.mode === 'job' ? JOB_CLIP[u.job] : u.mode === 'sleep' ? 'lie' : u.mode === 'sit' ? (id === 'yasar' ? 'tea' : 'sit2') : u.wave ? 'wave' : smoking ? 'smoke' : IDLE_CLIP[id];
+        clip = u.fishBreak === 'sit' ? 'sit2' : u.fishBreak === 'stand' ? 'stand' : u.mode === 'job' ? JOB_CLIP[u.job] : u.mode === 'sleep' ? 'lie' : u.mode === 'sit' ? (id === 'yasar' ? 'tea' : 'sit2') : u.wave ? 'wave' : smoking ? 'smoke' : IDLE_CLIP[id];
         if (smoking && active === 'deck') smokeStep(g, t, dt);
       }
       if (u.exiting && clock.elapsedTime - (u.exitT || 0) > 40) { u.exiting = false; u.exitDone = true; if (lastState) setState(lastState); }   // takılırsa
       if (u.person && g.visible) { u.person.setClip(clip, clip === 'walk' ? 1.25 : 1); u.person.update(t); }
     }
+    separate();
     if (active === 'deck') for (const d of DOORS) {      // yaklaşan biri varsa kapı açılır
       const near = Object.values(crew).some(c => c.visible && c.userData.loc === 'deck' && Math.hypot(c.position.x - d.at.x, c.position.z - d.at.z) < 1.0 && Math.abs(c.position.y - d.at.y) < 1.2);
       d.open += ((near ? 1 : 0) - d.open) * Math.min(1, dt * 4); d.hinge.rotation.y = -d.open * 1.75;
@@ -1678,6 +1709,40 @@ export function createScene(canvas) {
     if (++frameNo % 30 === 0 && frameNo < 3000) guardShaders(L.scene);
   }
 
+  // Çarpışma önleme: yürüyen kişi önündekini görür ve sağından dolaşır (ikisi de yürüyorsa ikisi de sağa kayar,
+  // karşılaşınca çarpışmazlar); çok yaklaşınca itilir. Duran iki kişi üst üste gelirse boşta olan kenara çekilir.
+  // Merdivende/kapıda (yükseklik farkı olanlar) ve oturan/yatanlar itilmez.
+  const R_PERS = 0.42, _o = new THREE.Vector3();
+  const peers = g => Object.values(crew).filter(o => o !== g && o.visible && o.userData.loc === g.userData.loc && Math.abs(o.position.y - g.position.y) < 0.8);
+  function avoid(g, dir, nearEnd) {
+    let sx = 0, sz = 0;
+    for (const o of peers(g)) {
+      const rx = o.position.x - g.position.x, rz = o.position.z - g.position.z, d = Math.hypot(rx, rz);
+      if (d > 1.1 || d < 1e-4) continue;
+      const ahead = (rx * dir.x + rz * dir.z) / d; if (ahead < 0.2) continue;         // yalnız önümüzdekiler
+      if (nearEnd && o.userData.target && Math.hypot(o.userData.target.x - g.userData.target.x, o.userData.target.z - g.userData.target.z) < 0.3) continue;
+      const cross = dir.x * rz - dir.z * rx, side = cross > 0.05 ? -1 : 1;              // diğeri solda → sağa; tam öndeyse sağa
+      const w = (1 - d / 1.1) * ahead * 1.6;
+      sx += -dir.z * side * w; sz += dir.x * side * w;
+    }
+    if (sx || sz) { dir.x += sx; dir.z += sz; dir.normalize(); }
+  }
+  function separate() {
+    const list = Object.values(crew).filter(g => g.visible && g.userData.loc === active);
+    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+      const a = list[i], b = list[j]; if (Math.abs(a.position.y - b.position.y) > 0.8) continue;
+      const rx = b.position.x - a.position.x, rz = b.position.z - a.position.z, d = Math.hypot(rx, rz);
+      if (d >= R_PERS) continue;
+      const fixedM = g => ['sit', 'sleep'].includes(g.userData.mode) || g.userData.fishBreak;
+      const walkA = a.position.distanceTo(a.userData.target) > 0.05, walkB = b.position.distanceTo(b.userData.target) > 0.05;
+      let ka = walkA ? 1 : 0, kb = walkB ? 1 : 0;
+      if (!ka && !kb) { ka = a.userData.mode === 'idle' ? 1 : 0; kb = b.userData.mode === 'idle' ? 1 : 0; if (!ka && !kb) continue; }
+      if (fixedM(a)) ka = 0; if (fixedM(b)) kb = 0; if (!ka && !kb) continue;
+      const nx = d > 1e-4 ? rx / d : 1, nz = d > 1e-4 ? rz / d : 0, push = (R_PERS - d) / (ka + kb);
+      if (ka) { a.position.x -= nx * push * ka; a.position.z -= nz * push * ka; if (!walkA) { a.userData.target.x = a.position.x; a.userData.target.z = a.position.z; } }
+      if (kb) { b.position.x += nx * push * kb; b.position.z += nz * push * kb; if (!walkB) { b.userData.target.x = b.position.x; b.userData.target.z = b.position.z; } }
+    }
+  }
   // Sigara: elde küçük beyaz sigara, ağızdan/elden yükselip dağılan duman
   const smokePuffs = [], puffM = new THREE.MeshBasicMaterial({ color: 0xdfe3e6, transparent: true, opacity: 0, depthWrite: false });
   for (let i = 0; i < 18; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), puffM.clone()); m.visible = false; m.userData.life = 0; ship.add(m); smokePuffs.push(m); }
@@ -1703,12 +1768,47 @@ export function createScene(canvas) {
   // Olta: kamış Levan'ın sağ elinde, denize doğru kalkık. Misina suya iner; 40–80 sn'de bir balık çeker,
   // kamışı kaldırır, balık misinayla yukarı gelir ve kovaya gider (Catch & Capital oltacı döngüsü).
   const _h = new THREE.Vector3(), _tip = new THREE.Vector3(), _w = new THREE.Vector3(), _fw = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _bk = new THREE.Vector3();
+  // Sigara molası: ara ara kamışı küpeşteye dayar, ambar mezarnasına oturup sigara içer, izmariti yere atar ve oltaya döner
+  const SIT_AT = new THREE.Vector3(-2.38, DECK, 4.2), BUTTS = [];
+  function fishBreak(g, t, dt) {
+    const u = g.userData, F = props.fishT, B = F.brk; B.t += dt;
+    if (B.ph === 'go' && !u.path.length && g.position.distanceTo(SIT_AT) < 0.08) { B.ph = 'sit'; B.t = 0; u.face = -Math.PI / 2; u.fishBreak = 'sit'; g.position.y = DECK + 0.16; }
+    else if (B.ph === 'sit') { g.position.y = DECK + 0.16; smokeStep(g, t, dt); if (B.t > B.dur) { B.ph = 'flick'; B.t = 0; u.fishBreak = 'stand'; g.position.y = DECK; } }
+    else if (B.ph === 'flick') {
+      if (B.t > 0.8 && !B.dropped) { B.dropped = true; if (cigs[g.uuid]) cigs[g.uuid].visible = false;
+        const bt = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.035, 6), new THREE.MeshBasicMaterial({ color: 0xd8c9a8 }));
+        g.userData.person.bones.hand_r.getWorldPosition(_hp); ship.worldToLocal(_hp); bt.position.copy(_hp); bt.userData = { vy: 0.4, vx: -0.6, life: 0 }; ship.add(bt); BUTTS.push(bt); }
+      if (B.t > 1.6) { B.ph = 'back'; u.fishBreak = null; u.path = []; u.target.copy(WORK.stern); }
+    } else if (B.ph === 'back' && g.position.distanceTo(WORK.stern) < 0.08) { u.face = JOB_FACE.fish; F.brk = null; F.st = 'fish'; F.next = 8 + Math.random() * 10; }
+    else if (B.ph === 'go' && B.t > 30) { F.brk = null; u.fishBreak = null; u.target.copy(WORK.stern); }   // takılırsa
+  }
+  function buttsStep(dt) {                        // izmarit düşer, yerde birkaç dakika durur
+    for (let i = BUTTS.length - 1; i >= 0; i--) { const b = BUTTS[i], d = b.userData; d.life += dt;
+      if (b.position.y > DECK + 0.01) { d.vy -= 9.8 * dt; b.position.x += d.vx * dt; b.position.y = Math.max(DECK + 0.006, b.position.y + d.vy * dt); b.rotation.z += dt * 8; }
+      else b.rotation.z = Math.PI / 2;
+      if (d.life > 240) { ship.remove(b); BUTTS.splice(i, 1); } }
+  }
   function fishStep(t, dt) {
     const g = crew.levan, P = g && g.userData.person, F = props.fishT;
+    buttsStep(dt);
+    if (F.brk && P && P.bones && g.userData.job === 'fish') {
+      fishBreak(g, t, dt);
+      // kamış küpeşteye dayalı, misina suda kalır
+      const r = props.rod; r.position.set(-2.82, DECK + 0.15, 5.0); _tip.set(-3.6, DECK + 2.6, 5.4); r.parent.localToWorld(_tip); r.parent.worldToLocal(_tip.clone());
+      r.lookAt(ship.localToWorld(new THREE.Vector3(-3.6, DECK + 2.6, 5.4))); r.updateMatrixWorld(true); _tip.set(0, 0, 3.1).applyMatrix4(r.matrixWorld);
+      props.rod.visible = props.line.visible = true; props.catchFish.visible = false;
+      _w.copy(_tip); _fw.set(-1, 0, 0).transformDirection(ship.matrixWorld); _fw.y = 0; _fw.normalize(); _w.addScaledVector(_fw, 6); _w.y = ocean.surf(_w.x, _w.z, t);
+      const pa = props.line.geometry.attributes.position, l0 = props.line.worldToLocal(_tip.clone()), l1 = props.line.worldToLocal(_w.clone());
+      pa.setXYZ(0, l0.x, l0.y, l0.z); pa.setXYZ(1, l1.x, l1.y, l1.z); pa.needsUpdate = true;
+      return;
+    }
+    if (g && g.userData.fishBreak) { g.userData.fishBreak = null; g.position.y = DECK; }
     if (!P || !P.bones || !g.visible || g.userData.job !== 'fish' || g.userData.path.length || g.position.distanceTo(g.userData.target) > 0.1) { props.rod.visible = props.line.visible = props.catchFish.visible = false; return; }
     props.rod.visible = props.line.visible = true;
     // durum: bekle → çek (kamış kalkar, balık gelir) → kovaya at
-    if (F.st === 'fish') { F.next -= dt; if (F.next <= 0) { F.st = 'catch'; F.ct = 0; try { canvas.dispatchEvent(new CustomEvent('fishcatch', { detail: 'reel' })); } catch (e) {} } }
+    if (F.st === 'fish') { F.smokeIn = (F.smokeIn ?? 50 + Math.random() * 40) - dt;
+      if (F.smokeIn <= 0 && F.next > 6) { F.smokeIn = 110 + Math.random() * 90; F.brk = { ph: 'go', t: 0, dur: 22 + Math.random() * 12 }; const u = g.userData; u.path = []; u.target.copy(SIT_AT); return; }
+      F.next -= dt; if (F.next <= 0) { F.st = 'catch'; F.ct = 0; try { canvas.dispatchEvent(new CustomEvent('fishcatch', { detail: 'reel' })); } catch (e) {} } }
     else { if (F.ct < 1.25 && F.ct + dt >= 1.25) { try { canvas.dispatchEvent(new CustomEvent('fishcatch', { detail: 'splash' })); } catch (e) {} }
       F.ct += dt; if (F.ct > 9) { F.st = 'fish'; F.next = 40 + Math.random() * 40; props.catchFish.visible = false; } }
     let lift = 0.62 + (((t % 38) < 1.2) ? Math.sin((t % 38) / 1.2 * Math.PI) * 0.15 : 0);
@@ -1771,6 +1871,13 @@ export function createScene(canvas) {
   const zoomOf = c => c.zoom || 1;
   // Güverte: geniş uzaklaşma; odalar: içeri yaklaşma ve odanın tamamını görecek kadar uzaklaşma
   const ZR = () => active === 'deck' ? [0.12, 3.5] : fpOn() ? [0.35, 1] : [0.32, 1.75];   // odada 1 = en geniş açı
+  // Güvertedeki işe dokununca kamera işi yapan kişinin önüne gelir (kişi, açılan kartın üstünde kalır)
+  // kamera kıç taraftan, işin yapıldığı küpeşte boyunca bakar; hedef kişinin biraz arkasında, böylece kişi ekranın üst yarısında kalır
+  const FOCUS = { fish: [-2.65, 5.6, -0.4], rain: [2.65, 5.6, 0.4], paint: [-2.65, -4.0, -0.4], net: [2.65, -1.5, 0.4] };
+  function focusJob(id) {
+    const f = FOCUS[id]; if (!f || active !== 'deck') return;
+    const c = deckLoc.cam; c.gTarget = (c.gTarget || new THREE.Vector3()).set(f[0] * 0.9, DECK + 0.8, f[1] + 3); c.gYaw = f[2]; c.gPitch = 0.55; c.gZoom = 0.37;
+  }
   function syncGoal(c) { c.gYaw = c.yaw; c.gPitch = c.pitch; c.gZoom = zoomOf(c); c.gTarget = (c.gTarget || new THREE.Vector3()).copy(c.target); }
   function clampYaw(y) { if (active === 'deck' || !cam.yawFree || cam.yawFree >= Math.PI) return y; const y0 = cam.yaw0 ?? 0; return Math.max(y0 - cam.yawFree, Math.min(y0 + cam.yawFree, y)); }
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
@@ -1873,7 +1980,7 @@ export function createScene(canvas) {
   frame();
 
   return {
-    setState, resize, anchorOf, setLocation, locOfCrew, setGfx, setFloor, exitHere: () => LOC[active]?.exit || null, get floor() { return LOC[active]?.floor ?? 0; }, doorsHere: () => { const L = LOC[active]; return L?.doors ? Object.entries(L.doors).filter(([, d]) => d.floor === (L.floor || 0)) : []; },
+    setState, resize, anchorOf, setLocation, locOfCrew, setGfx, setFloor, exitHere: () => LOC[active]?.exit || null, focusJob, get floor() { return LOC[active]?.floor ?? 0; }, doorsHere: () => { const L = LOC[active]; return L?.doors ? Object.entries(L.doors).filter(([, d]) => d.floor === (L.floor || 0)) : []; },
     get location() { return active; },
     get ready() { return firstFrame; },
     get gpu() { try { const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); return (ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) + ' · WebGL' + (renderer.capabilities.isWebGL2 ? '2' : '1') + ' · ' + renderer.capabilities.precision; } catch (e) { return ''; } },
