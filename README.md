@@ -7,7 +7,13 @@ Azaleasan mobil oyunu. Haciz konmuş 3.000 tonluk bir koster gemisi, Port Azalea
 - Yalnızca mobil, yalnızca dikey ekran. Web sürümü yayınlanmayacak; tarayıcı yalnızca geliştirme sırasında hızlı deneme için.
 - İlk etap yalnızca iOS (iPhone). Android şimdilik yok.
 
-## Durum: 0.28.1 — ayarlar, ses, deniz durumu, odalar
+## Durum: 0.28.2 — ambar kapakları, salon yolları, oda ışığı
+
+- Ambar kapakları yeniden: iki ambar ağzı (direkler arası ve direk köşkü–köşk arası), braketli mezarna, flanş, kliitler, 4'er katlanır panel (enine/boyuna kuşaklar, etekler, conta, menteşe topuzları), hidrolik silindirler, "No.1/No.2 HOLD" yazıları; parçalar tek geometride birleşik.
+- Salonda masa/bank içinden geçilmez: oda `route()` ile bank arkası koridordan dolaşılır; masanın ucundaki dolaşma noktası kaldırıldı.
+- Odalardaki karakterler oda ışığıyla (roomU) aydınlanır, artık karanlık görünmez.
+
+## 0.28.1 — ayarlar, ses, deniz durumu, odalar
 
 - Ayarlar mobil oyun tarzında: üstte göze çarpan Tam Sürüm kartı, ses/titreşim için büyük düğmeler; Tanılama kaldırıldı.
 - Müzik ve ortam sesi kesilmez: iOS ses bağlamı durursa bekçi yeniden başlatır, gerekirse baştan kurar.

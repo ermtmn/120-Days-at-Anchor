@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { createCrew } from './crew3d.js';
 import { GLTFLoader } from '../vendor/addons/GLTFLoader.js';
+import { mergeGeometries } from '../vendor/addons/BufferGeometryUtils.js';
 import { CARDS } from './cards.js';
 import { SHIP } from './ship.js';
 import { buildInteriors, initRoomEnv, VIEWS } from './interiors.js';
@@ -448,13 +449,65 @@ export function createScene(canvas) {
     const top = new THREE.Line(new THREE.BufferGeometry().setFromPoints(ring.map(p => new THREE.Vector3(p.x, p.y + 0.72, p.z))), new THREE.LineBasicMaterial({ color: 0xc9d2d8 }));
     ship.add(top);
   }
-  // Ambar kapakları
-  const hatchMat = texMat('shutter', 0x7d3428, 1, 3, { metalness: 0.35 });
-  for (let i = 0; i < 4; i++) {
-    const h = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.8, 5.2), hatchMat);
-    h.position.set(0, DECK + 0.4, -10.6 + i * 5.5); ship.add(h);
-    const rib = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.1, 0.15), mat(0x8a2c24));
-    rib.position.set(0, DECK + 0.82, -8 + i * 5.5); ship.add(rib);
+  // Ambar kapakları (referans fotoğraflardaki gibi katlanır panel kapaklar):
+  // iki ambar ağzı — baş direkle direk köşkü arası ve direk köşküyle köşk arası. Her ağızda: dikmeli (braketli) mezarna,
+  // üst flanş, kapak kilitleri (kliit), 4 panel; panellerin üstünde enine kuşaklar, kenar etekleri, panel arası menteşe topuzları,
+  // ilk panelde hidrolik silindirler ve mezarna önünde "No.1 HOLD" yazısı. Aynı malzemeli parçalar tek geometride birleştirilir.
+  {
+    const parts = { coam: [], plate: [], rib: [], dark: [], steel: [] };
+    const B = (key, w, h, d, x, y, z, rx = 0) => { const g = new THREE.BoxGeometry(w, h, d); if (rx) g.rotateX(rx); g.translate(x, y, z); parts[key].push(g); };
+    const C = (key, r, len, x, y, z) => { const g = new THREE.CylinderGeometry(r, r, len, 10); g.rotateZ(Math.PI / 2); g.translate(x, y, z); parts[key].push(g); };
+    const CH = 0.62, HW = 2.2, CT = DECK + CH;        // mezarna yüksekliği, yarı genişlik, mezarna üstü
+    const hatches = [[-11.45, -4.0, 1], [-0.45, 8.35, 2]];
+    for (const [z0, z1, no] of hatches) {
+      const L = z1 - z0, zc = (z0 + z1) / 2;
+      // mezarna duvarları + üst flanş
+      B('coam', 0.1, CH, L, -HW, DECK + CH / 2, zc); B('coam', 0.1, CH, L, HW, DECK + CH / 2, zc);
+      B('coam', 2 * HW + 0.1, CH, 0.1, 0, DECK + CH / 2, z0); B('coam', 2 * HW + 0.1, CH, 0.1, 0, DECK + CH / 2, z1);
+      B('coam', 0.22, 0.05, L + 0.22, -HW - 0.05, CT, zc); B('coam', 0.22, 0.05, L + 0.22, HW + 0.05, CT, zc);
+      B('coam', 2 * HW + 0.32, 0.05, 0.22, 0, CT, z0 - 0.05); B('coam', 2 * HW + 0.32, 0.05, 0.22, 0, CT, z1 + 0.05);
+      // dikme braketleri ve kliitler (yanlarda ~0.9 m arayla)
+      const nb = Math.round(L / 0.9);
+      for (let i = 0; i <= nb; i++) {
+        const z = z0 + 0.15 + (L - 0.3) * i / nb;
+        for (const sx of [-1, 1]) {
+          B('coam', 0.24, CH - 0.08, 0.05, sx * (HW + 0.15), DECK + (CH - 0.08) / 2, z);         // braket (dikme)
+          if (i % 2 === 0) B('dark', 0.07, 0.16, 0.08, sx * (HW + 0.1), CT + 0.1, z + 0.2);     // kliit
+        }
+      }
+      // paneller
+      const NP = 4, gap = 0.05, PL = (L + 0.1 - gap * (NP - 1)) / NP;
+      for (let p = 0; p < NP; p++) {
+        const pz0 = z0 - 0.05 + p * (PL + gap), pc = pz0 + PL / 2;
+        B('plate', 2 * HW + 0.2, 0.06, PL, 0, CT + 0.2, pc);                              // üst sac (hafif bombeli görünüm için iki eğik yarım)
+        B('plate', 0.06, 0.2, PL, -HW - 0.08, CT + 0.08, pc); B('plate', 0.06, 0.2, PL, HW + 0.08, CT + 0.08, pc);   // etekler
+        B('plate', 2 * HW + 0.2, 0.2, 0.06, 0, CT + 0.08, pz0 + 0.03); B('plate', 2 * HW + 0.2, 0.2, 0.06, 0, CT + 0.08, pz0 + PL - 0.03);
+        B('dark', 2 * HW + 0.22, 0.03, PL - 0.02, 0, CT + 0.01, pc);                         // conta şeridi (koyu)
+        for (const f of [0.22, 0.5, 0.78]) B('rib', 2 * HW + 0.05, 0.07, 0.1, 0, CT + 0.265, pz0 + PL * f);   // enine kuşaklar
+        B('rib', 0.08, 0.06, PL - 0.1, 0, CT + 0.26, pc);                                    // orta boyuna kuşak
+        for (const sx of [-1, 1]) B('rib', 0.08, 0.05, PL - 0.1, sx * (HW - 0.35), CT + 0.255, pc);
+        if (p < NP - 1) for (const sx of [-1, 1]) C(p % 2 ? 'steel' : 'dark', 0.06, 0.3, sx * (HW - 0.2), CT + 0.24, pz0 + PL + gap / 2);   // menteşe / tekerlek
+        if (p === 0) for (const sx of [-1, 1]) {                                              // hidrolik silindir
+          const a = new THREE.Vector3(sx * (HW + 0.32), DECK + 0.25, z0 - 0.35), b = new THREE.Vector3(sx * (HW + 0.18), CT + 0.15, z0 + 0.45);
+          const len = a.distanceTo(b), g = new THREE.CylinderGeometry(0.05, 0.05, len, 8);
+          g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()));
+          const m = a.clone().add(b).multiplyScalar(0.5); g.translate(m.x, m.y, m.z); parts.steel.push(g);
+        }
+      }
+      // "No.N HOLD" yazısı mezarnanın baş yüzünde
+      const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
+      const cx = cv.getContext('2d'); cx.fillStyle = '#f2f2ee'; cx.font = 'bold 40px Helvetica, Arial, sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(`No.${no} HOLD`, 128, 34);
+      const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
+      const lab = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.37), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false }));
+      lab.position.set(0, DECK + 0.34, z0 - 0.07); lab.rotation.y = Math.PI; ship.add(lab);
+    }
+    const MATS = {
+      coam: rusty(0x7a3024, 0.35, false, 'paint', 2, 1, DECK + CH),
+      plate: texMat('paint', 0x84352a, 2, 2, { metalness: 0.3, roughness: 0.7 }),
+      rib: texMat('paint', 0x6e2a21, 2, 1, { metalness: 0.3 }),
+      dark: mat(0x2a2624), steel: mat(0x9aa0a4)
+    };
+    for (const [k, list] of Object.entries(parts)) if (list.length) ship.add(new THREE.Mesh(mergeGeometries(list.map(g => g.index ? g.toNonIndexed() : g)), MATS[k]));
   }
   // Baş kasara ve direk
   {
@@ -816,6 +869,7 @@ export function createScene(canvas) {
   const props = {};
   // Yağmur brandası + variller
   props.rain = new THREE.Group();
+  props.rain.position.y = 0.12;   // yeni kapak paneli üstü (kuşaklar dahil) biraz daha yüksek
   const tarp = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 2.4, 6, 6), new THREE.MeshStandardMaterial({ color: 0x2f6fb3, side: THREE.DoubleSide, roughness: 0.6 }));
   tarp.rotation.x = -Math.PI / 2; tarp.position.set(0, DECK + 1.75, 5.6);
   const tp = tarp.geometry.attributes.position; for (let i = 0; i < tp.count; i++) { const x = tp.getX(i), y = tp.getY(i); tp.setZ(i, -0.3 * (1 - (x * x) / 1.96 - (y * y) / 1.44)); }
@@ -967,9 +1021,11 @@ export function createScene(canvas) {
       if (!o.isMesh) return;
       if (!o.userData.cmat0) o.userData.cmat0 = o.material;
       const m0 = o.userData.cmat0;
-      if (!on || Array.isArray(m0)) { o.material = m0; return; }
-      let lm = crewLiteCache.get(m0);
-      if (!lm) { lm = liteMat({ color: m0.color, map: m0.map, side: m0.side, transparent: m0.transparent, opacity: m0.opacity }, false, m0); crewLiteCache.set(m0, lm); }
+      if (Array.isArray(m0)) { o.material = m0; return; }
+      // Güvertede dış ışık, odalarda oda ışığı (roomU): odadaki karakterler eşyalarla aynı aydınlıkta görünür
+      const key = on ? m0 : (o.userData.cmatR || (o.userData.cmatR = { m0 }));
+      let lm = crewLiteCache.get(key);
+      if (!lm) { lm = liteMat({ color: m0.color, map: m0.map, side: m0.side, transparent: m0.transparent, opacity: m0.opacity }, false, m0, on ? null : roomU); crewLiteCache.set(key, lm); }
       o.material = lm;
     });
   }
@@ -1122,7 +1178,7 @@ export function createScene(canvas) {
       if (u.loc !== pl.loc) {                       // başka bölüme geçti: oraya ışınla
         if (u.loc === active && pl.mode === 'idle' && !u.exiting && !u.exitDone) {     // ekrandan çıkıyorsa önce kapıya yürüsün
           u.exiting = true; const ex = u.loc === 'deck' ? new THREE.Vector3(1.6, DECK, 11.6) : (LOC[u.loc].walk ? LOC[u.loc].walk[0] : g.position);
-          u.path = []; u.target.copy(ex); u.dest = null; setTimeout(() => { u.exiting = false; u.exitDone = true; if (lastState) setState(lastState); }, 3500); continue;
+          u.path = LOC[u.loc].route ? [...LOC[u.loc].route(g.position, ex), ex.clone()] : []; u.target.copy(u.path.length ? u.path.shift() : ex); u.dest = null; setTimeout(() => { u.exiting = false; u.exitDone = true; if (lastState) setState(lastState); }, 3500); continue;
         }
         if (u.exiting) continue;
         u.exitDone = false;
@@ -1140,6 +1196,7 @@ export function createScene(canvas) {
           if (onSide(g.position)) path.push(new THREE.Vector3(gs * 2.65, DECK, 9.0));
           if (onSide(pl.pos)) { if (!onSide(g.position) || gs !== ds) path.push(new THREE.Vector3(ds * 2.65, DECK, 9.0)); }
         }
+        else if (LOC[pl.loc].route) path.push(...LOC[pl.loc].route(g.position, pl.pos));
         path.push(pl.pos.clone());
         u.path = path; u.target.copy(path.shift());
       }

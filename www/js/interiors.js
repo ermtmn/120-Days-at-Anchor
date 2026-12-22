@@ -470,7 +470,14 @@ function mess() {
   const tv = box(0.6, 0.36, 0.04, new THREE.MeshStandardMaterial({ color: 0x0b0f14, emissive: 0x6fa7cc, emissiveIntensity: 0 }), 1.5, 1.2, -D / 2 + 0.06); g.add(tv);
   return {
     scene, cam: rig(V(0, 0.75, 0), 6.2, 0.62, 0.28, 5.0),
-    walk: [V(0.3, 0, 0.3), V(-0.8, 0, 0.7), V(-1.6, 0, -0.35), V(0.3, 0, -0.55), V(2.3, 0, 0.25)], fitH: H, fitD: D,
+    walk: [V(0.3, 0, 0.3), V(-0.8, 0, 0.7), V(-1.6, 0, -0.35), V(0.3, 0, -0.55), V(0.35, 0, -0.95)], fitH: H, fitD: D,
+    // Masa ve bankların içinden geçmesinler: masa tarafına banka arkasındaki koridordan girilir
+    route(a, b) {
+      const inT = q => q.x > 0.55, lane = q => q.z < 0.2 ? -0.82 : 1.2, pts = [];
+      if (inT(a)) { pts.push(V(a.x, 0, lane(a))); if (!inT(b) || lane(a) !== lane(b)) pts.push(V(0.42, 0, lane(a))); }
+      if (inT(b)) { if (!inT(a) || lane(a) !== lane(b)) pts.push(V(0.42, 0, lane(b))); pts.push(V(b.x, 0, lane(b))); }
+      return pts;
+    },
     spots: { stove: V(-1.6, 1.25, -0.9), table: V(1.5, 1.2, 0.2) },
     work: { cook: V(-1.75, 0, -0.18), bread: V(-1.05, 0, -0.18) }, workFace: { cook: Math.PI, bread: Math.PI },
     idle: { yasar: V(-1.5, 0, -0.2) },
