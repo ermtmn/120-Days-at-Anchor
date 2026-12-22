@@ -7,7 +7,16 @@ Azaleasan mobil oyunu. Haciz konmuş 3.000 tonluk bir koster gemisi, Port Azalea
 - Yalnızca mobil, yalnızca dikey ekran. Web sürümü yayınlanmayacak; tarayıcı yalnızca geliştirme sırasında hızlı deneme için.
 - İlk etap yalnızca iOS (iPhone). Android şimdilik yok.
 
-## Durum: 0.28.2 — ambar kapakları, salon yolları, oda ışığı
+## Durum: 0.28.3 — demirde gemi, ayrıntılı dış görünüş ve odalar
+
+- Gemi demirde: sancak çapası denizde; zincir ırgattan stopere, güverte borusundan bordadaki loçaya ve oradan baklalarıyla suya iner (InstancedMesh). İskele çapası yuvasında. Eski ince zincir çizgisi ve kıçtaki ince halat kaldırıldı.
+- Baş üstü: ırgat (zincir göbekleri, fren tamburları ve volanları, ırgat başları, motor), stoperler, zincir boruları, babalar, loçalar, fener direği (demir feneri, demirli gemi işareti siyah top, çan).
+- Direkler: tırmanma basamakları, makaralar, yük projektörleri, direk fenerleri, kargo vinçleri.
+- Köprüüstü: camlar saydam; arkasında konsol, ekranlar, dümen, koltuklar görünür. Yan kapılar, silecekler, pusula güvertesi trabzanı, manyetik pusula, düdük, ikinci projektör.
+- Kıç: babalar, makaralı loçalar, palamar ırgatı, halat kangalları.
+- Odalar: ön duvar ve tavan ayrıntıları (postalar, yangın planı levhası, tavan panelleri, menfez) + köprüüstünde GMDSS konsolu, kanepe, fener paneli, tavan göstergeleri; kaptan kamarasında gardırop, halı, sandalye, tablo; salonda buzdolabı, mikrodalga, davlumbaz, evye, üst dolaplar, saat; makinede tezgâh, alet panosu, variller, gösterge panosu, vanalar; ambarda kapak altı kirişleri, sızan ışık, ikinci merdiven.
+
+## 0.28.2 — ambar kapakları, salon yolları, oda ışığı
 
 - Ambar kapakları yeniden: iki ambar ağzı (direkler arası ve direk köşkü–köşk arası), braketli mezarna, flanş, kliitler, 4'er katlanır panel (enine/boyuna kuşaklar, etekler, conta, menteşe topuzları), hidrolik silindirler, "No.1/No.2 HOLD" yazıları; parçalar tek geometride birleşik.
 - Salonda masa/bank içinden geçilmez: oda `route()` ile bank arkası koridordan dolaşılır; masanın ucundaki dolaşma noktası kaldırıldı.
