@@ -603,7 +603,7 @@ export function createScene(canvas) {
   }
     // --- Kosterin karakteristik parçaları (referans: klasik Türk kosteri) ---
   const yellow = texMat('paint', 0xeef0ec, 1, 2, { metalness: 0.2 });       // (eski sarı) artık beyaz direk boyası
-  const mastRed = texMat('paint', 0x8e2d22, 1, 2, { metalness: 0.25 });
+  const mastRed = texMat('paint', 0x77352b, 1, 2, { metalness: 0.2, roughness: 0.85 });   // soluk, paslı kırmızı (kapaklarla uyumlu)
   const railM = new THREE.MeshStandardMaterial({ color: 0xf4f6f7, roughness: 0.5, metalness: 0.3 });
   const bar = (a, b, r, m) => {   // iki nokta arasında silindir
     const d = new THREE.Vector3().subVectors(b, a), c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 8), m);
@@ -628,7 +628,7 @@ export function createScene(canvas) {
   rail([[3.66, 12.15], [3.66, 14.85], [2.45, 14.85]], DECK + 4.21, 0.0001);
   { const w = halfBreadth(19.7, topY(19.7)) - 0.1; rail([[-w, 19.7], [w, 19.7]], topY(19.7) + 0.7, 0.45); }
   // Ortadaki yükseltilmiş kırmızı mezarna ve üstündeki trabzan (referanstaki gibi)
-  const coam = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.55, 3.0), texMat('paint', 0x9a2a22, 2, 1)); coam.position.set(0, DECK + 1.07, -2.2); ship.add(coam);
+  const coam = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.55, 3.0), texMat('paint', 0x84352a, 2, 2, { metalness: 0.3, roughness: 0.7 })); coam.position.set(0, DECK + 1.07, -2.2); ship.add(coam);   // ambar kapaklarıyla aynı soluk, paslı ton
   rail([[-2.2, -3.6], [2.2, -3.6], [2.2, -0.8], [-2.2, -0.8], [-2.2, -3.6]], DECK + 1.35, 0.45);
   // Köprüüstü: pencerelerin üstünde kırmızı bant, alt katta kırmızı etek
   const redBand = new THREE.Mesh(new THREE.BoxGeometry(4.85, 0.28, 3.25), texMat('paint', 0xb0302a, 3, 1)); redBand.position.set(0, DECK + 5.81, 14.6); ship.add(redBand);
@@ -798,7 +798,7 @@ export function createScene(canvas) {
     const TB = (m, a, b, r, seg = 8) => { const d = b.clone().sub(a), g = new THREE.CylinderGeometry(r, r, d.length(), seg); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())); const c = a.clone().addScaledVector(d, 0.5); g.translate(c.x, c.y, c.z); put(m, g); };
     const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
     const FD = DECK + 1.22;
-    const steel = mat(0x8c949a), darkS = mat(0x2a2e31), green = texMat('paint', 0x3f5f4c, 1, 1, { metalness: 0.3 }), redP = texMat('paint', 0x8e2d22, 1, 1, { metalness: 0.3 }),
+    const steel = mat(0x8c949a), darkS = mat(0x2a2e31), green = texMat('paint', 0x3f5f4c, 1, 1, { metalness: 0.3 }), redP = texMat('paint', 0x77352b, 1, 1, { metalness: 0.2, roughness: 0.85 }),
       blackP = mat(0x17191b), whiteP = texMat('paint', 0xf1f3f2, 1, 1), chainM = new THREE.MeshStandardMaterial({ color: 0x3b3632, roughness: 0.8, metalness: 0.5 }), yellowP = mat(0xd9b23a);
 
     // --- Irgat (windlass): kaide, iki zincir göbeği (kaplan), fren tamburları ve volanları, ırgat başları, motor ---

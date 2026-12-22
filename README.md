@@ -7,7 +7,11 @@ Azaleasan mobil oyunu. Haciz konmuş 3.000 tonluk bir koster gemisi, Port Azalea
 - Yalnızca mobil, yalnızca dikey ekran. Web sürümü yayınlanmayacak; tarayıcı yalnızca geliştirme sırasında hızlı deneme için.
 - İlk etap yalnızca iOS (iPhone). Android şimdilik yok.
 
-## Durum: 0.29.1 — baca, logo, can salları, sürpriz hediyeler
+## Durum: 0.29.2
+
+- Direk köşkü, direklerin alt kısmı, mantar havalandırmalar ve vinç tamburları ambar kapaklarıyla aynı soluk, paslı kırmızı tona çekildi.
+
+## 0.29.1 — baca, logo, can salları, sürpriz hediyeler
 
 - Baca gerçekçi: oval ve daralan, kıça yatık gövde (Lathe), taban eteği, kaynak dikişleri, siyah tepe bandı, çember ve ızgara, yağmur şapkalı iki egzoz + jeneratör egzozu, kıç yüzde basamaklar, düdük.
 - Bacada Azaleasan logosu: Catch & Capital'deki logodan vektör olarak yeniden çizildi (`www/img/azaleasan_logo.svg`), beyaz daire üstünde iki yanda.
