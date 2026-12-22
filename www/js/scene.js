@@ -1271,7 +1271,7 @@ export function createScene(canvas) {
     if (interiorsBuilt) return; interiorsBuilt = true;
     initRoomEnv(renderer, RoomEnvironment, NOENV);
     const ins = buildInteriors(cargo);
-    for (const [k, v] of Object.entries(ins)) { v.root = v.scene.children.find(c => c.isGroup) || v.scene; v.cam.yaw0 = v.cam.yaw; LOC[k] = v; applyGfx(v.scene, true); }
+    for (const [k, v] of Object.entries(ins)) { v.root = v.scene.children.find(c => c.isGroup) || v.scene; v.cam.yaw0 = v.cam.yaw; if (v.exit) { v.spots = v.spots || {}; v.spots.door_exit = v.exit.at; } LOC[k] = v; applyGfx(v.scene, true); }
   }
   let active = 'deck';
   let cam = deckLoc.cam;
@@ -1873,7 +1873,7 @@ export function createScene(canvas) {
   frame();
 
   return {
-    setState, resize, anchorOf, setLocation, locOfCrew, setGfx, setFloor, get floor() { return LOC[active]?.floor ?? 0; }, doorsHere: () => { const L = LOC[active]; return L?.doors ? Object.entries(L.doors).filter(([, d]) => d.floor === (L.floor || 0)) : []; },
+    setState, resize, anchorOf, setLocation, locOfCrew, setGfx, setFloor, exitHere: () => LOC[active]?.exit || null, get floor() { return LOC[active]?.floor ?? 0; }, doorsHere: () => { const L = LOC[active]; return L?.doors ? Object.entries(L.doors).filter(([, d]) => d.floor === (L.floor || 0)) : []; },
     get location() { return active; },
     get ready() { return firstFrame; },
     get gpu() { try { const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); return (ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) + ' · WebGL' + (renderer.capabilities.isWebGL2 ? '2' : '1') + ' · ' + renderer.capabilities.precision; } catch (e) { return ''; } },

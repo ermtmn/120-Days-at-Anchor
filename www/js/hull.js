@@ -80,6 +80,12 @@ export function hullBand(y0, y1fn, { bottom = false, transom = true, nz = 96, ny
     const r = rows[0];
     for (let j = 0; j < ny; j++) idx.push(r.P[j], r.S[j], r.P[j + 1], r.P[j + 1], r.S[j], r.S[j + 1]);
   }
+  { // pruva burnu: son istasyonda iki borda birleşmiyor; araya kapak (önden bakınca gövdenin içi görünmesin), iki yüzlü
+    // kapağın kendi köşe noktaları var: bordayla paylaşılan noktalar yüzünden normaller bozuluyor, burun gri/beyaz görünüyordu
+    const r = rows[rows.length - 1], z = r.z, cS = [], cP = [];
+    for (let j = 0; j <= ny; j++) { const y = pos[r.S[j] * 3 + 1], b = pos[r.S[j] * 3]; cS.push(put(b, y, z)); cP.push(put(-b, y, z)); }
+    for (let j = 0; j < ny; j++) idx.push(cS[j], cP[j], cS[j + 1], cS[j + 1], cP[j], cP[j + 1]);
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));

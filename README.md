@@ -175,3 +175,11 @@ npm run simulate     # denge testi (Node gerekir)
 ## Sıradaki adımlar
 
 1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
+
+### 0.30.1
+- Geminin baş tarafındaki gri şerit düzeltildi.
+- Kumanya'da erzak teknesi (reklam izle) kartı en üste alındı.
+- Köprüüstü yeniden ahşap ve daha geniş: maun kaplama, klasik dümen, pirinç pusula, telgraf, sesli borular, CRT radar, saat/barometre, harita masası, flama dolabı.
+- Salon, kaptan kamarası ve makine dairesi koridorla aynı eski dokularda (ambar hariç).
+- Her odada "Koridor" düğmesi: odanın bulunduğu koridor katına çıkar.
+- Giriş ekranındaki gemi 72 kare ve kareler arası geçişle akıcı dönüyor.

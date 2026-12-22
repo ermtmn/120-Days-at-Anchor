@@ -12,7 +12,7 @@ import { createScene } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.30.0';
+const VERSION = '0.30.1';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -318,6 +318,8 @@ function drawMarks(t) {
         fixed: st ? (d.to === 'up' ? 'right' : 'left') : null });
     }
   }
+  // Odalarda kapının üstünde "Koridor" düğmesi: basınca odanın bulunduğu koridor katına çıkılır
+  { const ex = scene.exitHere && scene.exitHere(); if (ex) items.push({ key: 'exit', html: `${icon('door')}<span>${T().locs.corridor}</span>`, cls: 'mk door stairs', at: 'door_exit', fixed: 'left', data: `data-exit="${ex.floor}"` }); }
   // Süren işler: sağ üstte küçük sayaçlar (kişinin üstünü kapatmasın); dokununca işin kartı açılır
   const tb = $('#timers');
   if (tb) {
@@ -348,6 +350,9 @@ function drawMarks(t) {
 }
 
 function onMark(el) {
+  if (el.dataset.exit != null) {
+    haptic(); Audio.sfx('door'); sheet = null; const f = +el.dataset.exit; goLoc('corridor'); scene.setFloor(f); $('#marks').innerHTML = ''; renderSheet(); toast(T().floorName[f]); return;
+  }
   if (el.dataset.door) {
     haptic(); const to = el.dataset.door;
     if (to === 'up' || to === 'down') { scene.setFloor(scene.floor + (to === 'up' ? 1 : -1)); $('#marks').innerHTML = ''; Audio.sfx('door'); toast(T().floorName[scene.floor]); return; }
@@ -629,7 +634,7 @@ function holdView() {
     ...E.SUPPLY_IDS.map(id => ({ name: t.supply[id], v: Sp[id] || 0, was: prevS[id], unit: E.SUPPLY[id].unit, max: E.SUPPLY[id].start }))];
   const low = all.map(x => ({ ...x, r: rate(x.v, x.was) })).filter(x => (x.v <= 0 && x.was > 0) || (x.r > 0 && x.v / x.r < 7)).sort((a, b) => (a.r ? a.v / a.r : 0) - (b.r ? b.v / b.r : 0)).slice(0, 5);
   const lowHtml = low.length ? `<div class="pgroup lowg"><h3>${t.runningLow}<small>${t.runningLowHelp}</small></h3>${low.map(x => line(x.name, x.v, x.max, x.unit, x.was)).join('')}</div>` : '';
-  return `${sum}
+  return `${boatHtml()}${sum}
     ${S.gen !== 'on' ? `<div class="warnrow">${t.coldOff}</div>` : ''}
     ${(P.tea || 0) <= 0 ? `<div class="warnrow">${t.noTea}</div>` : ''}
     ${lowHtml}
@@ -638,8 +643,7 @@ function holdView() {
     <div class="pgroup"><h3>${t.dry}</h3>${['rice', 'pasta', 'flour', 'bulgur', 'lentil', 'beans', 'chickpea'].map(food).join('')}</div>
     <div class="pgroup"><h3>${t.otherFood}</h3>${['cans', 'cheese', 'olives', 'paste', 'oil', 'sugar', 'tea', 'salt'].map(food).join('')}</div>
     <div class="pgroup"><h3>${t.supplies}</h3>${E.SUPPLY_IDS.map(sup).join('')}</div>
-    <div class="pgroup"><h3>${t.tanks}</h3>${line(t.waterTank, Math.round(S.res.w / 100 * E.TANKS.w), E.TANKS.w, 'l', prev.__w != null ? prev.__w / 100 * E.TANKS.w : null)}${line(t.fuelTank, Math.round(S.res.u / 100 * E.TANKS.u), E.TANKS.u, 'l', prev.__u != null ? prev.__u / 100 * E.TANKS.u : null)}</div>
-    ${boatHtml()}`;
+    <div class="pgroup"><h3>${t.tanks}</h3>${line(t.waterTank, Math.round(S.res.w / 100 * E.TANKS.w), E.TANKS.w, 'l', prev.__w != null ? prev.__w / 100 * E.TANKS.w : null)}${line(t.fuelTank, Math.round(S.res.u / 100 * E.TANKS.u), E.TANKS.u, 'l', prev.__u != null ? prev.__u / 100 * E.TANKS.u : null)}</div>`;
 }
 function boatHtml() {
   const t = T(), used = S.monet?.boatDay === S.day;
@@ -753,17 +757,22 @@ function hullSvg() {
 // Giriş ekranında dönen gemi: 36 karelik çevre görüntüsü (oyundaki gemiden çizildi). Kendi kendine yavaşça döner;
 // parmakla sağa-sola kaydırınca döndürülür, bırakınca savrulup yavaşlar ve sonra yeniden kendi döner.
 function turntable(el) {
-  if (!el) return; const N = 36; let f = 0, vel = 0.25, drag = null, idleUntil = 0, last = performance.now();
-  const show = () => { const i = ((Math.round(f) % N) + N) % N; el.style.backgroundPosition = `${(i % 6) * 20}% ${Math.floor(i / 6) * 20}%`; };
+  // 72 kare (5°) + iki katman arasında yumuşak geçiş: dönüş kare atlamadan akar
+  if (!el) return; const N = 72, C = 9, R = 8; let f = 0, vel = 0.25, drag = null, idleUntil = 0, last = performance.now();
+  const top = document.createElement('div'); top.className = 'turnb'; el.prepend(top);
+  const pos = i => `${(i % C) * 100 / (C - 1)}% ${Math.floor(i / C) * 100 / (R - 1)}%`;
+  let pa = -1, pb = -1;
+  const show = () => { const ff = ((f % N) + N) % N, a = Math.floor(ff) % N, b2 = (a + 1) % N, k = ff - Math.floor(ff);
+    if (a !== pa) { el.style.backgroundPosition = pos(a); pa = a; } if (b2 !== pb) { top.style.backgroundPosition = pos(b2); pb = b2; } top.style.opacity = k.toFixed(3); };
   const step = t => {
     if (!el.isConnected) return; const dt = Math.min(0.05, (t - last) / 1000); last = t;
-    if (!drag) { if (t > idleUntil) vel += (2.2 - vel) * Math.min(1, dt * 0.8); else vel *= Math.exp(-dt * 2.5); f += vel * dt; }
+    if (!drag) { if (t > idleUntil) vel += (4.5 - vel) * Math.min(1, dt * 0.8); else vel *= Math.exp(-dt * 2.5); f += vel * dt; }
     show(); requestAnimationFrame(step);
   };
   el.onpointerdown = e => { drag = { x: e.clientX, f, lx: e.clientX, lt: performance.now() }; vel = 0; el.setPointerCapture(e.pointerId); el.classList.add('dragging'); };
   el.onpointermove = e => { if (!drag) return; const k = N / Math.max(240, el.clientWidth * 1.1); f = drag.f - (e.clientX - drag.x) * k;
     const now = performance.now(), dtm = Math.max(1, now - drag.lt) / 1000; vel = -(e.clientX - drag.lx) * k / dtm; drag.lx = e.clientX; drag.lt = now; };
-  el.onpointerup = el.onpointercancel = () => { drag = null; idleUntil = performance.now() + 2500; vel = Math.max(-30, Math.min(30, vel)); el.classList.remove('dragging'); };
+  el.onpointerup = el.onpointercancel = () => { drag = null; idleUntil = performance.now() + 2500; vel = Math.max(-60, Math.min(60, vel)); el.classList.remove('dragging'); };
   show(); requestAnimationFrame(step);
 }
 function introView() {
