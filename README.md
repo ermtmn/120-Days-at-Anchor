@@ -184,7 +184,7 @@ npm run simulate     # denge testi (Node gerekir)
   - Makine dairesi: 6 silindirli ana makine (izoleli egzoz, turbo), kumanda konsolu, sarı korkuluklar.
   - Ambar: kalas yığınları, eski paletler, branda, halat kangalı, bağlama zinciri, sintine ızgaraları (2. ambarda farklı yerleşim).
 - Kamaraya girince ilk görüntü ranzaya bakıyor.
-- Uygulama ikonu ve giriş ekranı logosu: çapa yerine MV Azaleasan (pruvadan 3/4 görünüm), altta "120".
+- Uygulama ikonu ve giriş ekranı logosu: çapa yerine MV Azaleasan (pruvadan 3/4 görünüm), altta altın "120" ve "DAYS AT ANCHOR".
 
 ### 0.32.0
 - Birebir konuşmalar bağlama göre: hastalık, açlık, yarım pay, dostunun gidişi, düşmanlığı, son günler, haksız azardan sonraki küslük; aile sorusuna kırgınken "şimdi değil", kiler boşken söz verince "söz karın doyurmaz", hasta ya da açken payını paylaşınca daha büyük etki.
