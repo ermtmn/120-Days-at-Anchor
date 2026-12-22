@@ -747,8 +747,75 @@ function hold(cargo) {
   };
 }
 
+
+// ---------- Koridor: kıç köşkün içi, iki kat ----------
+// Alt kat (ana güverte seviyesi): salon, makine dairesi, güverte çıkışı, yukarı merdiven.
+// Üst kat (1. kat): kaptan kamarası, mürettebat kamaraları, köprüüstü merdiveni, aşağı merdiven.
+// Kapıların üstünde işaretler; dokununca o bölüme gidilir. Kamera bir katın içinde kalır (kat değiştirilebilir).
+function corridor() {
+  const W = 7.2, D = 1.7, H = 1.65, FY = 2.0;
+  const R = shell(W, D, H, { floor: 0x6d6a62, wall: 0xe9e6dc, ceil: true, floorTex: 'concrete', dirt: 0.3 });
+  const { scene, g } = R;
+  const wallM = PT(0xe9e6dc, 3, 1), floorM = grime(texMat('concrete', 0x6d6a62, 4, 1), 'floor', W, D, 0.3);
+  const wood = WD(0x9a6a3a), steelD = PT(0x7f8a91, 1, 1, { metalness: 0.5 }), frameM = PT(0x5c6468, 1, 1, { metalness: 0.4 });
+  // üst kat: döşeme, duvarlar, tavan (kendi kutusu)
+  const up = new THREE.Group(); g.add(up);
+  up.add(box(W, 0.12, D, floorM, 0, FY - 0.06, 0), box(W, H, 0.08, wallM, 0, FY + H / 2, -D / 2), box(W, H, 0.08, wallM, 0, FY + H / 2, D / 2),
+    box(0.08, H, D, wallM, -W / 2, FY + H / 2, 0), box(0.08, H, D, wallM, W / 2, FY + H / 2, 0), box(W, 0.08, D, M(0xa9ada8), 0, FY + H, 0));
+  for (let x = -W / 2 + 0.6; x < W / 2; x += 0.6) up.add(box(0.025, 0.012, D - 0.1, M(0x9a9f9a), x, FY + H - 0.046, 0));
+  up.add(box(W, 0.09, 0.03, M(0x2a2f33), 0, FY + 0.045, -D / 2 + 0.055), box(W, 0.09, 0.03, M(0x2a2f33), 0, FY + 0.045, D / 2 - 0.055));
+  for (const y0 of [0, FY]) {                                // floresan lambalar, tırabzan
+    for (const x of [-2.2, 0.4, 2.6]) { const l = box(0.6, 0.04, 0.14, new THREE.MeshBasicMaterial({ color: 0xf6f3e8 }), x, y0 + H - 0.03, 0); g.add(l); }
+    g.add(box(W - 0.4, 0.03, 0.04, PT(0x8a8f92, 1, 1, { metalness: 0.6 }), 0, y0 + 0.85, D / 2 - 0.07));
+  }
+  const doors = {}, spots = {};
+  const plate = (text, w = 0.62) => { const l = label(text, w, 0.13, '#1f3a5a', '#ffffff'); return l; };
+  // kapı: kasa + kanat + kol + üstte isim levhası. side: -1 arka duvar (z-), +1 ön duvar (z+)
+  function door(key, to, x, y0, side, text, mat = wood, w = 0.7) {
+    const z = side * (D / 2 - 0.045), ry = side > 0 ? Math.PI : 0;
+    const grp = new THREE.Group(); grp.position.set(x, y0, z); grp.rotation.y = ry; g.add(grp);
+    grp.add(box(w + 0.12, 1.42, 0.05, frameM, 0, 0.71, 0), box(w, 1.34, 0.05, mat, 0, 0.67, 0.02));
+    grp.add(box(0.12, 0.03, 0.05, M(0xc9b36b, { metalness: 0.9 }), w / 2 - 0.12, 0.7, 0.06));
+    const pl = plate(text); pl.position.set(0, 1.52, 0.03); grp.add(pl);
+    doors[key] = { to, floor: y0 > 0 ? 1 : 0 };
+    spots['door_' + key] = new THREE.Vector3(x, y0 + 1.15, z - side * 0.2);
+  }
+  // alt kat
+  door('mess', 'mess', -2.3, 0, -1, 'SALON · MESS');
+  door('engine', 'engine', 0.2, 0, -1, 'MAKİNE · ENGINE', steelD, 0.68);
+  door('deck', 'deck', -1.2, 0, 1, 'GÜVERTE · DECK', steelD, 0.72);
+  door('galley', 'mess', 1.6, 0, 1, 'KUZİNE · GALLEY');
+  // üst kat
+  door('captain', 'captain', -2.3, FY, -1, 'KAPTAN · MASTER');
+  door('c1', 'cabins', -0.6, FY, -1, 'RIZA · HAMDİ');
+  door('c2', 'cabins', 0.9, FY, -1, 'YAŞAR · LEVAN');
+  door('c3', 'cabins', -1.2, FY, 1, '2. ZABİT · DENİZ');
+  door('wc', 'cabins', 0.6, FY, 1, 'DUŞ · WC', PT(0xdfe3e6));
+  // merdivenler (sağ uçta): alt kattan yukarı, üst kattan köprüüstüne
+  const stM = PT(0x8a8f92, 1, 1, { metalness: 0.5 }), rail = PT(0xc9b36b, 1, 1, { metalness: 0.8 });
+  const steps = (x0, y0, n, dx) => { for (let i = 0; i < n; i++) g.add(box(0.26, 0.05, 0.8, stM, x0 + i * dx, y0 + 0.16 + i * 0.165, -0.2)); pipe(g, V(x0, y0 + 0.9, 0.22), V(x0 + (n - 1) * dx, y0 + 0.9 + (n - 1) * 0.165, 0.22), 0.02, rail); };
+  steps(2.25, 0, 9, 0.17);
+  steps(2.25, FY, 9, 0.17);
+  spots.door_up = new THREE.Vector3(3.2, 1.25, -0.2); doors.up = { to: 'up', floor: 0 };
+  spots.door_down = new THREE.Vector3(-3.0, FY + 0.9, 0.3); doors.down = { to: 'down', floor: 1 };
+  spots.door_bridge = new THREE.Vector3(3.2, FY + 1.25, -0.2); doors.bridge = { to: 'bridge', floor: 1 };
+  g.add(box(0.5, 0.05, 0.9, stM, -3.25, FY - 0.02, 0.2));       // üst katta aşağı inen merdiven ağzı (sol uçta)
+  // duvarda: can yeleği dolabı, yangın tüpü, ilan panosu, saat
+  g.add(box(0.5, 0.6, 0.18, PT(0xe0631d), 3.1, 0.95, D / 2 - 0.12)); const lj = label('CAN YELEĞİ · LIFEJACKETS', 0.46, 0.1, '#e0631d', '#ffffff'); lj.position.set(3.1, 0.95, D / 2 - 0.215); lj.rotation.y = Math.PI; g.add(lj);
+  g.add(cyl(0.075, 0.42, M(0xc62b22, { roughness: 0.35 }), -3.3, 0.5, -D / 2 + 0.14, 14));
+  g.add(box(0.7, 0.45, 0.02, M(0xc9b48a), -0.5, FY + 1.0, D / 2 - 0.05));
+  for (let i = 0; i < 5; i++) { const n = box(0.14, 0.1, 0.005, M([0xf4f1e8, 0xfff3a0, 0xd9ecff][i % 3]), -0.72 + i * 0.12, FY + 1.02 + (i % 2) * 0.12, D / 2 - 0.062); n.rotation.z = (i - 2) * 0.08; g.add(n); }
+  return {
+    scene, cam: Object.assign(rig(V(0, 0.75, 0), 4.0, 0.3, 0.28, 7), { yaw: -Math.PI / 2 }),
+    walk: [V(-3.0, 0, 0.1), V(-1.0, 0, 0.25), V(0.8, 0, -0.1), V(1.8, 0, 0.2)], fitH: H, fitD: D,
+    spots, doors, floors: [0, FY],
+    idle: {}, face: {},
+    update(t, s, k) { R.lights(k, t); }
+  };
+}
+
 export function buildInteriors(cargo) {
-  const out = { bridge: bridge(), captain: captain(), cabins: cabins(), mess: mess(), engine: engine(), hold: hold(cargo) };
+  const out = { corridor: corridor(), bridge: bridge(), captain: captain(), cabins: cabins(), mess: mess(), engine: engine(), hold: hold(cargo) };
   for (const v of Object.values(out)) enableShadows(v.scene);
   return out;
 }

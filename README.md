@@ -7,7 +7,18 @@ Azaleasan mobil oyunu. Haciz konmuş 3.000 tonluk bir koster gemisi, Port Azalea
 - Yalnızca mobil, yalnızca dikey ekran. Web sürümü yayınlanmayacak; tarayıcı yalnızca geliştirme sırasında hızlı deneme için.
 - İlk etap yalnızca iOS (iPhone). Android şimdilik yok.
 
-## Durum: 0.28.3 — demirde gemi, ayrıntılı dış görünüş ve odalar
+## Durum: 0.29.0 — koridor, oda kamerası, görevler ve kumanya
+
+- Odalarda birinci şahıs bakış: kamera odanın içinde; tek parmak 360° bakar, iki parmak sıkıştırınca görüş açısı daralır/genişler, iki parmakla kaydırınca oda içinde yürür; çift dokunuş başa döner. Girişte en geniş açı. Yakın kırpma düzeltildi (near 0.04).
+- Koridor (yeni bölüm): köşkün içi iki kat. Alt kat: salon, makine, kuzine, güverte çıkışı, yukarı merdiven; üst kat: kaptan kamarası, mürettebat kamaraları, duş/WC, köprüüstü merdiveni. Kapı düğmeleri ilgili bölüme götürür.
+- Güvertede yürüyüş: görev alan tayfa güverteden kapıya/merdivene yürür, kapı açılır, içeri girer; odadan dönen de kapıdan çıkar. Merdivenlerde gerçekten tırmanır (1. kat, köprü kanadı). Baş kasarada ambar kapısı.
+- Köprü kanadında sigara molası (sigara + duman).
+- Görevler sekmesi (eski Jurnal): kayıtlar kaldırıldı; bölüm hediyeleri (30/60/90/119. gün; mazot yalnız burada); görev kartları sadeleşti.
+- Ekonomi: başlangıç mazotu %90, jeneratör 3,5/gün, su yapıcı 0,5 yakıt ve 6–9 su; düzenli görevlerde mazot yok. Balık 3–6 birim; taze yiyecek ihtiyacın %80'ine kadar önce yenir; soğuk oda kapalıyken tuz varsa balık daha geç bozulur.
+- Kumanya: özet kartları (yiyecek/su/yakıt/temizlik), "Azalanlar" (dünkü sabaha göre günlük düşüş ve kaç gün kaldığı), yeni erzak (yumurta, kuru fasulye, nohut, beyaz peynir, zeytin, salça, tuz) ve temizlik malzemesi (sabun, tuvalet kâğıdı, deterjan, çamaşır suyu, sünger). Temizlik malzemesi biterse moral ve sağlık düşer; ambar temizliği deterjan ve çamaşır suyu harcar.
+- `tools/survive.mjs`: yalnız gemideki kaynaklarla hayatta kalma senaryoları.
+
+## 0.28.3 — demirde gemi, ayrıntılı dış görünüş ve odalar
 
 - Gemi demirde: sancak çapası denizde; zincir ırgattan stopere, güverte borusundan bordadaki loçaya ve oradan baklalarıyla suya iner (InstancedMesh). İskele çapası yuvasında. Eski ince zincir çizgisi ve kıçtaki ince halat kaldırıldı.
 - Baş üstü: ırgat (zincir göbekleri, fren tamburları ve volanları, ırgat başları, motor), stoperler, zincir boruları, babalar, loçalar, fener direği (demir feneri, demirli gemi işareti siyah top, çan).

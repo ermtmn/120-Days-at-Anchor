@@ -12,7 +12,7 @@ import { createScene } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.28.3';
+const VERSION = '0.29.0';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -242,8 +242,8 @@ function build() {
 function destroy() { if (scene) scene.dispose(); scene = null; built = false; lastPhase = null; }
 
 // Konuşmacı → sahnedeki yer ve bölüm
-const LOCS = ['deck', 'bridge', 'captain', 'mess', 'engine', 'hold'];   // kamaralar kaldırıldı (mürettebat geceleri orada uyur)
-const LOC_ICON = { deck: 'deck', bridge: 'wheel', captain: 'cap', cabins: 'bed', mess: 'bowl', engine: 'gear', hold: 'hold' };
+const LOCS = ['deck', 'corridor', 'bridge', 'captain', 'mess', 'engine', 'hold'];   // kamaralar kaldırıldı (mürettebat geceleri orada uyur)
+const LOC_ICON = { deck: 'deck', corridor: 'door', bridge: 'wheel', captain: 'cap', cabins: 'bed', mess: 'bowl', engine: 'gear', hold: 'hold' };
 const JOB_LOC = { water: ['engine', 'evap'], gen: ['engine', 'gen'], maint: ['engine', 'tank'], fish: ['deck', 'stern'], net: ['deck', 'net'], rain: ['deck', 'hatch'], radio: ['bridge', 'radio'], watch: ['bridge', 'wheel'], clean: ['hold', 'floor'], paint: ['deck', 'paint'], cook: ['mess', 'stove'], bread: ['mess', 'table'] };
 function anchorKey(speaker) {
   if (E.CREW.includes(speaker)) return speaker;
@@ -306,6 +306,15 @@ function drawMarks(t) {
         cls: `mk job ${st}`, at: JOB_LOC[id][1], data: `data-job="${id}"` });
     }
   }
+  // Koridor: kapıların üstünde isim düğmeleri; dokununca o bölüme gidilir (merdivenler kat değiştirir)
+  if (scene.location === 'corridor') {
+    const t = T();
+    for (const [k, d] of scene.doorsHere()) {
+      const name = d.to === 'up' ? t.floorUp : d.to === 'down' ? t.floorDown : t.locs[d.to];
+      const ic = d.to === 'up' || d.to === 'down' ? 'stairs' : LOC_ICON[d.to] || 'door';
+      items.push({ key: 'door-' + k, html: `${icon(ic)}<span>${name}</span>`, cls: 'mk door', at: 'door_' + k, data: `data-door="${d.to}"` });
+    }
+  }
   // Süren işler: sağ üstte küçük sayaçlar (kişinin üstünü kapatmasın); dokununca işin kartı açılır
   const tb = $('#timers');
   if (tb) {
@@ -334,6 +343,11 @@ function drawMarks(t) {
 }
 
 function onMark(el) {
+  if (el.dataset.door) {
+    haptic(); const to = el.dataset.door;
+    if (to === 'up' || to === 'down') { scene.setFloor(to === 'up' ? 1 : 0); $('#marks').innerHTML = ''; Audio.sfx('door'); return; }
+    sheet = null; Audio.sfx('door'); goLoc(to); renderSheet(); return;
+  }
   haptic(); if (el.dataset.ev) Audio.sfx('card');
   if (el.dataset.ev) sheet = { type: 'event', id: el.dataset.ev };
   else if (el.dataset.job) sheet = { type: 'job', id: el.dataset.job };
@@ -513,7 +527,7 @@ function tabbarHtml() {
   const t = T();
   const lowRes = E.RES.some(k => S.res[k] < 25);
   const lowTrust = E.onboard(S).some(id => S.crew[id].trust < 25);
-  const items = [['deck', 'deck', S.events.length > 0 && tab !== 'deck'], ['crew', 'crew', lowTrust], ['hold', 'f', lowRes], ['log', 'log', E.claimable(S) > 0], ['settings', 'settings']];
+  const items = [['deck', 'deck', S.events.length > 0 && tab !== 'deck'], ['crew', 'crew', lowTrust], ['hold', 'f', lowRes], ['log', 'target', E.claimable(S) > 0], ['settings', 'settings']];
   return items.map(([id, ic, badge]) =>
     `<button data-tab="${id}" class="${tab === id ? 'on' : ''}" aria-label="${t.tabs[id]}">${icon(ic)}${t.tabs[id]}${badge ? '<i class="badge"></i>' : ''}</button>`).join('');
 }
@@ -580,33 +594,51 @@ function crewView() {
   return `<p class="crewhint">${t.crewHint}</p>${cards}`;
 }
 function holdView() {
-  const t = T(), P = S.pantry || {}, n = E.onboard(S).length + 1;
-  const fmtQ = (v, u) => (u === 'pcs' ? Math.round(v) : v < 10 ? (Math.round(v * 10) / 10).toLocaleString(lang) : Math.round(v).toLocaleString(lang)) + ' ' + t.units[u];
-  const maxOf = id => ({ fish: 25, potato: 30, onion: 12, rice: 40, pasta: 35, flour: 30, bulgur: 20, lentil: 20, cans: 70, oil: 8, sugar: 6, tea: 5 }[id] || 20);
-  const line = id => {
-    const d = E.PANTRY[id], v = P[id] || 0, pct = Math.min(100, v / maxOf(id) * 100);
-    const col = v <= 0 ? 'var(--bad)' : pct < 20 ? 'var(--warn)' : '#6fa7cc';
-    return `<div class="pline ${v <= 0 ? 'out' : ''}"><span class="pn">${t.pantry[id]}</span><span class="pq">${fmtQ(v, d.unit)}</span>
+  const t = T(), P = S.pantry || {}, Sp = S.supplies || {}, n = E.onboard(S).length + 1, prev = S.pantryPrev || {}, prevS = S.suppliesPrev || {};
+  const fmtQ = (v, u) => (u === 'pcs' || u === 'roll' ? Math.round(v) : v < 10 ? (Math.round(v * 10) / 10).toLocaleString(lang) : Math.round(v).toLocaleString(lang)) + ' ' + t.units[u];
+  const MAX = { fish: 25, potato: 30, onion: 12, eggs: 60, rice: 40, pasta: 35, flour: 30, bulgur: 20, lentil: 20, beans: 15, chickpea: 12, cans: 70, cheese: 8, olives: 6, paste: 5, oil: 8, sugar: 6, tea: 5, salt: 5 };
+  // bir günde ne kadar azaldı (dün sabaha göre) ve bu hızla kaç gün yeter
+  const rate = (now, was) => was != null && was > now ? was - now : 0;
+  const line = (id, v, max, unit, was) => {
+    const pct = Math.min(100, v / max * 100), r = rate(v, was), days = r > 0 ? Math.floor(v / r) : null;
+    const col = v <= 0 ? 'var(--bad)' : (days != null && days < 4) || pct < 15 ? 'var(--warn)' : '#6fa7cc';
+    const trend = v <= 0 ? `<em class="out">${t.outOf}</em>` : r > 0 ? `<em class="down">▼ ${fmtQ(r, unit)}${t.perDay}${days != null && days < 30 ? ` · ${t.daysLeft(days)}` : ''}</em>` : was != null && v > was + 1e-6 ? `<em class="up">▲ ${fmtQ(v - was, unit)}</em>` : '';
+    return `<div class="pline ${v <= 0 ? 'out' : ''}"><span class="pn">${id}</span><span class="pq">${fmtQ(v, unit)}</span>${trend}
       <div class="mb"><i style="width:${pct}%;background:${col}"></i></div></div>`;
   };
-  const days = Math.max(0, Math.floor(E.foodDays(S)));
-  const tank = (k, label) => {
-    const lit = Math.round(S.res[k] / 100 * E.TANKS[k]), per = k === 'w' ? 1.25 / 100 * E.TANKS.w * n : 5 / 100 * E.TANKS.u;
-    return `<div class="pline"><span class="pn">${label}</span><span class="pq">${lit.toLocaleString(lang)} ${t.units.l} · ${t.daysLeft(Math.floor(lit / per))}</span>
-      <div class="mb"><i style="width:${S.res[k]}%;background:${S.res[k] < 25 ? 'var(--bad)' : '#6fa7cc'}"></i></div></div>`;
-  };
-  return `<div class="row">${icon('f')}<div class="grow"><strong style="color:${days < 4 ? 'var(--bad)' : 'inherit'}">${t.foodDays(days)}</strong><small>${n} ${t.aboard}</small></div></div>
+  const food = id => line(t.pantry[id], P[id] || 0, MAX[id] || 20, E.PANTRY[id].unit, prev[id]);
+  const sup = id => line(t.supply[id], Sp[id] || 0, E.SUPPLY[id].start, E.SUPPLY[id].unit, prevS[id]);
+  // özet kartları: yiyecek / su / yakıt / temizlik
+  const fd = Math.max(0, Math.floor(E.foodDays(S)));
+  const wPer = 1.25 * n, wd = Math.floor(S.res.w / wPer), ud = S.gen === 'on' ? Math.floor(S.res.u / 3.5) : null;
+  const supOut = E.supplyOut(S).length, supLow = E.SUPPLY_IDS.filter(id => (Sp[id] || 0) < E.SUPPLY[id].start * 0.2).length;
+  const card = (ic, label, val, sub, bad) => `<div class="scard ${bad ? 'bad' : ''}">${icon(ic)}<b>${val}</b><span>${label}</span><small>${sub}</small></div>`;
+  const sum = `<div class="scards">
+    ${card('f', t.foodShort, t.dShort(fd), `${Math.round(S.res.f)}%`, fd < 4)}
+    ${card('w', t.waterTank, t.dShort(wd), `${Math.round(S.res.w / 100 * E.TANKS.w).toLocaleString(lang)} ${t.units.l}`, wd < 4)}
+    ${card('u', t.fuelTank, ud == null ? t.genOffShort : t.dShort(ud), `${Math.round(S.res.u / 100 * E.TANKS.u).toLocaleString(lang)} ${t.units.l}`, S.res.u < 15)}
+    ${card('clean', t.cleanShort, supOut ? t.outN(supOut) : supLow ? t.lowN(supLow) : t.okShort, t.supplyShort, supOut > 0)}
+  </div>`;
+  // azalanlar: en hızlı tükenenler (kaç gün kaldığına göre)
+  const all = [...E.PANTRY_IDS.map(id => ({ name: t.pantry[id], v: P[id] || 0, was: prev[id], unit: E.PANTRY[id].unit, max: MAX[id] || 20 })),
+    ...E.SUPPLY_IDS.map(id => ({ name: t.supply[id], v: Sp[id] || 0, was: prevS[id], unit: E.SUPPLY[id].unit, max: E.SUPPLY[id].start }))];
+  const low = all.map(x => ({ ...x, r: rate(x.v, x.was) })).filter(x => (x.v <= 0 && x.was > 0) || (x.r > 0 && x.v / x.r < 7)).sort((a, b) => (a.r ? a.v / a.r : 0) - (b.r ? b.v / b.r : 0)).slice(0, 5);
+  const lowHtml = low.length ? `<div class="pgroup lowg"><h3>${t.runningLow}<small>${t.runningLowHelp}</small></h3>${low.map(x => line(x.name, x.v, x.max, x.unit, x.was)).join('')}</div>` : '';
+  return `${sum}
     ${S.gen !== 'on' ? `<div class="warnrow">${t.coldOff}</div>` : ''}
     ${(P.tea || 0) <= 0 ? `<div class="warnrow">${t.noTea}</div>` : ''}
-    <div class="pgroup"><h3>${t.fresh}</h3>${['fish', 'potato', 'onion'].map(line).join('')}</div>
-    <div class="pgroup"><h3>${t.dry}</h3>${['rice', 'pasta', 'flour', 'bulgur', 'lentil', 'cans', 'oil', 'sugar', 'tea'].map(line).join('')}</div>
-    <div class="pgroup"><h3>${t.tanks}</h3>${tank('w', t.waterTank)}${tank('u', t.fuelTank)}</div>
-    <div class="row">${icon('hold')}<div class="grow"><small>${t.cargoLabel}</small><strong>${t.holdEmpty}</strong></div></div>
+    ${lowHtml}
+    <p class="phelp">${t.pantryHelp}</p>
+    <div class="pgroup"><h3>${t.fresh}</h3>${['fish', 'eggs', 'potato', 'onion'].map(food).join('')}</div>
+    <div class="pgroup"><h3>${t.dry}</h3>${['rice', 'pasta', 'flour', 'bulgur', 'lentil', 'beans', 'chickpea'].map(food).join('')}</div>
+    <div class="pgroup"><h3>${t.otherFood}</h3>${['cans', 'cheese', 'olives', 'paste', 'oil', 'sugar', 'tea', 'salt'].map(food).join('')}</div>
+    <div class="pgroup"><h3>${t.supplies}</h3>${E.SUPPLY_IDS.map(sup).join('')}</div>
+    <div class="pgroup"><h3>${t.tanks}</h3>${line(t.waterTank, Math.round(S.res.w / 100 * E.TANKS.w), E.TANKS.w, 'l', prev.__w != null ? prev.__w / 100 * E.TANKS.w : null)}${line(t.fuelTank, Math.round(S.res.u / 100 * E.TANKS.u), E.TANKS.u, 'l', prev.__u != null ? prev.__u / 100 * E.TANKS.u : null)}</div>
     ${boatHtml()}`;
 }
 function boatHtml() {
   const t = T(), used = S.monet?.boatDay === S.day;
-  return `<div class="boat ${used ? 'used' : ''}">${icon('boat')}<div class="grow"><b>${t.boatTitle}</b><small>${used ? t.boatUsed : t.boatText(rewardText({ f: 3, fKind: 'cans', w: 4 }).replace(/<[^>]+>/g, ''))}</small></div>
+  return `<div class="boat ${used ? 'used' : ''}">${icon('boat')}<div class="grow"><b>${t.boatTitle}</b><small>${used ? t.boatUsed : t.boatText(rewardText({ f: 3, fKind: 'cans', w: 4, sup: { soap: 3, tp: 8 } }).replace(/<[^>]+>/g, ''))}</small></div>
     ${used ? '' : `<button class="qbtn" data-boat="1">${M.isFull() ? t.boatCall : t.boatAd}</button>`}</div>`;
 }
 // Görev ödülü: hayatta kalma kaynağı, miktar ve birimiyle (ör. "4 kg pirinç", "160 lt mazot")
@@ -615,36 +647,36 @@ function rewardText(fx) {
   if (fx.f) { const k = fx.fKind || 'rice', d = E.PANTRY[k], q = fx.f / 100 * E.FULL_KCAL / d.kcal; out.push(`${icon('f')}${d.unit === 'pcs' ? Math.round(q) : Math.round(q * 10) / 10} ${t.units[d.unit]} ${t.pantry[k].toLocaleLowerCase(lang)}`); }
   if (fx.u) out.push(`${icon('u')}${Math.round(fx.u / 100 * E.TANKS.u)} ${t.units.l} ${t.fuelTank.toLocaleLowerCase(lang)}`);
   if (fx.w) out.push(`${icon('w')}${Math.round(fx.w / 100 * E.TANKS.w)} ${t.units.l} ${t.waterTank.toLocaleLowerCase(lang)}`);
+  if (fx.sup) for (const [id, q] of Object.entries(fx.sup)) out.push(`${icon('clean')}${Math.round(q * 10) / 10} ${t.units[E.SUPPLY[id].unit]} ${t.supply[id].toLocaleLowerCase(lang)}`);
+  if (fx.m > 0) out.push(`${icon('crew')}${t.moraleUp(fx.m)}`);
   return out.join(' · ');
+}
+function giftsHtml() {
+  const t = T();
+  const chest = d => {
+    const st = E.giftState(S, d), fx = E.GIFTS[d], left = d - S.day;
+    return `<div class="gift ${st}"><div class="gico">${icon(st === 'claimed' ? 'check' : 'gift')}</div><b>${t.giftDay(d)}</b>
+      <small>${st === 'locked' ? t.giftIn(left) : st === 'claimed' ? t.claimed : t.giftReady}</small>
+      ${st === 'ready' ? `<button class="qbtn" data-gift="${d}">${t.giftOpen}</button>` : `<span class="gfx">${rewardText({ u: fx.u }).replace(/<[^>]+>/g, '')}</span>`}</div>`;
+  };
+  return `<div class="qsec"><h3 class="qh">${t.giftsTitle}<small>${t.giftsHelp}</small></h3><div class="gifts">${E.GIFT_DAYS.map(chest).join('')}</div></div>`;
 }
 function questsHtml() {
   const t = T(), Q = S.quests; if (!Q) return '';
   const item = q => {
     const d = E.QUESTS[q.id], done = E.questDone(q);
     const rw = rewardText(d.fx);
-    return `<div class="quest ${q.claimed ? 'claimed' : done ? 'done' : ''}"><div class="grow"><b>${t.quests[q.id]}</b>
-      <div class="qbar"><i style="width:${q.prog / d.goal * 100}%"></i></div><small>${q.prog}/${d.goal} · ${T().rewardL}: <span class="rw">${rw}</span></small></div>
+    return `<div class="quest ${q.claimed ? 'claimed' : done ? 'done' : ''}"><div class="qic">${icon(q.claimed ? 'check' : done ? 'gift' : 'target')}</div><div class="grow"><b>${t.quests[q.id]}</b>
+      <div class="qbar"><i style="width:${q.prog / d.goal * 100}%"></i></div><small>${q.prog}/${d.goal} · <span class="rw">${rw}</span></small></div>
       ${q.claimed ? `<span class="qok">${t.claimed}</span>` : done ? `<button class="qbtn" data-claim="${q.id}">${t.claim}</button>` : ''}</div>`;
   };
   const left = 7 - ((S.day - 1) % 7);
-  return `<h3 class="qh">${t.daily}<small>${t.resetDaily}</small></h3>${Q.daily.map(item).join('')}
-    <h3 class="qh">${t.weekly} · ${t.weekN(Q.week)}<small>${t.resetWeekly(left)}</small></h3>${Q.weekly.map(item).join('')}`;
+  return `<div class="qsec"><h3 class="qh">${t.daily}<small>${t.resetDaily}</small></h3>${Q.daily.map(item).join('')}</div>
+    <div class="qsec"><h3 class="qh">${t.weekly} · ${t.weekN(Q.week)}<small>${t.resetWeekly(left)}</small></h3>${Q.weekly.map(item).join('')}</div>`;
 }
 function logView() {
-  const t = T(), log = S.log || [];
-  let html = questsHtml() + `<h3 class="qh">${t.records}</h3>`, lastDay = null;
-  if (!log.length) return html + `<p class="empty">${t.logEmpty}</p>`;
-  for (const e of [...log].reverse()) {
-    if (e.day !== lastDay) { html += `<div class="logday">${t.day} ${e.day}</div>`; lastDay = e.day; }
-    if (e.talk) { html += `<div class="logitem">${icon('chat')} ${t.crew[e.talk][0]} · <b>${t.topics[e.topic][0]}</b></div>`; continue; }
-    if (e.quest) { html += `<div class="logitem">✓ ${t.quests[e.quest]}</div>`; continue; }
-    if (e.ration) { html += `<div class="logitem">${t.rationLog}: <b>${t[e.ration][0]}</b></div>`; continue; }
-    if (e.job) { if (e.done) html += `<div class="logitem">${t.jobDone[e.job]}</div>`; continue; }
-    const c = CARD_BY_ID[e.id]; if (!c) continue;
-    const [who] = speakerInfo(c);
-    html += `<div class="logitem">${fill(c.text[lang], e.pair)}<small>${esc(who)} · <b>${fill(c[e.side].label[lang], e.pair)}</b></small></div>`;
-  }
-  return html;
+  const t = T();
+  return `<p class="phelp">${t.questsHelp}</p>${giftsHtml()}${questsHtml()}`;
 }
 function settingsView() {
   const t = T(), full = M.isFull();
@@ -690,6 +722,7 @@ function bindTab() {
   app.querySelectorAll('[data-pay]').forEach(b => b.onclick = () => { haptic(); const a = b.dataset.pay;
     if (a === 'buy') doBuy(); else if (a === 'restore') doRestore(); else if (a === 'privacy') M.privacyOptions().then(ok => { if (!ok) toast(T().adPrivNone); });
     else if (a === 'testlock') { M.testLock(); render(); } else if (a === 'testunlock') { M.testUnlock(); render(); } });
+  app.querySelectorAll('[data-gift]').forEach(b => b.onclick = () => { const fx = E.claimGift(S, +b.dataset.gift); if (fx) { E.save(S); haptic('heavy'); Audio.sfx('coin'); Audio.sfx('bell'); render(); toast('🎁 ' + rewardText(fx).replace(/<[^>]+>/g, '')); } });
   app.querySelectorAll('[data-claim]').forEach(b => b.onclick = () => { const fx = E.claimQuest(S, b.dataset.claim); if (fx) { E.save(S); haptic('medium'); Audio.sfx('coin'); render(); toast('+ ' + rewardText(fx).replace(/<[^>]+>/g, '')); } });
   if (tab !== 'settings') return;
   const ta = $('#tutagain'); if (ta) ta.onclick = () => { prefs.tut = []; prefs.tutOff = false; savePrefs(); haptic(); toast(T().coachReset); };

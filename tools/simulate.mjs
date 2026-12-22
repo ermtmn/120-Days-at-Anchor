@@ -50,17 +50,18 @@ function play(seed, good) {
       }
       if (E.canAdvance(s)) { E.advance(s); now += 25 * 60 * 1000; E.tick(s, now); continue; }
       now += 10 * 60 * 1000; E.tick(s, now);
-      for (const q of [...s.quests.daily, ...s.quests.weekly]) E.claimQuest(s, q.id);
+      for (const q of [...s.quests.daily, ...s.quests.weekly]) E.claimQuest(s, q.id); for (const d of E.GIFT_DAYS) E.claimGift(s, d);
       if (E.endBlock(s) === 'crew') { const idle = E.idleCrew(s); let started = false; for (const id of JOB_IDS) if (E.jobState(s, id) === 'ready') { E.startJob(s, id, now); started = true; } if (!started) for (const w of idle) s.jobsToday.push(Object.keys(JOBS).find(j => JOBS[j].who === w)); }
       if (process.env.TRACE && good && seed === 1 && s.day % 6 === 0 && s.phase === 'day' && E.canEndDay(s)) console.log(s.day, 'f', s.res.f.toFixed(0), 'w', s.res.w.toFixed(0), 'u', s.res.u.toFixed(0), 'h', s.res.h.toFixed(0), E.onboard(s).map(id => id[0] + ':' + s.crew[id].health.toFixed(0) + '/' + s.crew[id].morale.toFixed(0) + '/' + s.crew[id].trust.toFixed(0)).join(' '));
       E.endDay(s);
     } else if (s.phase === 'evening') {
       const mode = good ? (E.foodDays(s) < 4 ? 'half' : 'equal') : ['equal', 'half', 'workers'][Math.floor(Math.random() * 3)];
       E.evening(s, mode);
-      for (const q of [...s.quests.daily, ...s.quests.weekly]) E.claimQuest(s, q.id);
+      for (const q of [...s.quests.daily, ...s.quests.weekly]) E.claimQuest(s, q.id); for (const d of E.GIFT_DAYS) E.claimGift(s, d);
     } else if (s.phase === 'night') { if (s.nightCard) E.chooseNight(s, good ? best(s, (x, side) => E.chooseNight(x, side)) : coin()); now += 30 * 60 * 1000; E.tick(s, now); E.sleep(s); }
   }
   if (s.phase !== 'end') throw new Error('Oyun bitmedi, döngü hatası');
+  if (process.env.WHY && good && s.ending.kind === 'evacuation') console.log('EVAC', seed, s.ending.day, 'f', s.res.f.toFixed(0), 'w', s.res.w.toFixed(0), 'u', s.res.u.toFixed(0), E.onboard(s).map(id => id + ':' + s.crew[id].health.toFixed(0)).join(' '), 'flags', Object.keys(s.flags).join(','));
   return s;
 }
 for (const [name, good] of [['rastgele', false], ['iyi', true]]) {

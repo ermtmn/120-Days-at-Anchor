@@ -518,7 +518,6 @@ export function createScene(canvas) {
     for (let i = FN; i >= 0; i--) fs.lineTo(-halfBreadth(fz(i), DECK + 1.2), fz(i));
     const fwW = halfBreadth(-13.2, DECK + 0.6) * 2;
     const front = new THREE.Mesh(new THREE.BoxGeometry(fwW, 1.22, 0.12), texMat('paint', 0xf2f4f5, 3, 1)); front.position.set(0, DECK + 0.61, -13.2); ship.add(front);
-    for (const x of [-1.6, 1.6]) { const dr = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.95), mat(0x55626c)); dr.position.set(x, DECK + 0.5, -13.13); dr.rotation.y = Math.PI; ship.add(dr); }
     const fcd = new THREE.Mesh(new THREE.ShapeGeometry(fs), deckMat); fcd.geometry.rotateX(Math.PI / 2); fcd.position.y = DECK + 1.22; ship.add(fcd);
     // (ırgat, çapalar ve zincir aşağıdaki ayrıntı bölümünde)
   }
@@ -665,10 +664,19 @@ export function createScene(canvas) {
     const vc = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.18, 0.22, 12), mastRed); vc.position.set(sx * 1.4, DECK + 2.9, 9.6); ship.add(vc);
   }
   // (Usturmaça lastikleri kaldırıldı: bu tip kosterlerde bordada lastik olmaz)
-  // Kapılar (makine dairesi / kuzine)
-  for (const x of [-1.6, 1.6]) {
-    const d = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.6), mat(0x55626c)); d.position.set(x, DECK + 0.8, 11.985); d.rotation.y = Math.PI; ship.add(d);
+  // Kapılar: menteşeden açılan çelik kapılar (mürettebat yaklaşınca açılır). Ana güverte (makine/kuzine),
+  // 1. kat (kamaralar), köprüüstü kanadı ve ambar kaportası.
+  const DOORS = [];
+  const doorM = mat(0x55626c), darkIn = new THREE.MeshBasicMaterial({ color: 0x14181b });
+  function addDoor(x, y, z, ry, w = 0.8, h = 1.6) {
+    const hole = new THREE.Mesh(new THREE.PlaneGeometry(w, h), darkIn); hole.position.set(x, y + h / 2, z); hole.rotation.y = ry; hole.translateZ(0.006); ship.add(hole);
+    const piv = new THREE.Group(); piv.position.set(x, y, z); piv.rotation.y = ry; ship.add(piv);
+    const hinge = new THREE.Group(); hinge.position.set(-w / 2, 0, 0.012); piv.add(hinge);
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.04), doorM); leaf.position.set(w / 2, h / 2, 0.02); hinge.add(leaf);
+    const knob = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.05), mat(0x9aa2a6)); knob.position.set(w - 0.1, h * 0.5, 0.06); hinge.add(knob);
+    const d = { hinge, at: new THREE.Vector3(x, y, z), open: 0 }; DOORS.push(d); return d;
   }
+  for (const x of [-1.6, 1.6]) addDoor(x, DECK, 11.99, Math.PI);
   // Pencereler: jeneratör açıkken yanar
   const winMat = roomWindowMat(0.3, 0.225, 2.2);
   Object.defineProperty(winMat, 'emissiveIntensity', { set(v) { roomLit.value = Math.min(1, v / 1.4); }, get() { return roomLit.value; } });
@@ -902,6 +910,12 @@ export function createScene(canvas) {
       for (const sx of [-1, 1]) CY(steel, 0.12, 0.15, 0.24, sx * 0.78, ty + 0.3, 19.25, 'x');
     }
 
+    // Kapılar: 1. kat (kamaralar), köprüüstü kanadı, ambar kaportası
+    for (const sx of [-1, 1]) {
+      addDoor(sx * 1.2, DECK + 2.17, 12.99, Math.PI, 0.7, 1.45);
+      addDoor(sx * 2.41, DECK + 4.12, 13.6, sx * Math.PI / 2, 0.62, 1.45);
+      addDoor(sx * 1.6, DECK, -13.13, 0, 0.6, 0.95);     // baş kasara kapısı (ambar ve baş depoya iniş)
+    }
     for (const [m, list] of parts) ship.add(new THREE.Mesh(mergeGeometries(list), m));
   }
   // iPhone'da nokta ışık, gölge alan yüzeyleri karartıyor: güverte lambası ışık değil, parlayan bir hale
@@ -1233,6 +1247,44 @@ export function createScene(canvas) {
   const DAY_LOC = { riza: s => s.gen === 'on' ? 'engine' : 'deck', hamdi: () => 'deck', yasar: () => 'mess', levan: () => 'deck', deniz: () => 'bridge' };
   const JOB_AT = { water: ['riza', 'engine'], gen: ['riza', 'engine'], maint: ['riza', 'engine'], fish: ['levan', 'deck'], net: ['levan', 'deck'], rain: ['deniz', 'deck'],
     radio: ['deniz', 'bridge'], watch: ['deniz', 'bridge'], clean: ['hamdi', 'hold'], paint: ['hamdi', 'deck'], cook: ['yasar', 'mess'], bread: ['yasar', 'mess'] };
+  // ---------- Güvertede yürüyüş yolları: merdivenler, kapılar ----------
+  // Odaya giden kişi güvertede kapıya ya da merdivenden yukarı yürür, kapı açılır, içeri girer (ve tersi).
+  const L1 = DECK + 2.17, WG = DECK + 4.21;
+  const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+  const upTo1 = sd => [V3(sd * 2.4, DECK, 9.95), V3(sd * 2.4, L1, 11.9)];
+  const upToWing = sd => [...upTo1(sd), V3(sd * 0.45, L1, 12.45), V3(sd * 2.9, DECK + 4.17, 12.45), V3(sd * 3.05, WG, 12.9)];
+  function roomRoute(loc, sd) {           // güverteden odaya: son nokta kapı/kaybolma noktası
+    if (loc === 'bridge') return [...upToWing(sd), V3(sd * 3.0, WG, 13.6), V3(sd * 2.45, WG, 13.6)];
+    if (loc === 'captain' || loc === 'cabins') return [...upTo1(sd), V3(sd * 1.2, L1, 12.55), V3(sd * 1.2, L1, 12.95)];
+    if (loc === 'hold') return [V3(sd * 2.65, DECK, -12.0), V3(sd * 1.6, DECK, -12.4), V3(sd * 1.6, DECK, -13.0)];
+    return [V3(sd * 1.6, DECK, 11.4), V3(sd * 1.6, DECK, 11.95)];
+  }
+  const lvl = q => q.y > DECK + 3 ? 2 : q.y > DECK + 1.5 ? 1 : 0;
+  function deckPath(from, to) {
+    const path = [], lf = lvl(from), lt = lvl(to);
+    if (lf > 0 && lt === lf) return path;
+    if (lf > 0) {                         // önce aşağı in (aynı yandan)
+      const sd = Math.sign(from.x) || 1;
+      const down = lf === 2 ? [V3(sd * 3.05, WG, 12.9), V3(sd * 2.9, DECK + 4.17, 12.45), V3(sd * 0.45, L1, 12.45), V3(sd * 2.4, L1, 11.9), V3(sd * 2.4, DECK, 9.95)] : [V3(sd * 2.4, L1, 11.9), V3(sd * 2.4, DECK, 9.95)];
+      path.push(...down);
+    }
+    if (lt > 0) {                         // yukarı çık
+      const sd = Math.sign(to.x) || 1, start = path.length ? path[path.length - 1] : from;
+      path.push(...mainPath(start, V3(sd * 2.4, DECK, 9.95)));
+      path.push(...(lt === 2 ? upToWing(sd) : upTo1(sd)).filter((q, i) => i > 0 || !path.length || q.distanceTo(path[path.length - 1]) > 0.1));
+      return path;
+    }
+    path.push(...mainPath(path.length ? path[path.length - 1] : from, to));
+    return path;
+  }
+  function mainPath(a, b) {               // ana güvertede: ambar kapaklarının üstünden geçme, köşk önünden dolaş
+    const out = [], onSide = q => Math.abs(q.x) > 2.3 && q.z < 8.7, gs = Math.sign(a.x) || 1, ds = Math.sign(b.x) || 1;
+    if (onSide(a) && (!onSide(b) || gs !== ds)) out.push(V3(gs * 2.65, DECK, 9.0));
+    if (onSide(b) && (!onSide(a) || gs !== ds)) out.push(V3(ds * 2.65, DECK, 9.0));
+    return out;
+  }
+  // köprü kanadında sigara molası noktaları
+  const SMOKE_AT = [V3(3.3, WG, 13.6), V3(-3.3, WG, 13.9)];
   function placeFor(id, s, job) {
     if (job) {
       const [, loc] = JOB_AT[job];
@@ -1256,7 +1308,7 @@ export function createScene(canvas) {
   function locOfCrew(id) { return crew[id]?.userData.loc || 'deck'; }
   // Boştaki mürettebat gün içinde gemide dolaşır: güvertede küpeşte boyunca ve köşk önünde, ya da salona,
   // köprüüstüne, makineye, ambara iner. Olayı bekleyen kişi yerinde durur (oyuncu onu bulsun).
-  const WANDER_LOCS = ['deck', 'deck', 'deck', 'mess', 'bridge', 'engine', 'hold'];
+  const WANDER_LOCS = ['deck', 'deck', 'deck', 'corridor', 'mess', 'bridge', 'engine', 'hold'];
   function deckPoint() {
     if (Math.random() < 0.6) return new THREE.Vector3((Math.random() < 0.5 ? -1 : 1) * 2.65, DECK, -11 + Math.random() * 19.5);
     return new THREE.Vector3(-2.3 + Math.random() * 4.6, DECK, 9.3 + Math.random() * 2.0);
@@ -1265,6 +1317,12 @@ export function createScene(canvas) {
     const g = crew[id], u = g.userData;
     let loc = Math.random() < 0.55 ? u.loc : WANDER_LOCS[Math.floor(Math.random() * WANDER_LOCS.length)];
     if (!LOC[loc] || (loc !== 'deck' && !LOC[loc].walk)) loc = 'deck';
+    // ara sıra köprü kanadına çıkıp sigara içer (aynı anda en çok bir kişi bir noktada)
+    if (Math.random() < 0.16) {
+      const busy = new Set(Object.values(crew).map(c => c.userData.wander?.smoke).filter(x => x != null));
+      const k = [0, 1].find(i => !busy.has(i));
+      if (k != null) { const p = SMOKE_AT[k]; u.wander = { loc: 'deck', pos: p.clone(), face: Math.sign(p.x) * Math.PI / 2 + (Math.random() - 0.5) * 0.6, smoke: k }; u.nextWander = clock.elapsedTime + 40 + Math.random() * 30; return; }
+    }
     const pos = loc === 'deck' ? deckPoint() : LOC[loc].walk[Math.floor(Math.random() * LOC[loc].walk.length)].clone();
     u.wander = { loc, pos, face: Math.random() * Math.PI * 2 - Math.PI };
     u.nextWander = clock.elapsedTime + 18 + Math.random() * 35;
@@ -1316,27 +1374,31 @@ export function createScene(canvas) {
       if (job) u.wander = null;
       u.job = job; u.mode = pl.mode; u.face = pl.face;
       u.wave = pl.mode === 'idle' && waving.has(id) && s.phase === 'day';
-      if (u.loc !== pl.loc) {                       // başka bölüme geçti: oraya ışınla
-        if (u.loc === active && pl.mode === 'idle' && !u.exiting && !u.exitDone) {     // ekrandan çıkıyorsa önce kapıya yürüsün
-          u.exiting = true; const ex = u.loc === 'deck' ? new THREE.Vector3(1.6, DECK, 11.6) : (LOC[u.loc].walk ? LOC[u.loc].walk[0] : g.position);
-          u.path = LOC[u.loc].route ? [...LOC[u.loc].route(g.position, ex), ex.clone()] : []; u.target.copy(u.path.length ? u.path.shift() : ex); u.dest = null; setTimeout(() => { u.exiting = false; u.exitDone = true; if (lastState) setState(lastState); }, 3500); continue;
+      if (u.loc !== pl.loc) {                       // başka bölüme geçiyor
+        // ekrandaysa önce yürüyerek çıksın: güvertede kapıya/merdivene, odada kapıya
+        if (u.loc === active && g.visible && !u.exiting && !u.exitDone) {
+          u.exiting = true; u.dest = null; u.exitT = clock.elapsedTime;
+          if (u.loc === 'deck') { const sd = Math.sign(g.position.x) || 1, r = roomRoute(pl.loc, sd); u.path = [...deckPath(g.position, r[0]), ...r]; }
+          else { const ex = LOC[u.loc].walk ? LOC[u.loc].walk[0].clone() : g.position.clone(); u.path = LOC[u.loc].route ? [...LOC[u.loc].route(g.position, ex), ex] : [ex]; }
+          u.target.copy(u.path.shift()); continue;
         }
         if (u.exiting) continue;
         u.exitDone = false;
+        const from = u.loc;
         LOC[pl.loc].root.add(g); u.loc = pl.loc; crewLite(g, pl.loc === 'deck');
+        // güverteye çıkıyor ve güverte ekrandaysa: kapıdan/merdivenden çıkıp yerine yürüsün
+        if (pl.loc === 'deck' && active === 'deck' && from && from !== 'deck') {
+          const sd = Math.sign(pl.pos.x) || 1, r = roomRoute(from, sd).reverse();
+          g.position.copy(r[0]); u.path = [...r.slice(1), ...deckPath(r[r.length - 1], pl.pos), pl.pos.clone()]; u.target.copy(u.path.shift()); u.dest = pl.pos.clone();
+          continue;
+        }
         g.position.copy(pl.pos); u.target.copy(pl.pos); u.dest = pl.pos.clone(); u.path = []; g.rotation.y = pl.face;
         continue;
       }
       if (!u.dest || !u.dest.equals(pl.pos)) {
         u.dest = pl.pos.clone();
         const path = [];
-        if (pl.loc === 'deck') {
-          const onSide = q => Math.abs(q.x) > 2.3 && q.z < 8.7;
-          // ambar kapaklarının üstünden geçmesinler: iki yan arasında köşk önünden dolaş
-          const gs = Math.sign(g.position.x) || 1, ds = Math.sign(pl.pos.x) || 1;
-          if (onSide(g.position)) path.push(new THREE.Vector3(gs * 2.65, DECK, 9.0));
-          if (onSide(pl.pos)) { if (!onSide(g.position) || gs !== ds) path.push(new THREE.Vector3(ds * 2.65, DECK, 9.0)); }
-        }
+        if (pl.loc === 'deck') path.push(...deckPath(g.position, pl.pos));   // merdiven, kapı ve kapak çevresinden
         else if (LOC[pl.loc].route) path.push(...LOC[pl.loc].route(g.position, pl.pos));
         path.push(pl.pos.clone());
         u.path = path; u.target.copy(path.shift());
@@ -1366,11 +1428,37 @@ export function createScene(canvas) {
     active = k; cam = LOC[k].cam; camFit(cam);
     if (!cam.base) cam.base = { target: cam.target.clone(), pitch: cam.pitch, yaw: cam.yaw };
     if (k !== 'deck') { cam.yaw = cam.yaw0 ?? 0; cam.target.copy(cam.base.target); cam.pitch = cam.base.pitch; cam.zoom = 1; cam.yawFree = Math.PI; cam.pitchR = [0.05, 1.45];
-      if (LOC[k].scene?.userData?.box) { cam.pitch = Math.min(cam.base.pitch, 0.3); cam.pitchR = [-0.45, 1.3]; } }
+      if (LOC[k].scene?.userData?.box) roomStart(k); }
     syncGoal(cam); vel.yaw = vel.pitch = 0;
-    camera.fov = k === 'deck' ? 38 : 72; camera.updateProjectionMatrix();
+    camera.fov = k === 'deck' ? 38 : 72; camera.near = k === 'deck' ? 0.5 : 0.04; camera.far = k === 'deck' ? 5000 : 80; camera.updateProjectionMatrix();   // odada yakın duvarlar kırpılmasın
   }
 
+  // Odalarda birinci şahıs bakış: kamera odanın içinde bir noktada durur; tek parmak etrafa bakar (360°),
+  // iki parmak sıkıştırınca görüş açısı daralır/genişler, iki parmakla kaydırınca oda içinde yürür.
+  // Girişte en geniş açı (en uzak görünüm): kamera bakış yönünün tersindeki duvarın önünde, yukarıda.
+  const FP_FOV = [30, 84];
+  const fpOn = () => active !== 'deck' && !!LOC[active]?.scene?.userData?.box;
+  function fpEyeDefault(k) {
+    const L = LOC[k], bx = L.scene.userData.box, y0 = L.cam.yaw0 ?? 0, m = 0.3;
+    const fx = Math.sin(y0), fz = Math.cos(y0);         // bakışın tersi yönünde (yatayda) duvara yaslan
+    const tx = fx > 0.01 ? bx.w / 2 - m : fx < -0.01 ? -bx.w / 2 + m : 0, tz = fz > 0.01 ? bx.d / 2 - m : fz < -0.01 ? -bx.d / 2 + m : 0;
+    return new THREE.Vector3(tx, (bx.y0 || 0) + Math.min(bx.h - 0.2, bx.h * 0.78), tz);
+  }
+  function fpClamp(P) {
+    const bx = LOC[active].scene.userData.box, m = 0.22;
+    P.x = Math.max(-bx.w / 2 + m, Math.min(bx.w / 2 - m, P.x)); P.z = Math.max(-bx.d / 2 + m, Math.min(bx.d / 2 - m, P.z)); const y0 = bx.y0 || 0; P.y = Math.max(y0 + 0.5, Math.min(y0 + bx.h - 0.15, P.y));
+  }
+  // Koridor gibi iki katlı yerlerde kat değiştir: kamera o katın kutusuna geçer
+  function setFloor(n) {
+    const L = LOC[active]; if (!L?.floors) return;
+    L.floor = Math.max(0, Math.min(L.floors.length - 1, n)); L.scene.userData.box.y0 = L.floors[L.floor];
+    cam.gEye = fpEyeDefault(active); cam.eye.copy(cam.gEye); cam.gYaw = cam.yaw = cam.yaw0 ?? 0;
+  }
+  function roomStart(k) {
+    if (LOC[k].floors && LOC[k].floor == null) LOC[k].floor = 0;
+    cam.fp = true; cam.yaw = cam.yaw0 ?? 0; cam.pitch = 0.34; cam.pitchR = [-0.95, 1.25];
+    cam.zoom = 1; cam.eye = fpEyeDefault(k); cam.gEye = cam.eye.clone();
+  }
   const _lk = new THREE.Vector3();
   const CREW_ORDER = ['riza', 'hamdi', 'yasar', 'levan', 'deniz'];
   const clock = { last: performance.now() / 1000, elapsedTime: 0, getDelta() { const n = performance.now() / 1000, d = n - this.last; this.last = n; this.elapsedTime += d; return d; } };
@@ -1390,6 +1478,14 @@ export function createScene(canvas) {
       cam.yaw += (cam.gYaw - cam.yaw) * k; cam.pitch += (cam.gPitch - cam.pitch) * k; cam.zoom = zoomOf(cam) + (cam.gZoom - zoomOf(cam)) * k;
       cam.target.lerp(cam.gTarget, k);
     }
+    if (fpOn() && cam.eye) {
+      cam.eye.lerp(cam.gEye, 1 - Math.exp(-dt * 10)); fpClamp(cam.eye);
+      camera.position.copy(cam.eye);
+      const cp = Math.cos(cam.pitch);
+      _lk.set(cam.eye.x - Math.sin(cam.yaw) * cp, cam.eye.y - Math.sin(cam.pitch), cam.eye.z - Math.cos(cam.yaw) * cp); camera.lookAt(_lk);
+      const fov = FP_FOV[0] + (FP_FOV[1] - FP_FOV[0]) * (zoomOf(cam) - ZR()[0]) / (ZR()[1] - ZR()[0]);
+      if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    } else {
     const d = (cam.distNow || cam.dist) * zoomOf(cam);
     // Güvertede gökyüzüne bakış: eğim alt sınırın altına inince kamera yükseklikte kalır, bakış yukarı kalkar
     const P0 = 0.04, pc = Math.max(P0, cam.pitch), look = Math.min(1.25, Math.max(0, P0 - cam.pitch) * 1.25);
@@ -1401,6 +1497,7 @@ export function createScene(canvas) {
         P.x = Math.max(-bx.w / 2 + m, Math.min(bx.w / 2 - m, P.x)); P.z = Math.max(-bx.d / 2 + m, Math.min(bx.d / 2 - m, P.z)); P.y = Math.max(0.35, Math.min(bx.h - 0.12, P.y)); }
     }
     if (look > 0) { _lk.copy(cam.target); _lk.y += Math.tan(look) * d * Math.cos(pc); camera.lookAt(_lk); } else camera.lookAt(cam.target);
+    }
     lightK += ((lightsOn ? 1 : 0) - lightK) * Math.min(1, dt * 2.5);
     if (active !== 'deck') {   // oda ışığı: lambalar (lightK) + pencereden gün ışığı (gece azalır)
       const day = mood === 'night' ? 0.15 : mood === 'dusk' ? 0.55 : 1, on = lightK;
@@ -1491,27 +1588,64 @@ export function createScene(canvas) {
     // Mürettebat (yalnız bu bölümdekiler)
     for (const [id, g] of Object.entries(crew)) {
       const u = g.userData; if (u.loc !== active) continue;
-      if (u.path.length && g.position.distanceTo(u.target) < 0.06) u.target.copy(u.path.shift());
+      const hd = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+      if (u.path.length && hd(g.position, u.target) < 0.06) { g.position.y = u.target.y; u.target.copy(u.path.shift()); }
+      if (!u.seg || !u.seg.t.equals(u.target)) u.seg = { t: u.target.clone(), y0: g.position.y, len: Math.max(0.001, hd(g.position, u.target)) };
       const dv = u.target.clone().sub(g.position); dv.y = 0;
       const dist = dv.length();
       let clip;
       if (dist > 0.05) {
         g.position.addScaledVector(dv.normalize(), Math.min(dist, dt * 1.5));
+        // merdivende: yükseklik yürünen yolla orantılı değişir
+        const k = 1 - Math.min(1, hd(g.position, u.target) / u.seg.len); g.position.y = u.seg.y0 + (u.target.y - u.seg.y0) * k;
         turnTo(g, Math.atan2(dv.x, dv.z), dt * 8);
         clip = 'walk';
       } else {
         g.position.y = u.target.y;
+        if (u.exiting && !u.path.length) {            // kapıdan girdi: bir sonraki bölüme geç
+          u.exiting = false; u.exitDone = true; g.visible = false; if (lastState) setTimeout(() => setState(lastState), 0);
+        }
         turnTo(g, u.face, dt * 4);
-        clip = u.mode === 'job' ? JOB_CLIP[u.job] : u.mode === 'sleep' ? 'lie' : u.mode === 'sit' ? (id === 'yasar' ? 'tea' : 'sit2') : u.wave ? 'wave' : IDLE_CLIP[id];
+        const smoking = u.mode === 'idle' && u.wander?.smoke != null && !u.path.length;
+        clip = u.mode === 'job' ? JOB_CLIP[u.job] : u.mode === 'sleep' ? 'lie' : u.mode === 'sit' ? (id === 'yasar' ? 'tea' : 'sit2') : u.wave ? 'wave' : smoking ? 'smoke' : IDLE_CLIP[id];
+        if (smoking && active === 'deck') smokeStep(g, t, dt);
       }
+      if (u.exiting && clock.elapsedTime - (u.exitT || 0) > 40) { u.exiting = false; u.exitDone = true; if (lastState) setState(lastState); }   // takılırsa
       if (u.person && g.visible) { u.person.setClip(clip, clip === 'walk' ? 1.25 : 1); u.person.update(t); }
     }
+    if (active === 'deck') for (const d of DOORS) {      // yaklaşan biri varsa kapı açılır
+      const near = Object.values(crew).some(c => c.visible && c.userData.loc === 'deck' && Math.hypot(c.position.x - d.at.x, c.position.z - d.at.z) < 1.0 && Math.abs(c.position.y - d.at.y) < 1.2);
+      d.open += ((near ? 1 : 0) - d.open) * Math.min(1, dt * 4); d.hinge.rotation.y = -d.open * 1.75;
+    }
+    if (active === 'deck') smokeFade(dt);
     if (active === 'deck' && props.fish.visible) fishStep(t, dt);
     if (active === 'deck' && radarSpin) radarSpin.rotation.y += dt * 1.4;
     if (ready || active !== 'deck') { renderer.render(L.scene, camera); if (!firstFrame) { firstFrame = true; try { canvas.dispatchEvent(new Event('sceneready')); } catch (e) {} } }
     if (++frameNo % 30 === 0 && frameNo < 3000) guardShaders(L.scene);
   }
 
+  // Sigara: elde küçük beyaz sigara, ağızdan/elden yükselip dağılan duman
+  const smokePuffs = [], puffM = new THREE.MeshBasicMaterial({ color: 0xdfe3e6, transparent: true, opacity: 0, depthWrite: false });
+  for (let i = 0; i < 18; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), puffM.clone()); m.visible = false; m.userData.life = 0; ship.add(m); smokePuffs.push(m); }
+  const cigs = {};
+  const _hp = new THREE.Vector3();
+  function smokeStep(g, t, dt) {
+    const u = g.userData, P = u.person; if (!P?.bones?.hand_r) return;
+    if (!cigs[g.uuid]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.08, 6), new THREE.MeshBasicMaterial({ color: 0xf4f1ea })); c.rotation.z = Math.PI / 2; P.bones.hand_r.add(c); c.position.set(0, 0.08, 0.02); cigs[g.uuid] = c; }
+    cigs[g.uuid].visible = true; u.puffT = (u.puffT || 0) - dt;
+    if (u.puffT <= 0) {
+      u.puffT = 0.35 + Math.random() * 0.4;
+      const p = smokePuffs.find(m => !m.visible); if (!p) return;
+      P.bones.hand_r.getWorldPosition(_hp); ship.worldToLocal(_hp);
+      p.position.copy(_hp); p.position.y += 0.08; p.visible = true; p.userData.life = 0; p.scale.setScalar(0.6); p.userData.vx = (Math.random() - 0.5) * 0.12; p.userData.vz = 0.15 + Math.random() * 0.1;
+    }
+  }
+  function smokeFade(dt) {
+    for (const p of smokePuffs) { if (!p.visible) continue; const L = (p.userData.life += dt);
+      p.position.y += dt * 0.32; p.position.x += p.userData.vx * dt; p.position.z += p.userData.vz * dt; p.scale.setScalar(0.6 + L * 1.6);
+      p.material.opacity = Math.max(0, 0.32 * (1 - L / 2.6)); if (L > 2.6) p.visible = false; }
+    for (const [k, c] of Object.entries(cigs)) { const g = Object.values(crew).find(x => x.uuid === k); if (!g || g.userData.wander?.smoke == null || g.userData.mode !== 'idle') c.visible = false; }
+  }
   // Olta: kamış Levan'ın sağ elinde, denize doğru kalkık. Misina suya iner; 40–80 sn'de bir balık çeker,
   // kamışı kaldırır, balık misinayla yukarı gelir ve kovaya gider (Catch & Capital oltacı döngüsü).
   const _h = new THREE.Vector3(), _tip = new THREE.Vector3(), _w = new THREE.Vector3(), _fw = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _bk = new THREE.Vector3();
@@ -1582,7 +1716,7 @@ export function createScene(canvas) {
   const vel = { yaw: 0, pitch: 0 };
   const zoomOf = c => c.zoom || 1;
   // Güverte: geniş uzaklaşma; odalar: içeri yaklaşma ve odanın tamamını görecek kadar uzaklaşma
-  const ZR = () => active === 'deck' ? [0.12, 3.5] : [0.32, 1.75];
+  const ZR = () => active === 'deck' ? [0.12, 3.5] : fpOn() ? [0.35, 1] : [0.32, 1.75];   // odada 1 = en geniş açı
   function syncGoal(c) { c.gYaw = c.yaw; c.gPitch = c.pitch; c.gZoom = zoomOf(c); c.gTarget = (c.gTarget || new THREE.Vector3()).copy(c.target); }
   function clampYaw(y) { if (active === 'deck' || !cam.yawFree || cam.yawFree >= Math.PI) return y; const y0 = cam.yaw0 ?? 0; return Math.max(y0 - cam.yawFree, Math.min(y0 + cam.yawFree, y)); }
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
@@ -1602,7 +1736,7 @@ export function createScene(canvas) {
     if (cam.gYaw == null) syncGoal(cam);
     const [lo, hi] = ZR(), old = cam.gZoom, nz = Math.max(lo, Math.min(hi, z));
     // yalnız yakınlaşırken parmakların altındaki noktaya doğru kay (uzaklaşırken görüntü yerinde kalsın)
-    if (px != null && nz < old) { const p = groundAt(px, py); if (p) cam.gTarget.lerp(p, Math.min(1, (1 - nz / old) * 0.9)); }
+    if (px != null && nz < old && !fpOn()) { const p = groundAt(px, py); if (p) cam.gTarget.lerp(p, Math.min(1, (1 - nz / old) * 0.9)); }
     cam.gZoom = nz; clampTarget();
   }
   const W = () => Math.max(320, canvas.clientWidth);
@@ -1616,7 +1750,8 @@ export function createScene(canvas) {
       pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: cam.gZoom, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, ang: Math.atan2(b.y - a.y, b.x - a.x), yaw: cam.gYaw }; drag = null; return;
     }
     const now = performance.now();
-    if (now - lastTap < 280 && cam.base) { cam.gTarget.copy(cam.base.target); cam.gZoom = 1; cam.gPitch = active !== 'deck' && LOC[active].scene?.userData?.box ? Math.min(cam.base.pitch, 0.3) : cam.base.pitch; cam.gYaw = active === 'deck' ? cam.base.yaw : (cam.yaw0 ?? 0); }
+    if (now - lastTap < 280 && fpOn()) { cam.gZoom = 1; cam.gPitch = 0.34; cam.gYaw = cam.yaw0 ?? 0; cam.gEye = fpEyeDefault(active); }
+    else if (now - lastTap < 280 && cam.base) { cam.gTarget.copy(cam.base.target); cam.gZoom = 1; cam.gPitch = active !== 'deck' && LOC[active].scene?.userData?.box ? Math.min(cam.base.pitch, 0.3) : cam.base.pitch; cam.gYaw = active === 'deck' ? cam.base.yaw : (cam.yaw0 ?? 0); }
     lastTap = now;
     drag = { x: e.clientX, y: e.clientY, yaw: cam.gYaw, pitch: cam.gPitch, lx: e.clientX, ly: e.clientY, lt: now };
   });
@@ -1630,18 +1765,24 @@ export function createScene(canvas) {
       const ang = Math.atan2(b.y - a.y, b.x - a.x); let da = ang - pinch.ang; da = Math.atan2(Math.sin(da), Math.cos(da));
       if (Math.abs(da) > 0.04) cam.gYaw = clampYaw(pinch.yaw - da);
       // iki parmağı birlikte kaydırınca görüntü kayar
+      if (fpOn()) {   // iki parmakla kaydırma: oda içinde yürü (yukarı = ileri, yana = yana)
+        const k = 3.0 / W(), dx = mx - pinch.mx, dy = my - pinch.my, sy = Math.sin(cam.gYaw), cy2 = Math.cos(cam.gYaw);
+        cam.gEye.x += (sy * dy - cy2 * dx) * k; cam.gEye.z += (cy2 * dy + sy * dx) * k; fpClamp(cam.gEye);   // yukarı itince ileri, sahneyi tutup çeker gibi yana
+      } else {
       const p0 = groundAt(pinch.mx, pinch.my), p1 = groundAt(mx, my);
       if (p0 && p1) { cam.gTarget.add(p0.sub(p1).multiplyScalar(0.9)); clampTarget(); }
+      }
       pinch.mx = mx; pinch.my = my;
       return;
     }
     if (!drag) return;
     // tek parmak: bir ekran genişliği ≈ 200° dönüş; dikey sürükleme eğim
-    const ky = 3.5 / W(), kp = 2.2 / W();
-    cam.gYaw = clampYaw(drag.yaw - (e.clientX - drag.x) * ky);
-    cam.gPitch = Math.max(cam.pitchR[0], Math.min(cam.pitchR[1], drag.pitch + (e.clientY - drag.y) * kp));
+    const fp = fpOn(), sg = fp ? -1 : 1;                 // odada: sahneyi tutup çeker gibi (sağa sürükle → sola bak)
+    const ky = (fp ? 2.4 : 3.5) / W(), kp = (fp ? 1.8 : 2.2) / W();
+    cam.gYaw = clampYaw(drag.yaw - sg * (e.clientX - drag.x) * ky);
+    cam.gPitch = Math.max(cam.pitchR[0], Math.min(cam.pitchR[1], drag.pitch + sg * (e.clientY - drag.y) * kp));
     const now = performance.now(), dtm = Math.max(1, now - drag.lt) / 1000;
-    vel.yaw = vel.yaw * 0.6 + (-(e.clientX - drag.lx) * ky / dtm) * 0.4; vel.pitch = vel.pitch * 0.6 + ((e.clientY - drag.ly) * kp / dtm) * 0.4;
+    vel.yaw = vel.yaw * 0.6 + (-sg * (e.clientX - drag.lx) * ky / dtm) * 0.4; vel.pitch = vel.pitch * 0.6 + (sg * (e.clientY - drag.ly) * kp / dtm) * 0.4;
     drag.lx = e.clientX; drag.ly = e.clientY; drag.lt = now;
   });
   const up = e => {
@@ -1678,7 +1819,7 @@ export function createScene(canvas) {
   frame();
 
   return {
-    setState, resize, anchorOf, setLocation, locOfCrew, setGfx,
+    setState, resize, anchorOf, setLocation, locOfCrew, setGfx, setFloor, get floor() { return LOC[active]?.floor ?? 0; }, doorsHere: () => { const L = LOC[active]; return L?.doors ? Object.entries(L.doors).filter(([, d]) => d.floor === (L.floor || 0)) : []; },
     get location() { return active; },
     get ready() { return firstFrame; },
     get gpu() { try { const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); return (ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) + ' · WebGL' + (renderer.capabilities.isWebGL2 ? '2' : '1') + ' · ' + renderer.capabilities.precision; } catch (e) { return ''; } },

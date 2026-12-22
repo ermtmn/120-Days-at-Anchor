@@ -19,14 +19,18 @@ export const JOBS = {
     // Tatlı su yapıcı: kendi küçük pompasıyla deniz suyundan içme suyu üretir, biraz yakıt yer
     // Sökülürse (s2_heater) Rıza 12 günde yedek parçayla yeniden toparlar
     avail: s => { if (s.flags?.noWatermaker && s.wmBroke == null) s.wmBroke = s.day;
-      return s.res.u > 1 && (s.wmBroke == null || s.day - s.wmBroke > 12) && fit(s, 'riza'); },
-    done: (s, r) => ({ w: 5 + Math.floor(r() * 3), u: -1 })
+      return s.res.u > 0.5 && (s.wmBroke == null || s.day - s.wmBroke > 12) && fit(s, 'riza'); },
+    done: (s, r) => ({ w: 6 + Math.floor(r() * 4), u: -0.5 })
   },
   // Hamdi (lostromo)
   clean: {
     who: 'hamdi', dur: 15 * 60, icon: 'hold', once: true,
     avail: s => fit(s, 'hamdi'),
-    done: (s, r) => ({ m: 3, mo: { levan: 2, deniz: 2 }, hp: { hamdi: -1 } })
+    done: (s, r) => {   // temizlik deterjan ve çamaşır suyu harcar; bitmişse iş pek fayda etmez
+      const sp = s.supplies || {}, ok = (sp.detergent || 0) > 0.2 || (sp.bleach || 0) > 0.2;
+      if (s.supplies) { s.supplies.detergent = Math.max(0, (sp.detergent || 0) - 0.4); s.supplies.bleach = Math.max(0, (sp.bleach || 0) - 0.35); s.supplies.sponge = Math.max(0, (sp.sponge || 0) - 0.5); }
+      return ok ? { m: 3, hp: { all: 1 }, mo: { levan: 2, deniz: 2 } } : { m: 1, hp: { hamdi: -1 } };
+    }
   },
   paint: {
     who: 'hamdi', dur: 12 * 60, icon: 'h', once: true,
@@ -50,7 +54,7 @@ export const JOBS = {
     avail: s => fit(s, 'levan'),
     // Kış yaklaştıkça balık azalır (31. günden sonra %80, 81. günden sonra %65); tamir edilmiş olta %40 fazla getirir
     done: (s, r) => { const k = (s.day <= 30 ? 1 : s.day <= 80 ? 0.8 : 0.65) * (s.netFixed ? 1.4 : 1); s.netFixed = false;
-      return { f: Math.round((4 + Math.floor(r() * 6)) * k), fKind: 'fish', hp: { levan: -2 } }; }
+      return { f: Math.round((3 + Math.floor(r() * 4)) * k * 10) / 10, fKind: 'fish', hp: { levan: -2 } }; }
   },
   net: {
     who: 'levan', dur: 10 * 60, icon: 'crew', once: true,

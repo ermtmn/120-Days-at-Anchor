@@ -75,7 +75,7 @@ export const STR = {
       crew: ['Mürettebatın', 'Herkesin sana güvenini, moralini ve sağlığını burada görürsün. Her biriyle günde bir kez konuş.'],
       crewtab: ['Birine dokun', 'Ne düşündüğünü, neyi unutmadığını, kiminle arasının iyi ya da bozuk olduğunu gör.'],
       hold: ['Kumanya', 'Neyden ne kadar kaldığını ve yiyeceğin kaç gün yeteceğini burada görürsün.'],
-      quests: ['Görevler', 'Jurnal\'de günlük ve haftalık görevler var. Ödüller hayatta kalmana yarar: kumanya, mazot, su.'],
+      quests: ['Görevler', 'Görevler sekmesinde günlük ve haftalık görevler var. Ödüller kileri, su tankını ve temizlik dolabını doldurur. 30, 60, 90 ve 119. günlerde bölüm hediyesi açılır.'],
       rooms: ['Geminin her yeri', 'Köprüüstü, kaptan kamarası, salon, makine dairesi, ambar. Olay olan bölümde <b>!</b> çıkar.']
     },
     endHardest: 'En zor kararın', endBest: 'Seni onlara en çok bağlayan kararın', stayed: 'Sonuna kadar kaldı', leftOn: d => `${d}. gün gemiden ayrıldı`, leftShort: d => `${d}. gün gitti`,
@@ -102,9 +102,15 @@ export const STR = {
     },
     journal: 'Kaptanın jurnali', survived: 'Dayanılan gün', avgTrust: 'Ortalama güven', crewLeft: 'Gemide kalan',
     again: 'Tekrar oyna',
-    tabs: { deck: 'Güverte', crew: 'Mürettebat', hold: 'Kumanya', log: 'Jurnal', settings: 'Ayarlar' },
-    pantry: { fish: 'Taze balık', potato: 'Patates', onion: 'Soğan', rice: 'Pirinç', pasta: 'Makarna', flour: 'Un', bulgur: 'Bulgur', lentil: 'Mercimek', cans: 'Konserve', oil: 'Ayçiçek yağı', sugar: 'Şeker', tea: 'Çay' },
-    units: { kg: 'kg', l: 'lt', pcs: 'adet' },
+    tabs: { deck: 'Güverte', crew: 'Mürettebat', hold: 'Kumanya', log: 'Görevler', settings: 'Ayarlar' },
+    pantry: { eggs: 'Yumurta', beans: 'Kuru fasulye', chickpea: 'Nohut', cheese: 'Beyaz peynir', olives: 'Zeytin', paste: 'Salça', salt: 'Tuz', fish: 'Taze balık', potato: 'Patates', onion: 'Soğan', rice: 'Pirinç', pasta: 'Makarna', flour: 'Un', bulgur: 'Bulgur', lentil: 'Mercimek', cans: 'Konserve', oil: 'Ayçiçek yağı', sugar: 'Şeker', tea: 'Çay' },
+    units: { kg: 'kg', l: 'lt', pcs: 'adet', roll: 'rulo' },
+    supply: { soap: 'Sabun', tp: 'Tuvalet kâğıdı', detergent: 'Deterjan', bleach: 'Çamaşır suyu', sponge: 'Sünger ve bez' }, supplies: 'Temizlik malzemesi',
+    otherFood: 'Konserve, kahvaltılık ve diğer', outOf: 'Bitti', perDay: '/gün', runningLow: 'Azalanlar', runningLowHelp: 'Bu hızla bir haftadan az yetecekler',
+    pantryHelp: 'Akşam sofrası her gün kilerden düşer: önce taze yiyecek, sonra kuru erzak. Balık tutmak ve yemek pişirmek kileri korur. Yiyecek ya da su biterse mürettebatın sağlığı her gün düşer; sağlığı biten olursa gemi tahliye edilir.',
+    foodShort: 'Yiyecek', cleanShort: 'Temizlik', supplyShort: 'sabun, deterjan…', dShort: n => `${n} gün`, genOffShort: 'Jeneratör kapalı', outN: n => `${n} kalem bitti`, lowN: n => `${n} kalem az`, okShort: 'Yeterli',
+    giftsTitle: 'Bölüm hediyeleri', giftsHelp: '30, 60, 90 ve 119. günlerde açılır. Mazot yalnız burada gelir.', giftDay: d => `${d}. gün`, giftIn: n => `${n} gün sonra`, giftReady: 'Açılmaya hazır', giftOpen: 'Aç',
+    questsHelp: 'Görevleri yap, ödülünü al. Ödüller doğrudan kilere, tanklara ve dolaplara eklenir.', moraleUp: m => `moral +${m}`,
     fresh: 'Taze (soğuk oda)', dry: 'Kuru erzak', tanks: 'Tanklar', foodDays: n => `Yiyecek yaklaşık ${n} gün yeter`, noTea: 'Çay bitti, moral düşüyor',
     waterTank: 'Tatlı su', fuelTank: 'Mazot', daysLeft: n => `~${n} gün`, coldOff: 'Jeneratör kapalı: soğuk oda çalışmıyor, taze yiyecek bozuluyor',
     questsTitle: 'Görevler', daily: 'Günlük', weekly: 'Haftalık', claim: 'Ödülü al', claimed: 'Alındı', weekN: n => `${n}. hafta`, resetDaily: 'Yarın sabah yenilenir', resetWeekly: d => `${d} gün sonra yenilenir`,
@@ -173,8 +179,8 @@ export const STR = {
     }, diagEmpty: 'Hata kaydı yok', diagClear: 'Temizle',
     trust: 'Güven', morale: 'Moral', health: 'Sağlık', leftTag: 'Gemide değil',
     holdTitle: 'Kumanya', holdEmpty: 'Boş (balastta)', rewardL: 'Ödül', cargoLabel: 'Ambar', crewTitle: 'Mürettebat', aboard: 'gemide',
-    logTitle: 'Kaptanın jurnali', logEmpty: 'Henüz bir karar yok.', rationLog: 'Akşam payı',
-    settingsTitle: 'Ayarlar', seaNote: { calm: 'Deniz çarşaf gibi. Gemi kıpırdamıyor.', light: 'Hafif dalga var.', moderate: 'Deniz kabardı, gemi yalpalıyor. Güvertede dikkat.', storm: 'Fırtına! Dalgalar bordaya vuruyor, gövde zorlanıyor.' }, storeTag: 'Tek seferlik', storeSub: '120 günün tamamı, reklamsız', setSound: 'Ses ve titreşim', setGame: 'Oyun', setMore: 'Diğer', ambienceShort: 'Ortam sesi', music: 'Müzik', ambience: 'Deniz ve gemi sesleri', language: 'Dil', haptics: 'Titreşim', on: 'Açık', off: 'Kapalı',
+    logTitle: 'Görevler ve hediyeler', logEmpty: 'Henüz bir karar yok.', rationLog: 'Akşam payı',
+    settingsTitle: 'Ayarlar', floorUp: 'Üst kat', floorDown: 'Alt kat', seaNote: { calm: 'Deniz çarşaf gibi. Gemi kıpırdamıyor.', light: 'Hafif dalga var.', moderate: 'Deniz kabardı, gemi yalpalıyor. Güvertede dikkat.', storm: 'Fırtına! Dalgalar bordaya vuruyor, gövde zorlanıyor.' }, storeTag: 'Tek seferlik', storeSub: '120 günün tamamı, reklamsız', setSound: 'Ses ve titreşim', setGame: 'Oyun', setMore: 'Diğer', ambienceShort: 'Ortam sesi', music: 'Müzik', ambience: 'Deniz ve gemi sesleri', language: 'Dil', haptics: 'Titreşim', on: 'Açık', off: 'Kapalı',
     restart: 'Yeni oyuna başla', restartQ: 'Mevcut oyun silinecek. Emin misin?', privacy: 'Gizlilik ve destek',
     version: 'Sürüm', night: 'Gece', dayTime: 'Gündüz', backToDeck: 'Güverteye dön',
     jobs: {
@@ -198,7 +204,7 @@ export const STR = {
     accident: n => `${n} acele ederken yaralandı.`,
     endDay: 'Günü bitir', eventsWaiting: n => `${n} olay bekliyor`, ok: 'Tamam',
     notifTitle: '120 Days at Anchor',
-    locs: { deck: 'Güverte', bridge: 'Köprüüstü', captain: 'Kaptan kamarası', cabins: 'Kamaralar', mess: 'Salon', engine: 'Makine', hold: 'Ambar' }
+    locs: { deck: 'Güverte', corridor: 'Koridor', bridge: 'Köprüüstü', captain: 'Kaptan kamarası', cabins: 'Kamaralar', mess: 'Salon', engine: 'Makine', hold: 'Ambar' }
   },
   en: {
     title: '120 Days at Anchor',
@@ -275,7 +281,7 @@ export const STR = {
       crew: ['Your crew', 'See everyone\'s trust, morale and health here. Talk to each of them once a day.'],
       crewtab: ['Tap someone', 'See what they think, what they remember, who they get on with and who they don\'t.'],
       hold: ['Pantry', 'See what is left and how many days the food will last.'],
-      quests: ['Tasks', 'The log has daily and weekly tasks. Rewards help you survive: food, diesel, water.'],
+      quests: ['Tasks', 'The Tasks tab has daily and weekly tasks. Rewards fill the pantry, water tank and cleaning locker. Chapter gifts unlock on days 30, 60, 90 and 119.'],
       rooms: ['Every part of the ship', 'Bridge, captain\'s cabin, mess, engine room, hold. A <b>!</b> marks where something is happening.']
     },
     endHardest: 'Your hardest decision', endBest: 'The decision that bound them to you', stayed: 'Stayed to the end', leftOn: d => `Left the ship on day ${d}`, leftShort: d => `left day ${d}`,
@@ -302,9 +308,15 @@ export const STR = {
     },
     journal: 'Captain\'s log', survived: 'Days survived', avgTrust: 'Average trust', crewLeft: 'Crew aboard',
     again: 'Play again',
-    tabs: { deck: 'Deck', crew: 'Crew', hold: 'Stores', log: 'Log', settings: 'Settings' },
-    pantry: { fish: 'Fresh fish', potato: 'Potatoes', onion: 'Onions', rice: 'Rice', pasta: 'Pasta', flour: 'Flour', bulgur: 'Bulgur', lentil: 'Lentils', cans: 'Tinned food', oil: 'Sunflower oil', sugar: 'Sugar', tea: 'Tea' },
-    units: { kg: 'kg', l: 'L', pcs: 'pcs' },
+    tabs: { deck: 'Deck', crew: 'Crew', hold: 'Stores', log: 'Tasks', settings: 'Settings' },
+    pantry: { eggs: 'Eggs', beans: 'Dried beans', chickpea: 'Chickpeas', cheese: 'White cheese', olives: 'Olives', paste: 'Tomato paste', salt: 'Salt', fish: 'Fresh fish', potato: 'Potatoes', onion: 'Onions', rice: 'Rice', pasta: 'Pasta', flour: 'Flour', bulgur: 'Bulgur', lentil: 'Lentils', cans: 'Tinned food', oil: 'Sunflower oil', sugar: 'Sugar', tea: 'Tea' },
+    units: { kg: 'kg', l: 'L', pcs: 'pcs', roll: 'rolls' },
+    supply: { soap: 'Soap', tp: 'Toilet paper', detergent: 'Detergent', bleach: 'Bleach', sponge: 'Sponges and rags' }, supplies: 'Cleaning supplies',
+    otherFood: 'Tins, breakfast and other', outOf: 'Out', perDay: '/day', runningLow: 'Running low', runningLowHelp: 'At this rate they last less than a week',
+    pantryHelp: 'Supper comes out of the pantry every day: fresh food first, then dry stores. Fishing and cooking stretch the pantry. If food or water runs out, the crew\'s health drops every day; if anyone\'s health hits zero, the ship is evacuated.',
+    foodShort: 'Food', cleanShort: 'Cleaning', supplyShort: 'soap, detergent…', dShort: n => `${n} days`, genOffShort: 'Generator off', outN: n => `${n} items out`, lowN: n => `${n} items low`, okShort: 'Enough',
+    giftsTitle: 'Chapter gifts', giftsHelp: 'Unlock on days 30, 60, 90 and 119. Diesel only comes from these.', giftDay: d => `Day ${d}`, giftIn: n => `in ${n} days`, giftReady: 'Ready to open', giftOpen: 'Open',
+    questsHelp: 'Do the tasks and claim the reward. Rewards go straight into the pantry, tanks and lockers.', moraleUp: m => `morale +${m}`,
     fresh: 'Fresh (cold room)', dry: 'Dry stores', tanks: 'Tanks', foodDays: n => `Food lasts about ${n} days`, noTea: 'Out of tea, morale is dropping',
     waterTank: 'Fresh water', fuelTank: 'Diesel', daysLeft: n => `~${n} days`, coldOff: 'Generator off: the cold room is down and fresh food is spoiling',
     questsTitle: 'Tasks', daily: 'Daily', weekly: 'Weekly', claim: 'Claim', claimed: 'Claimed', weekN: n => `Week ${n}`, resetDaily: 'Resets tomorrow morning', resetWeekly: d => `Resets in ${d} days`,
@@ -373,8 +385,8 @@ export const STR = {
     }, diagEmpty: 'No errors logged', diagClear: 'Clear',
     trust: 'Trust', morale: 'Morale', health: 'Health', leftTag: 'Not aboard',
     holdTitle: 'Stores', holdEmpty: 'Empty (in ballast)', rewardL: 'Reward', cargoLabel: 'Hold', crewTitle: 'Crew', aboard: 'aboard',
-    logTitle: 'Captain\'s log', logEmpty: 'No decisions yet.', rationLog: 'Evening rations',
-    settingsTitle: 'Settings', seaNote: { calm: 'The sea is flat as glass. The ship barely moves.', light: 'A light swell.', moderate: 'The sea is up and the ship is rolling. Careful on deck.', storm: 'Storm! Waves pound the side and the hull is straining.' }, storeTag: 'One-time', storeSub: 'All 120 days, no ads', setSound: 'Sound and haptics', setGame: 'Game', setMore: 'More', ambienceShort: 'Ambience', music: 'Music', ambience: 'Sea and ship sounds', language: 'Language', haptics: 'Haptics', on: 'On', off: 'Off',
+    logTitle: 'Tasks and gifts', logEmpty: 'No decisions yet.', rationLog: 'Evening rations',
+    settingsTitle: 'Settings', floorUp: 'Upstairs', floorDown: 'Downstairs', seaNote: { calm: 'The sea is flat as glass. The ship barely moves.', light: 'A light swell.', moderate: 'The sea is up and the ship is rolling. Careful on deck.', storm: 'Storm! Waves pound the side and the hull is straining.' }, storeTag: 'One-time', storeSub: 'All 120 days, no ads', setSound: 'Sound and haptics', setGame: 'Game', setMore: 'More', ambienceShort: 'Ambience', music: 'Music', ambience: 'Sea and ship sounds', language: 'Language', haptics: 'Haptics', on: 'On', off: 'Off',
     restart: 'Start a new game', restartQ: 'The current game will be deleted. Are you sure?', privacy: 'Privacy and support',
     version: 'Version', night: 'Night', dayTime: 'Day', backToDeck: 'Back to deck',
     jobs: {
@@ -398,7 +410,7 @@ export const STR = {
     accident: n => `${n} got hurt while rushing.`,
     endDay: 'End the day', eventsWaiting: n => `${n} events waiting`, ok: 'OK',
     notifTitle: '120 Days at Anchor',
-    locs: { deck: 'Deck', bridge: 'Bridge', captain: 'Captain\'s cabin', cabins: 'Cabins', mess: 'Mess', engine: 'Engine', hold: 'Hold' }
+    locs: { deck: 'Deck', corridor: 'Corridor', bridge: 'Bridge', captain: 'Captain\'s cabin', cabins: 'Cabins', mess: 'Mess', engine: 'Engine', hold: 'Hold' }
   }
 };
 

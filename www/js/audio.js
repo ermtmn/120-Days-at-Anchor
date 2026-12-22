@@ -219,6 +219,7 @@ export function sfx(name) {
   if (!fx) return;
   if (name === 'reel') { for (let i = 0; i < 18; i++) noiseHit(t + i * 0.055, 0.02, 3800, 6, 0.08); return; }
   if (name === 'splash') { noiseHit(t, 0.5, 900, 0.7, 0.2, 'lowpass'); noiseHit(t + 0.05, 0.3, 2500, 1, 0.08); return; }
+  if (name === 'door') { noiseHit(t, 0.14, 420, 1.2, 0.2, 'lowpass'); noiseHit(t + 0.2, 0.09, 1600, 2, 0.06); return; }
   if (name === 'card') { noiseHit(t, 0.14, 3000, 0.8, 0.06, 'highpass'); return; }
   if (name === 'decide') { const o = ctx.createOscillator(); o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(110, t + 0.15); const g = ctx.createGain(); g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2); o.connect(g).connect(master); o.start(t); o.stop(t + 0.25); return; }
   if (name === 'coin') { for (const [f, dt] of [[1320, 0], [1760, 0.08]]) { const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = f; const g = ctx.createGain(); g.gain.setValueAtTime(0.08, t + dt); g.gain.exponentialRampToValueAtTime(0.001, t + dt + 0.35); o.connect(g).connect(master); o.start(t + dt); o.stop(t + dt + 0.4); } return; }
