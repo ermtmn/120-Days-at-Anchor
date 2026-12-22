@@ -560,17 +560,46 @@ export function createScene(canvas) {
     for (let i = 0; i <= 5; i++) { const mul = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.78, 0.06), white); mul.position.set(-2.4 + i * 0.96, DECK + 5.32, 12.89); mul.rotation.x = 0.22; ship.add(mul); }
     const visor = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.05, 0.55), white); visor.position.set(0, DECK + 5.78, 12.72); visor.rotation.x = 0.18; ship.add(visor);
   }
-  // Baca: yuvarlatılmış kesit, Azaleasan amblemi, egzoz boruları
-  const funnelM = texMat('paint', 0xc4482c, 1, 1, { metalness: 0.3 });
-  const funnel = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.95, 2.4, 20), funnelM); funnel.scale.set(0.85, 1, 1.15); funnel.position.set(0, DECK + 5.4, 17.3); funnel.rotation.x = 0.08; ship.add(funnel);
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.86, 0.45, 20), mat(0x15191d)); band.scale.set(0.85, 1, 1.15); band.position.set(0, DECK + 6.4, 17.38); band.rotation.x = 0.08; ship.add(band);
-  for (const x of [-0.22, 0.22]) { const ex = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.6, 10), mat(0x2a2f33)); ex.position.set(x, DECK + 6.9, 17.45); ship.add(ex); }
+  // Baca (gerçekçi): oval kesitli, yukarı doğru daralan ve kıça yatık gövde; taban eteği, kaynak dikişleri, siyah tepe bandı,
+  // tepe çemberi ve ızgara, iki ana egzoz (yağmur şapkalı) + jeneratör egzozu, kıç yüzde tırmanma basamakları, yanlarda panjur,
+  // önde düdük. İki yanda beyaz daire üstünde Azaleasan logosu (vektör çizim: img/azaleasan_logo.svg).
+  const funnelM = texMat('paint', 0xc4482c, 1, 2, { metalness: 0.3 });
   {
-    const lc = document.createElement('canvas'); lc.width = lc.height = 128; const g = lc.getContext('2d');
-    g.fillStyle = '#f2f4f5'; g.beginPath(); g.arc(64, 64, 58, 0, 7); g.fill();
-    g.fillStyle = '#a12b22'; g.font = '800 84px -apple-system, Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('A', 64, 70);
-    const lt = new THREE.CanvasTexture(lc); lt.colorSpace = THREE.SRGBColorSpace;
-    for (const sx of [-1, 1]) { const lg = new THREE.Mesh(new THREE.CircleGeometry(0.42, 24), new THREE.MeshStandardMaterial({ map: lt, roughness: 0.6, transparent: true })); lg.position.set(sx * 0.73, DECK + 5.5, 17.3); lg.rotation.y = sx * Math.PI / 2; ship.add(lg); }
+    const fg = new THREE.Group(); fg.position.set(0, DECK + 4.12, 17.3); fg.rotation.x = 0.08; ship.add(fg);
+    const SX = 0.85, SZ = 1.15, H = 2.5, rAt = y => 0.98 - 0.12 * (y / H);
+    const oval = (g, y = 0) => { const m = new THREE.Mesh(g, g.userData.m); m.scale.set(SX, 1, SZ); m.position.y = y; fg.add(m); return m; };
+    const lathe = (y0, y1, m, dr = 0) => { const pts = []; for (let i = 0; i <= 6; i++) { const y = y0 + (y1 - y0) * i / 6; pts.push(new THREE.Vector2(rAt(y) + dr, y)); } const g = new THREE.LatheGeometry(pts, 40); g.userData.m = m; return oval(g); };
+    const blackM = mat(0x15191d), seamM = texMat('paint', 0xa63a24, 1, 1, { metalness: 0.3 }), steelF = mat(0x8c949a);
+    lathe(0, 2.02, funnelM); lathe(2.02, H, blackM, 0.004);
+    { const g = new THREE.CylinderGeometry(1.06, 1.1, 0.14, 40); g.userData.m = seamM; oval(g, 0.07); }               // taban eteği
+    for (const y of [0.7, 1.4]) { const g = new THREE.TorusGeometry(rAt(y) + 0.004, 0.012, 4, 40); g.rotateX(Math.PI / 2); g.userData.m = seamM; oval(g, y); }   // kaynak dikişi
+    { const g = new THREE.TorusGeometry(rAt(H), 0.04, 6, 40); g.rotateX(Math.PI / 2); g.userData.m = blackM; oval(g, H); }   // tepe çemberi
+    { const g = new THREE.CircleGeometry(rAt(H) - 0.02, 32); g.rotateX(-Math.PI / 2); g.userData.m = mat(0x0c0e10); oval(g, H - 0.08); }
+    for (let i = -3; i <= 3; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.03, 0.03), blackM); b.scale.set(SX, 1, 1); b.position.set(0, H - 0.05, i * 0.26); fg.add(b); }   // ızgara
+    // egzozlar: iki ana boru + jeneratör borusu, uçta kıça bakan yağmur şapkası
+    for (const [x, z, r, h] of [[-0.24, 0.1, 0.11, 0.75], [0.24, 0.1, 0.11, 0.75], [0, -0.35, 0.065, 0.5]]) {
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h + 0.3, 14), mat(0x2a2f33)); pipe.position.set(x, H + h / 2 - 0.15, z); fg.add(pipe);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(r + 0.012, 0.014, 5, 14), steelF); ring.rotation.x = Math.PI / 2; ring.position.set(x, H + h - 0.15, z); fg.add(ring);
+      const hat = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.05, r * 1.25, 0.06, 14), mat(0x2a2f33)); hat.position.set(x, H + h - 0.05, z + 0.02); hat.rotation.x = 0.35; fg.add(hat);
+    }
+    // kıç yüzde basamaklar ve korkuluk boruları
+    for (let y = 0.3; y < H - 0.1; y += 0.28) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.025, 0.025), steelF); st.position.set(0, y, rAt(y) * SZ + 0.06); fg.add(st); }
+    for (const x of [-0.17, 0.17]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, H - 0.2, 6), steelF); b.position.set(x, H / 2, rAt(H / 2) * SZ + 0.06); b.rotation.x = -0.05; fg.add(b); }
+    // düdük
+    { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.11, 0.32, 12), mat(0xc9b36b)); w.rotation.x = -Math.PI / 2; w.position.set(0, 2.15, -rAt(2.15) * SZ - 0.16); fg.add(w);
+      const st = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.14), mat(0x2a2f33)); st.position.set(0, 2.15, -rAt(2.15) * SZ - 0.02); fg.add(st); }
+    // Azaleasan logosu: beyaz daire + vektör logo (SVG tuvale çizilir)
+    const lc = document.createElement('canvas'); lc.width = lc.height = 512; const g = lc.getContext('2d');
+    const paintBase = () => { g.clearRect(0, 0, 512, 512); g.fillStyle = '#f4f5f2'; g.beginPath(); g.arc(256, 256, 250, 0, 7); g.fill(); };
+    paintBase();
+    const lt = new THREE.CanvasTexture(lc); lt.colorSpace = THREE.SRGBColorSpace; lt.anisotropy = 4;
+    const img = new Image(); img.onload = () => { paintBase(); const w = 430, h = w * 150 / 256; g.drawImage(img, 256 - w / 2 - 6, 256 - h / 2 - 6, w, h); lt.needsUpdate = true; };
+    img.src = 'img/azaleasan_logo.svg';
+    const ly = 1.2, tilt = Math.atan(0.12 * SX / H);
+    for (const sx of [-1, 1]) {
+      const lg = new THREE.Mesh(new THREE.CircleGeometry(0.52, 40), new THREE.MeshStandardMaterial({ map: lt, roughness: 0.6, transparent: true }));
+      lg.position.set(sx * (rAt(ly) * SX + 0.045), ly, 0); lg.rotation.set(0, sx * Math.PI / 2, 0); lg.rotation.z = sx * tilt; fg.add(lg);
+    }
   }
     // --- Kosterin karakteristik parçaları (referans: klasik Türk kosteri) ---
   const yellow = texMat('paint', 0xeef0ec, 1, 2, { metalness: 0.2 });       // (eski sarı) artık beyaz direk boyası
@@ -952,7 +981,27 @@ export function createScene(canvas) {
     boat.rotation.x = Math.PI / 2; boat.scale.set(1, 1, 0.75); boat.position.set(3.6, DECK + 2.9, 16.2); ship.add(boat);
     for (const z of [15.0, 17.4]) { const d = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.4, 0.12), mat(0x8e9aa3)); d.position.set(3.2, DECK + 3.3, z); ship.add(d); }
     // Can salları (beyaz kapsüller)
-    for (const z of [13.8, 14.6]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.9, 12), white); r.rotation.z = Math.PI / 2; r.position.set(-3.05, DECK + 2.3, z); ship.add(r); }
+    // Can salları (gerçekçi): beyaz cam elyaf kapsül (ortada birleşim bandı, uçlarda kapak ve tahliye delikleri),
+    // turuncu bağlama kayışları, eğik çelik beşik (denize doğru kayar), hidrostatik bırakma aparatı ve boza halatı, etiket
+    for (const z of [13.7, 14.75]) {
+      const rg = new THREE.Group(); rg.position.set(-3.05, DECK + 2.24, z); rg.rotation.z = -0.12; ship.add(rg);
+      const shell = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.62, 6, 16), mat(0xf3f3ef)); shell.rotation.z = Math.PI / 2; shell.position.y = 0.22; rg.add(shell);
+      const seam = new THREE.Mesh(new THREE.TorusGeometry(0.262, 0.02, 6, 20), mat(0xdedfda)); seam.rotation.y = Math.PI / 2; seam.position.y = 0.22; rg.add(seam);
+      for (const sx of [-0.32, 0.32]) { const rib = new THREE.Mesh(new THREE.TorusGeometry(0.255, 0.012, 6, 20), mat(0xe6e6e1)); rib.rotation.y = Math.PI / 2; rib.position.set(sx, 0.22, 0); rg.add(rib); }
+      for (const sx of [-0.16, 0.16]) { const st = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.018, 4, 20, Math.PI * 1.15), mat(0xe8701a)); st.rotation.set(0, Math.PI / 2, -Math.PI * 0.07); st.position.set(sx, 0.22, 0); rg.add(st); }
+      // beşik: iki eyer + iki ray + ayaklar
+      for (const sx of [-0.26, 0.26]) { const sad = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.025, 4, 12, Math.PI * 0.55), mat(0x8c949a)); sad.rotation.set(0, Math.PI / 2, Math.PI * 1.22); sad.position.set(sx, 0.22, 0); rg.add(sad); }
+      for (const dz of [-0.17, 0.17]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.04, 0.04), mat(0x8c949a)); r.position.set(0, 0.0, dz); rg.add(r); }
+      for (const [x, dz] of [[-0.38, -0.17], [-0.38, 0.17], [0.38, -0.17], [0.38, 0.17]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.04), mat(0x8c949a)); l.position.set(x, -0.06, dz); rg.add(l); }
+      // hidrostatik bırakma aparatı ve boza halatı
+      const hru = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.1, 0.06), mat(0x1d2226)); hru.position.set(0.44, 0.05, 0.12); rg.add(hru);
+      const tag = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.07, 0.2), mat(0xd9302a)); tag.position.set(-0.53, 0.22, 0); rg.add(tag);
+      ship.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-2.62, DECK + 2.32, z + 0.12), new THREE.Vector3(-2.75, DECK + 2.2, z + 0.12), new THREE.Vector3(-2.68, DECK + 2.17, z + 0.2)]), new THREE.LineBasicMaterial({ color: 0xd8c9a0 })));
+      // etiket: "LIFERAFT 6P"
+      const lc = document.createElement('canvas'); lc.width = 256; lc.height = 48; const lx = lc.getContext('2d'); lx.fillStyle = '#f3f3ef'; lx.fillRect(0, 0, 256, 48); lx.fillStyle = '#c62b22'; lx.font = '700 30px Helvetica, Arial, sans-serif'; lx.textAlign = 'center'; lx.fillText('LIFERAFT 6P', 128, 34);
+      const tx = new THREE.CanvasTexture(lc); tx.colorSpace = THREE.SRGBColorSpace;
+      const lab = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.08), new THREE.MeshBasicMaterial({ map: tx })); lab.position.set(0, 0.22, -0.265); lab.rotation.y = Math.PI; rg.add(lab);
+    }
     // Pruva direğinde çapraz seren ve fener
   }
   // Pruvada gemi adı (oyuncunun verdiği ad)
@@ -1562,7 +1611,7 @@ export function createScene(canvas) {
       beacon.material.opacity = (Math.sin(t * 2.4) > 0.6 ? 1 : 0.05) * (0.4 + dark);
       for (const p of smoke) {
         p.userData.t = (p.userData.t + dt * 0.25) % 1; const k = p.userData.t;
-        p.position.set(Math.sin(k * 5 + t) * 0.3 + k * 1.5, DECK + 6.8 + k * 5, 17.4 + k * 2);
+        p.position.set(Math.sin(k * 5 + t) * 0.3 + k * 1.5, DECK + 7.25 + k * 5, 17.55 + k * 2);
         p.scale.setScalar(0.5 + k * 1.6); p.material.opacity = lightK * 0.35 * (1 - k);
       }
       if (flagMesh && flagBase) {   // bayrak dalgası: gönderde sabit, uca doğru büyüyen dalga

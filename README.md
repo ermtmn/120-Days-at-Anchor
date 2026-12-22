@@ -7,7 +7,14 @@ Azaleasan mobil oyunu. Haciz konmuş 3.000 tonluk bir koster gemisi, Port Azalea
 - Yalnızca mobil, yalnızca dikey ekran. Web sürümü yayınlanmayacak; tarayıcı yalnızca geliştirme sırasında hızlı deneme için.
 - İlk etap yalnızca iOS (iPhone). Android şimdilik yok.
 
-## Durum: 0.29.0 — koridor, oda kamerası, görevler ve kumanya
+## Durum: 0.29.1 — baca, logo, can salları, sürpriz hediyeler
+
+- Baca gerçekçi: oval ve daralan, kıça yatık gövde (Lathe), taban eteği, kaynak dikişleri, siyah tepe bandı, çember ve ızgara, yağmur şapkalı iki egzoz + jeneratör egzozu, kıç yüzde basamaklar, düdük.
+- Bacada Azaleasan logosu: Catch & Capital'deki logodan vektör olarak yeniden çizildi (`www/img/azaleasan_logo.svg`), beyaz daire üstünde iki yanda.
+- Can salları: beyaz kapsül, birleşim bandı ve kaburgalar, turuncu kayışlar, eğik çelik beşik, hidrostatik bırakma aparatı, boza halatı, "LIFERAFT 6P" etiketi.
+- Bölüm hediyelerinin içeriği gizli ("Sürpriz"); açınca ne çıktığı gösterilir.
+
+## 0.29.0 — koridor, oda kamerası, görevler ve kumanya
 
 - Odalarda birinci şahıs bakış: kamera odanın içinde; tek parmak 360° bakar, iki parmak sıkıştırınca görüş açısı daralır/genişler, iki parmakla kaydırınca oda içinde yürür; çift dokunuş başa döner. Girişte en geniş açı. Yakın kırpma düzeltildi (near 0.04).
 - Koridor (yeni bölüm): köşkün içi iki kat. Alt kat: salon, makine, kuzine, güverte çıkışı, yukarı merdiven; üst kat: kaptan kamarası, mürettebat kamaraları, duş/WC, köprüüstü merdiveni. Kapı düğmeleri ilgili bölüme götürür.

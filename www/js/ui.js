@@ -12,7 +12,7 @@ import { createScene } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.29.0';
+const VERSION = '0.29.1';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -654,10 +654,10 @@ function rewardText(fx) {
 function giftsHtml() {
   const t = T();
   const chest = d => {
-    const st = E.giftState(S, d), fx = E.GIFTS[d], left = d - S.day;
+    const st = E.giftState(S, d), left = d - S.day;
     return `<div class="gift ${st}"><div class="gico">${icon(st === 'claimed' ? 'check' : 'gift')}</div><b>${t.giftDay(d)}</b>
       <small>${st === 'locked' ? t.giftIn(left) : st === 'claimed' ? t.claimed : t.giftReady}</small>
-      ${st === 'ready' ? `<button class="qbtn" data-gift="${d}">${t.giftOpen}</button>` : `<span class="gfx">${rewardText({ u: fx.u }).replace(/<[^>]+>/g, '')}</span>`}</div>`;
+      ${st === 'ready' ? `<button class="qbtn" data-gift="${d}">${t.giftOpen}</button>` : st === 'claimed' ? '' : `<span class="gfx">${t.surprise}</span>`}</div>`;
   };
   return `<div class="qsec"><h3 class="qh">${t.giftsTitle}<small>${t.giftsHelp}</small></h3><div class="gifts">${E.GIFT_DAYS.map(chest).join('')}</div></div>`;
 }
@@ -722,7 +722,7 @@ function bindTab() {
   app.querySelectorAll('[data-pay]').forEach(b => b.onclick = () => { haptic(); const a = b.dataset.pay;
     if (a === 'buy') doBuy(); else if (a === 'restore') doRestore(); else if (a === 'privacy') M.privacyOptions().then(ok => { if (!ok) toast(T().adPrivNone); });
     else if (a === 'testlock') { M.testLock(); render(); } else if (a === 'testunlock') { M.testUnlock(); render(); } });
-  app.querySelectorAll('[data-gift]').forEach(b => b.onclick = () => { const fx = E.claimGift(S, +b.dataset.gift); if (fx) { E.save(S); haptic('heavy'); Audio.sfx('coin'); Audio.sfx('bell'); render(); toast('🎁 ' + rewardText(fx).replace(/<[^>]+>/g, '')); } });
+  app.querySelectorAll('[data-gift]').forEach(b => b.onclick = () => { const fx = E.claimGift(S, +b.dataset.gift); if (fx) { E.save(S); haptic('heavy'); Audio.sfx('coin'); Audio.sfx('bell'); render(); toast(T().giftGot + ' ' + rewardText(fx).replace(/<[^>]+>/g, '')); } });
   app.querySelectorAll('[data-claim]').forEach(b => b.onclick = () => { const fx = E.claimQuest(S, b.dataset.claim); if (fx) { E.save(S); haptic('medium'); Audio.sfx('coin'); render(); toast('+ ' + rewardText(fx).replace(/<[^>]+>/g, '')); } });
   if (tab !== 'settings') return;
   const ta = $('#tutagain'); if (ta) ta.onclick = () => { prefs.tut = []; prefs.tutOff = false; savePrefs(); haptic(); toast(T().coachReset); };
