@@ -176,6 +176,14 @@ npm run simulate     # denge testi (Node gerekir)
 
 1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
 
+### 0.31.1
+- İş kartında "Acele ettir" kaldırıldı; süre yalnız reklam izleyerek yarıya iner.
+- Kaptan kamarasında kameranın önünü kapatan gardırop köşeye alındı; odalarda kamera duvardan biraz içeride başlar.
+- Köprüüstü: harita masasının perdesi kaldırıldı; duvar, zemin ve tavan diğer odalar gibi eski dokuda, kahverengi tonda.
+- Köşk kapıları ön yüzden alındı, iskele ve sancak yan duvarlarına taşındı (ana güverte ve 1. kat); yürüyüş yolları buna göre.
+- Aşçı Yaşar salonda beyaz önlük ve aşçı şapkasıyla; salondan çıkınca çıkarır.
+- Azarlama: son 2 günde kusuru (kavga, sarhoşluk, kaza) yoksa haksız sayılır; kişi itiraz eder, güveni daha çok düşer, diğerleri de bozulur. Bir haftada 3 haksız azarda ertesi gün Rıza herkes adına konuşur (yeni kart).
+
 ### 0.31.0
 - Dokunma düzeltmesi: işaretler, iş sayaçları ve "Zamanı ilerlet" düğmesi içerik güncellenirken dokunuşu yutuyordu; artık tek basış yeter.
 - Balık tutma: işe dokununca kamera kıç taraftan Levan'ı gösterir, işaret başının üstünde; kova ve olta takımı ambar mezarnasının dışına alındı. Ara ara kamışı küpeşteye dayar, mezarnaya oturup sigara içer, izmariti yere atıp oltaya döner.

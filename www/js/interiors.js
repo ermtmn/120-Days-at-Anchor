@@ -210,7 +210,7 @@ function grime(m, kind, w, d, amt) {
   return m;
 }
 
-function shell(w, d, h, { floor = 0x4a4f52, wall = 0xd9dcd6, ceil = false, floorTex = 'concrete', wallTex = 'paint', dirt = 0.6, back = true, old = false, floorB = null, seed = 1 } = {}) {
+function shell(w, d, h, { floor = 0x4a4f52, wall = 0xd9dcd6, ceil = false, floorTex = 'concrete', wallTex = 'paint', dirt = 0.6, back = true, old = false, floorB = null, seed = 1, ceilColor = null } = {}) {
   const scene = new THREE.Scene();
   scene.background = backdrop();
   const g = new THREE.Group(); scene.add(g);
@@ -228,7 +228,7 @@ function shell(w, d, h, { floor = 0x4a4f52, wall = 0xd9dcd6, ceil = false, floor
   const gF = new THREE.Group(), gC = new THREE.Group(); g.add(gF, gC);
   const wF = wB.clone(); wF.side = THREE.DoubleSide;
   gF.add(box(w, h, 0.08, wF, 0, h / 2, d / 2));
-  gC.add(box(w, 0.08, d, old ? oldCeilMat(w / 2, d / 2, seed + 1) : M(ceil ? 0xbfc3bd : 0x8f948f), 0, h, 0));
+  gC.add(box(w, 0.08, d, old ? (() => { const cm = oldCeilMat(w / 2, d / 2, seed + 1); if (ceilColor != null) cm.color.set(ceilColor); return cm; })() : M(ceil ? 0xbfc3bd : 0x8f948f), 0, h, 0));
   scene.userData.walls = [{ g: gL, axis: 'x', lim: -w / 2, sign: -1 }, { g: gR, axis: 'x', lim: w / 2, sign: 1 }, { g: gB, axis: 'z', lim: -d / 2, sign: -1 },
     { g: gF, axis: 'z', lim: d / 2, sign: 1 }, { g: gC, axis: 'y', lim: h, sign: 1 }];
   scene.userData.box = { w, d, h };
@@ -269,7 +269,7 @@ function rig(target, dist, pitch = 0.32, yawR = 0.28, fitW = 5) { return { targe
 
 // ---------- Köprüüstü ----------
 function bridge() {
-  const W = 6.2, D = 3.2, H = 1.95, R = shell(W, D, H, { floor: 0x5a2416, wall: 0x7a3f22, floorTex: 'wood', wallTex: 'wood', dirt: 0.3, back: false, ceil: true });
+  const W = 6.2, D = 3.2, H = 1.95, R = shell(W, D, H, { floor: 0x5a3a28, wall: 0x9a7556, old: true, seed: 91, ceilColor: 0xb89878, back: false, ceil: true });   // diğer odalar gibi eski doku, kahverengi tonda
   const { scene, g } = R;
   // ön camlar: dışarıda deniz ve gökyüzü
   const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
@@ -303,7 +303,7 @@ function bridge() {
     blackM = M(0x15181b), grey = PT(0x6f767a, 1, 1, { metalness: 0.4, roughness: 0.5 }), cream = M(0xe9e1c8, { roughness: 0.6 });
   // ön perde: 6 büyük yuvarlak köşeli cam
   const holes = []; for (let i = 0; i < 6; i++) holes.push([-W / 2 + 0.6 + i * ((W - 1.2) / 5), 1.38, 0.78, 0.7, 0.14]);
-  const fw = windowWall(W, H, holes, mah); fw.position.set(0, 0, -D / 2 - 0.02); g.add(fw);
+  const fw = windowWall(W, H, holes, oldWallMat('#9a7556', 1 / 2.4, 1 / 1.6, 93)); fw.position.set(0, 0, -D / 2 - 0.02); g.add(fw);
   const vplane = new THREE.Mesh(new THREE.PlaneGeometry(W, 1.0), viewMat('front', view)); vplane.position.set(0, 1.35, -D / 2 - 0.06); g.add(vplane);
   for (const [cx, cy] of holes) {
     const fr = new THREE.Mesh(new THREE.ShapeGeometry(rrect(0.86, 0.78, 0.18)), mahD); fr.position.set(cx, cy, -D / 2 + 0.051); g.add(fr);
@@ -388,8 +388,7 @@ function bridge() {
     g.add(box(0.28, 0.035, 0.2, M(0x5a1f1a), mx - 0.35, 0.95, mz + 0.18));                                // seyir defteri
     pipe(g, V(mx + 0.45, 0.93, mz + 0.3), V(mx + 0.45, 1.3, mz + 0.3), 0.012, brass); g.add(new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.09, 14, 1, true), M(0x2e5d3a)).translateX(mx + 0.3).translateY(1.25).translateZ(mz + 0.2));
     pipe(g, V(mx + 0.45, 1.3, mz + 0.3), V(mx + 0.3, 1.29, mz + 0.2), 0.012, brass);
-    const cur = box(0.02, 1.4, 1.0, texMat('cloth', 0x3a2418, 1, 2, { roughness: 0.95 }), mx + 0.66, H - 0.72, mz); g.add(cur);
-    for (let k = 0; k < 7; k++) g.add(box(0.03, 1.36, 0.02, M(0x24150d), mx + 0.67, H - 0.73, mz - 0.45 + k * 0.15)); }
+  }
   { const fx = W / 2 - 0.7, fz = D / 2 - 0.2;                                                               // flama dolabı
     g.add(box(1.0, 0.9, 0.3, mah, fx, 1.0, fz));
     const fc = [0xc0281e, 0xf2c21b, 0x1f4a8a, 0xffffff, 0x2e8b3e, 0x111111];
@@ -461,8 +460,8 @@ function captain() {
   // --- Gerçekçilik ekleri: gardırop, halı, masa sandalyesi, duvarda gemi tablosu ---
   {
     const oak2 = texMat('ash', 0xc9955a, 1, 2, { roughness: 0.5 }), oakD2 = texMat('ash', 0x9a6a3a, 1, 1);
-    g.add(box(0.78, 1.45, 0.48, oak2, 0.55, 0.725, D / 2 - 0.28), box(0.01, 1.3, 0.01, M(0x6a4a2a), 0.55, 0.75, D / 2 - 0.52));
-    for (const x of [0.5, 0.6]) g.add(box(0.02, 0.12, 0.03, M(0xc9b36b, { metalness: 0.9 }), x, 0.8, D / 2 - 0.53));
+    g.add(box(0.78, 1.45, 0.48, oak2, W / 2 - 0.45, 0.725, D / 2 - 0.28), box(0.01, 1.3, 0.01, M(0x6a4a2a), W / 2 - 0.45, 0.75, D / 2 - 0.52));   // köşede (kameranın önünü kapatmasın)
+    for (const x of [-0.05, 0.05]) g.add(box(0.02, 0.12, 0.03, M(0xc9b36b, { metalness: 0.9 }), W / 2 - 0.45 + x, 0.8, D / 2 - 0.53));
     const rug = box(1.3, 0.008, 0.85, texMat('cloth', 0x8a2a24, 3, 2, { roughness: 1 }), 0.2, 0.005, 0.25); g.add(rug);
     g.add(box(1.36, 0.009, 0.91, texMat('cloth', 0xd9c79a, 3, 2), 0.2, 0.003, 0.25));
     const chair = new THREE.Group(); chair.position.set(1.12, 0, -0.38); chair.rotation.y = Math.PI; g.add(chair);

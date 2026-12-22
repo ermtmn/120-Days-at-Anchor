@@ -202,6 +202,11 @@ export function mood(p) {
   const v = p.morale * 0.5 + p.trust * 0.5;
   return p.health < 35 ? 'sick' : v >= 65 ? 'hopeful' : v >= 45 ? 'tired' : v >= 28 ? 'tense' : 'angry';
 }
+// Kusur kaydı: azarın haklı olup olmadığı buna bakar (son 2 gün içinde kavga, sarhoşluk, kazayla biten acele iş, işini yapmama)
+const FAULT_CARDS = { n_fight: ['levan', 'deniz'], c_drunk: ['riza'] };
+export function markFault(s, id, why) { if (!CREW.includes(id)) return; s.faults = s.faults || {}; s.faults[id] = { d: s.day, why }; }
+export function faultOf(s, id) { const f = s.faults?.[id]; return f && s.day - f.d <= 2 ? f : null; }
+const unfairCount = s => (s.unfair || []).filter(d => s.day - d <= 7).length;
 export function talkPreview(s, id, topic) {
   const p = s.crew[id], promises = (s.promises || {})[id] || 0;
   switch (topic) {
@@ -209,7 +214,11 @@ export function talkPreview(s, id, topic) {
     case 'family': return p.trust >= 40 ? { t: { [id]: 4 }, mo: { [id]: 2 } } : { t: { [id]: 1 } };
     case 'promise': return promises >= 2 ? { t: { [id]: -3 }, mo: { [id]: -2 } } : { t: { [id]: 6 - promises * 2 } };
     case 'share': return { f: -1.5, mo: { [id]: 5 }, hp: { [id]: 4 } };
-    case 'scold': return p.trust >= 50 ? { mo: { [id]: -2 }, m: 2 } : { t: { [id]: -5 }, mo: { [id]: -4 } };
+    case 'scold': {
+      // haklı azar: kabul eder, düzen toparlanır (güveni düşükse yine de kırılır). Haksız azar: itiraz eder, güven düşer, diğerleri de görür
+      if (faultOf(s, id)) return p.trust >= 35 ? { mo: { [id]: -2 }, t: { [id]: 1 }, m: 2 } : { mo: { [id]: -3 }, t: { [id]: -2 }, m: 1 };
+      return { t: { [id]: -7 - unfairCount(s) * 2 }, mo: { [id]: -5 }, m: -1 };
+    }
   }
   return {};
 }
@@ -217,20 +226,29 @@ export function talk(s, id, topic) {
   if (canTalk(s, id) !== 'ok' || !TALK_TOPICS.includes(topic)) return null;
   if (topic === 'share' && s.res.f < 2) return null;
   const p = s.crew[id], before = mood(p), fx = talkPreview(s, id, topic);
-  const warm = topic === 'family' ? p.trust >= 40 : topic === 'promise' ? ((s.promises || {})[id] || 0) < 2 : topic === 'scold' ? p.trust >= 50 : true;
+  const fair = topic === 'scold' ? !!faultOf(s, id) : true;
+  const warm = topic === 'family' ? p.trust >= 40 : topic === 'promise' ? ((s.promises || {})[id] || 0) < 2 : topic === 'scold' ? fair && p.trust >= 35 : true;
   applyFx(s, fx);
   if (topic === 'promise') { s.promises = s.promises || {}; s.promises[id] = (s.promises[id] || 0) + 1; }
   // Hafıza: ne konuşulduysa hatırlanır. "Nasılsın?" sorulunca önce aklındakini söyler.
   let mem = null;
   if (topic === 'ask') { mem = SO.salient(s, id); SO.markSaid(s, id, mem); }
-  if (topic === 'scold') { SO.remember(s, id, 'scold'); for (const o of SO.friendsOf(s, id)) s.crew[o].trust = clamp(s.crew[o].trust - 1); }
+  if (topic === 'scold') {
+    SO.remember(s, id, 'scold');
+    if (fair) { s.faults[id] = null; for (const o of SO.friendsOf(s, id)) s.crew[o].trust = clamp(s.crew[o].trust - 1); }
+    else {   // haksız: herkes duydu; dostları daha çok bozulur. Bir haftada üçüncü haksız azarda mürettebat topluca itiraz eder
+      s.unfair = [...(s.unfair || []).filter(d => s.day - d <= 7), s.day]; var unfairN = s.unfair.length;
+      for (const o of onboard(s)) if (o !== id) s.crew[o].trust = clamp(s.crew[o].trust - (SO.friendsOf(s, id).includes(o) ? 3 : 1));
+      if (s.unfair.length >= 3 && !s.events.includes('c_protest') && !s.chains.some(c => c.id === 'c_protest')) { s.chains.push({ id: 'c_protest', day: s.day + 1 }); s.unfair = []; }
+    }
+  }
   if (topic === 'share') SO.remember(s, id, 'share');
   if (topic === 'promise') SO.remember(s, id, 'promise');
   if (topic === 'family' && warm) SO.remember(s, id, 'listened');
   s.talks = s.talks || {}; s.talks[id] = s.day;
   qbump(s, 'talk');
   s.log.push({ day: s.day, talk: id, topic });
-  return { fx, warm, mood: before, mem };
+  return { fx, warm, mood: before, mem, fair, unfairN };
 }
 
 // Eski kayıtları yeni alanlarla tamamla
@@ -421,6 +439,8 @@ function pairFx(s, kind) {
 // Jurnal için: kararın mürettebatın toplam güveninde ve moralinde bıraktığı iz
 const crewSum = s => onboard(s).reduce((a, id) => a + s.crew[id].trust + s.crew[id].morale * 0.5, 0);
 function noteDecision(s, id, side, before) {
+  for (const w of FAULT_CARDS[id] || []) markFault(s, w, id);
+  if (id === 'n_feud' && s.pair) { markFault(s, s.pair.a, 'feud'); markFault(s, s.pair.b, 'feud'); }
   const d = crewSum(s) - before; s.stats = s.stats || {};
   if (!s.stats.hardest || d < s.stats.hardest.d) s.stats.hardest = { id, side, d: Math.round(d), day: s.day, pair: s.pair ? { ...s.pair } : undefined };
   if (!s.stats.best || d > s.stats.best.d) s.stats.best = { id, side, d: Math.round(d), day: s.day, pair: s.pair ? { ...s.pair } : undefined };
@@ -478,7 +498,7 @@ export function rush(s, id, now = Date.now()) {
   const j = s.jobs.find(x => x.id === id); if (!j || j.rushed) return null;
   j.end = now + remaining(j, now) / 2; j.rushed = true;
   const accident = rng(s) < 0.3;
-  if (accident) applyFx(s, { hp: { [JOBS[id].who]: -15 }, m: -3 }, now);
+  if (accident) { applyFx(s, { hp: { [JOBS[id].who]: -15 }, m: -3 }, now); markFault(s, JOBS[id].who, 'accident'); }
   return { accident };
 }
 // Ödüllü reklam karşılığı hızlandırma: risksiz, iş başına bir kez

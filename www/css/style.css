@@ -501,3 +501,9 @@ details.credits { color: var(--mute); font-size: 12px; padding: 4px 6px 10px; } 
 
 /* dokunuş her zaman düğmenin kendisine gelsin (içerik güncellenirken dokunuş kaybolmasın) */
 #endday *, .mk *, .tmr *, .cta *, .locbar button * { pointer-events: none; }
+.sh .acts.one { grid-template-columns: 1fr; }
+.sh .acts .adbtn { display: flex; align-items: center; gap: 12px; justify-content: center; background: linear-gradient(#e9b949,#c9952c); color: #1b1408; border-color: #f3d27a; }
+.sh .acts .adbtn svg { width: 26px; height: 26px; }
+.sh .acts .adbtn small { color: #3b2a0c; }
+.sh .acts .adbtn[disabled] { opacity: .45; }
+.topic.unfair small { color: #e7a08f; }

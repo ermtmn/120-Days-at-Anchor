@@ -12,7 +12,7 @@ import { createScene } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.31.0';
+const VERSION = '0.31.1';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -470,9 +470,7 @@ function jobSheet(id) {
   let foot;
   if (run) {
     foot = `<div class="timer" id="jobtimer">${fmt(E.remaining(run, now()))}</div>
-      <div class="acts">
-        <button data-act="rush" ${run.rushed ? 'disabled' : ''}><b>${t.rush[0]}</b><small>${t.rush[1]}</small></button>
-        <button data-act="boost" ${run.boosted ? 'disabled' : ''}><b>${t.boost[0]}</b><small>${t.boost[1]}</small></button></div>`;
+      <div class="acts one"><button data-act="boost" class="adbtn" ${run.boosted ? 'disabled' : ''}>${icon('play')}<span><b>${t.boost[0]}</b><small>${t.boost[1]}</small></span></button></div>`;
   } else if (st === 'ready') foot = `<button class="cta" data-act="start">${t.start2} · ${fmtDur(def.dur)}</button>`;
   else foot = `<p class="muted">${t.state[st] || ''}</p>`;
   return `<div class="sh"><div class="shh">${icon(def.icon)}<b>${name}</b><button class="x" data-act="close" aria-label="${t.close}">×</button></div>
@@ -586,7 +584,7 @@ function crewView() {
     const need = p.health < 40 ? 'health' : p.trust < 40 ? 'trust' : p.morale < 40 ? 'morale' : 'none';
     const can = E.canTalk(S, id), open = crewOpen === id;
     const res = talkRes && talkRes.id === id ? talkRes : null;
-    const reply = res ? (res.mem ? memLine({ ...res.mem, ago: S.day - res.mem.d }) : t.replies[id][res.topic][res.warm && (res.topic !== 'ask' || ['hopeful', 'tired'].includes(res.mood)) ? 0 : 1]) : '';
+    const reply = res ? (res.mem ? memLine({ ...res.mem, ago: S.day - res.mem.d }) : res.topic === 'scold' && res.fair === false ? t.scoldUnfair[id][Math.min(1, Math.max(0, (res.unfairN || 1) - 1))] : t.replies[id][res.topic][res.warm && (res.topic !== 'ask' || ['hopeful', 'tired'].includes(res.mood)) ? 0 : 1]) : '';
     const names = l => l.length ? l.map(o => t.crew[o][0]).join(', ') : '';
     const good = E.CREW.filter(o => o !== id && S.crew[o].onboard && SO.rel(S, id, o) >= SO.FRIEND);
     const bad = E.CREW.filter(o => o !== id && S.crew[o].onboard && SO.rel(S, id, o) <= -15);
@@ -595,7 +593,8 @@ function crewView() {
     const memHtml = mems.length ? `<div class="mems"><h4>${t.memTitle}</h4>${mems.map(m => { const v = t.memShort[m.k], o = m.o && t.crew[m.o] ? t.crew[m.o][0] : ''; return `<p class="${SO.isBad(m) ? 'bad' : 'good'}"><span>${t.agoTxt(S.day - m.d)}</span>${esc(typeof v === 'function' ? v(o) : v)}</p>`; }).join('')}</div>` : '';
     const topics = talkOpen === id ? `<div class="topics">${E.TALK_TOPICS.map(tp => {
         const fx = E.talkPreview(S, id, tp), dis = tp === 'share' && S.res.f < 2;
-        return `<button class="topic" data-topic="${tp}" data-who="${id}" ${dis ? 'disabled' : ''}><b>${t.topics[tp][0]}</b><small>${t.topics[tp][1]}</small><span class="fxs">${fxChips(fx)}</span></button>`;
+        const f = tp === 'scold' ? E.faultOf(S, id) : null, sub = tp === 'scold' ? (f ? t.scoldHasWhy(t.scoldWhy[f.why] || '') : t.scoldNoWhy) : t.topics[tp][1];
+        return `<button class="topic${tp === 'scold' && !f ? ' unfair' : ''}" data-topic="${tp}" data-who="${id}" ${dis ? 'disabled' : ''}><b>${t.topics[tp][0]}</b><small>${sub}</small><span class="fxs">${fxChips(fx)}</span></button>`;
       }).join('')}</div>` : '';
     const talkBtn = can === 'ok' ? `<button class="talkb" data-talk="${id}">${icon('chat')}${t.talkBtn}</button>`
       : `<span class="talkd">${can === 'talked' ? t.talkDone : t.talkNight}</span>`;

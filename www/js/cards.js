@@ -286,6 +286,16 @@ export const CARDS = [
     right: { label: { tr: '"Bu da bir oyun, bekleyin"', en: '"This is a ploy, wait"' }, fx: { t: { all: -8 } } }
   },
   {
+    // haksız azarlar birikince: mürettebat adına Rıza konuşur
+    id: 'c_protest', speaker: 'riza', chainOnly: true,
+    text: {
+      tr: 'Rıza herkes adına öne çıktı: "Kaptan, bu hafta sebepsiz yere hepimize bağırdın. Kimse yan gelip yatmıyor. Böyle giderse adamlar sana değil, birbirine bakar."',
+      en: 'Rıza steps forward for everyone: "Captain, this week you shouted at all of us for nothing. Nobody is slacking. Keep this up and the men will look to each other, not to you."'
+    },
+    left: { label: { tr: 'Haklısın, özür dilerim', en: 'You\'re right, I\'m sorry' }, fx: { t: { all: 5 }, m: 4 } },
+    right: { label: { tr: '"Bu gemide kaptan benim"', en: '"I am the captain on this ship"' }, fx: { t: { all: -6 }, m: -5 } }
+  },
+  {
     id: 'c_drunk', speaker: 'riza', chainOnly: true,
     text: {
       tr: 'Rıza sarhoşken makine dairesinde düştü. Elini yaktı.',

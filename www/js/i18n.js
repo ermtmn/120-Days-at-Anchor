@@ -140,6 +140,15 @@ export const STR = {
       levan: 'Gürcü gemici. Batum\'da annesine para gönderiyor. Az konuşur, çok çalışır; iyi balık tutar.',
       deniz: '2. Zabit. Seyir ve haberleşme ondan sorulur; telsizi ve telefonu elinden düşmez, dışarıya haber ulaştırmaya çalışır. Zabit olarak ilk gemisi.'
     },
+    scoldUnfair: {
+      riza: ['"Ne yaptım ki? Motor çalışıyor, ben çalışıyorum. Sebebini söyle kaptan, yoksa bağırma."', '"Otuz yıldır denizdeyim. Sebepsiz bağıran kaptanın gemisi batar, bunu bil."'],
+      hamdi: ['"Hayırdır kaptan? Bütün gün güvertede ter döktüm. Kime kızgınsan ona bağır."', '"Yine mi? Bu sefer susmam. Adamlara sor bakalım ne düşünüyorlar."'],
+      yasar: ['"Ben ne yaptım kaptan? Yemek zamanında, mutfak temiz... Gönlün bir şeye kırgın, bana çıkıyor."', '"Kaptan, kazanda ne varsa onu pişiriyorum. Bağırınca tencere dolmuyor."'],
+      levan: ['"Anlamadım kaptan. Ne yanlış yaptım? Söylerseniz düzeltirim."', '"Bağırıyorsunuz ama neden, kimse bilmiyor. Ben de bilmiyorum."'],
+      deniz: ['"Kaptan, saygısızlık etmek istemem ama bunu hak edecek bir şey yapmadım. Seyir defteri ortada."', '"Kayıtlara bakın. Ortada bir hata yok. Bu bağırma kime yarıyor?"']
+    },
+    scoldWhy: { n_fight: 'gece kavga etti', c_drunk: 'nöbette içti', feud: 'kavgaya karıştı', accident: 'acele edip kaza yaptı' },
+    scoldHasWhy: w => 'Sebep var: ' + w, scoldNoWhy: 'Ortada bir sebep yok: haksız bulur, itiraz eder',
     replies: {
       riza: {
         ask: ['"Dizlerim ağrıyor ama motor çalıştıkça ben de çalışırım, kaptan."', '"Nasıl olayım? Makineyi değil, bizi unuttular."'],
@@ -199,7 +208,7 @@ export const STR = {
     },
     jobDone: { clean: 'Ambar temizlendi. Herkes biraz daha iyi.', gen: 'Jeneratör çalıştı, ışıklar yandı.', fish: 'Levan balıkla döndü.', rain: 'Variller doldu.', maint: 'Rıza makineyi elden geçirdi.', water: 'Tatlı su tankı biraz doldu.', paint: 'Hamdi küpeşteyi boyadı.', cook: 'Yaşar\'ın yemeği hazır.', bread: 'Gemi taze ekmek kokuyor.', net: 'Oltalar ve ağ onarıldı.', radio: 'Deniz telsiz nöbetini bitirdi.', watch: 'Vardiya sorunsuz geçti.' },
     duration: 'Süre', who: 'Kim', start2: 'Başlat', remainingL: 'Kalan', close: 'Kapat',
-    rush: ['Acele ettir', 'Süre yarıya iner, kaza riski var'], boost: ['Reklam izle', 'Süre risksiz yarıya iner'],
+    rush: ['Acele ettir', 'Süre yarıya iner, kaza riski var'], boost: ['Reklam izle', 'Kalan süre yarıya iner'],
     state: { busy: 'Şu an başka bir işte', doneToday: 'Bugün yapıldı', unavailable: 'Şu an gerekmiyor', nocrew: 'Gemide değil', night: 'Gece yapılmaz' },
     accident: n => `${n} acele ederken yaralandı.`,
     endDay: 'Günü bitir', eventsWaiting: n => `${n} olay bekliyor`, ok: 'Tamam',
@@ -346,6 +355,15 @@ export const STR = {
       levan: 'Georgian seaman. Sends money to his mother in Batumi. Says little, works hard, catches fish well.',
       deniz: 'Second officer. In charge of navigation and communications; never far from the radio and his phone, trying to get word out. His first ship as an officer.'
     },
+    scoldUnfair: {
+      riza: ['"What did I do? The engine runs, I work. Tell me why, captain, or don\'t shout."', '"Thirty years at sea. A captain who shouts for nothing sinks his own ship. Know that."'],
+      hamdi: ['"What\'s this, captain? I sweated on deck all day. Shout at whoever you\'re angry with."', '"Again? This time I won\'t keep quiet. Ask the men what they think."'],
+      yasar: ['"What did I do, captain? Meals on time, galley clean... something\'s eating you and you take it out on me."', '"I cook what\'s in the pot, captain. Shouting doesn\'t fill it."'],
+      levan: ['"I don\'t understand, captain. What did I do wrong? Tell me and I\'ll fix it."', '"You shout, but nobody knows why. I don\'t either."'],
+      deniz: ['"Captain, I don\'t mean disrespect, but I did nothing to deserve this. The logbook is right there."', '"Check the records. There\'s no mistake. Who does this shouting help?"']
+    },
+    scoldWhy: { n_fight: 'got into a fight last night', c_drunk: 'drank on watch', feud: 'was in a fight', accident: 'rushed and had an accident' },
+    scoldHasWhy: w => 'There is a reason: ' + w, scoldNoWhy: 'No reason at all: he\'ll find it unfair and push back',
     replies: {
       riza: {
         ask: ['"My knees ache, but as long as the engine runs, so do I, captain."', '"How should I be? They forgot us, not the engine."'],
@@ -405,7 +423,7 @@ export const STR = {
     },
     jobDone: { clean: 'The hold is clean. Everyone feels a little better.', gen: 'The generator is running, the lights are on.', fish: 'Levan is back with fish.', rain: 'The barrels are full.', maint: 'Rıza has overhauled the engine.', water: 'The fresh-water tank is a little fuller.', paint: 'Hamdi has painted the rail.', cook: 'Yaşar\'s meal is ready.', bread: 'The ship smells of fresh bread.', net: 'Lines and net are mended.', radio: 'Deniz has finished the radio watch.', watch: 'The watch passed without trouble.' },
     duration: 'Time', who: 'Who', start2: 'Start', remainingL: 'Left', close: 'Close',
-    rush: ['Rush it', 'Halves the time, risk of injury'], boost: ['Watch an ad', 'Halves the time, no risk'],
+    rush: ['Rush it', 'Halves the time, risk of injury'], boost: ['Watch an ad', 'Halves the remaining time'],
     state: { busy: 'Busy with another job', doneToday: 'Done today', unavailable: 'Not needed now', nocrew: 'Not aboard', night: 'Not at night' },
     accident: n => `${n} got hurt while rushing.`,
     endDay: 'End the day', eventsWaiting: n => `${n} events waiting`, ok: 'OK',
