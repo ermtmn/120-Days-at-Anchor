@@ -11,7 +11,7 @@ import { createScene, diagRead, diagClear } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.27.0';
+const VERSION = '0.27.1';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -215,6 +215,7 @@ function build() {
   try { window.__dbg = { scene, get S() { return S; } }; } catch (e) {}
   built = true;
   $('#endday').onclick = () => {
+    if (S.phase === 'night') { haptic('medium'); Audio.sfx('bell'); undoSnap = null; E.sleep(S); render(); return; }
     if (!E.canEndDay(S)) {
       // Bekleyen ilk olayın bölümüne git ve kartı aç
       haptic(); const id = S.events[0]; goLoc(eventLoc(CARD_BY_ID[id])); sheet = { type: 'event', id }; renderSheet(); return;
@@ -341,7 +342,7 @@ function renderSheet() {
   // Evre değişince ilgili bölüme geç: akşam salon, gece kamaralar, sabah güverte
   if (S.phase !== lastPhase) { lastPhase = S.phase; goLoc({ evening: 'mess', night: 'deck', day: 'deck' }[S.phase] || 'deck'); }
   if (S.phase === 'evening') html = eveningSheet();
-  else if (S.phase === 'night') html = cardSheet(CARD_BY_ID[S.nightCard], true);
+  else if (S.phase === 'night') html = S.nightCard ? cardSheet(CARD_BY_ID[S.nightCard], true) : '';
   else if (!S.report.seen) html = reportSheet();
   else if (sheet?.type === 'event' && S.events.includes(sheet.id)) html = cardSheet(CARD_BY_ID[sheet.id], false);
   else if (sheet?.type === 'job') html = jobSheet(sheet.id);
@@ -352,9 +353,10 @@ function renderSheet() {
   setTimeout(coachCheck, 60);
   // Günü bitir butonu
   const ed = $('#endday');
-  const show = S.phase === 'day' && !html;
+  const show = (S.phase === 'day' || (S.phase === 'night' && !S.nightCard)) && !html;
   ed.style.display = show ? '' : 'none';
-  if (show) {
+  if (show && S.phase === 'night') { ed.className = 'endday night'; ed.innerHTML = `${icon('sun')}${t.sleepBtn}`; }
+  else if (show) {
     const n = S.events.length;
     ed.className = 'endday' + (n ? ' wait' : '');
     ed.innerHTML = n ? `<b class="exc">!</b>${t.eventsWaiting(n)}` : `${icon('moon')}${t.endDay}`;

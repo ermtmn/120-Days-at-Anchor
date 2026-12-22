@@ -932,7 +932,7 @@ export function createScene(canvas) {
 
   // ---------- Bölümler: güverte (dış sahne) + gemi içi odalar ----------
   const deckLoc = {
-    scene, root: ship, cam: { target, dist: 30, yaw: Math.PI + 0.55, pitch: 0.24, yawR: null, pitchR: [0.03, 1.45] },
+    scene, root: ship, cam: { target, dist: 30, yaw: Math.PI + 0.55, pitch: 0.24, yawR: null, pitchR: [-1.0, 1.45] },
     idle: IDLE, work: WORK, spots: SPOTS
   };
   const LOC = { deck: deckLoc };
@@ -991,7 +991,13 @@ export function createScene(canvas) {
       if (loc === 'deck') return { loc, pos: WORK[{ fish: 'stern', rain: 'hatch' }[job]], face: JOB_FACE[job], mode: 'job' };
       const L = LOC[loc]; return { loc, pos: L.work[job], face: L.workFace?.[job] ?? Math.PI, mode: 'job' };
     }
-    if (s.phase === 'night' && LOC.cabins) return { loc: 'cabins', pos: LOC.cabins.beds[id], face: 0, mode: 'sleep' };
+    // Gece: biri güvertede nöbette (her gece sırayla), ikisi salonda çay başında, diğerleri kamarada uyur
+    if (s.phase === 'night') {
+      const on = CREW_ORDER.filter(x => s.crew[x]?.onboard), k = on.indexOf(id), n = on.length || 1, w = s.day % n;
+      if (k === w) return { loc: 'deck', pos: new THREE.Vector3(-2.65, DECK, -9.5), face: Math.PI, mode: 'idle' };
+      if (LOC.mess && (k === (w + 1) % n || k === (w + 2) % n)) return { loc: 'mess', pos: LOC.mess.seats[id], face: LOC.mess.seats[id].z > 0 ? Math.PI : 0, mode: 'sit' };
+      if (LOC.cabins) return { loc: 'cabins', pos: LOC.cabins.beds[id], face: 0, mode: 'sleep' };
+    }
     if (s.phase === 'evening' && LOC.mess) return { loc: 'mess', pos: LOC.mess.seats[id], face: LOC.mess.seats[id].z > 0 ? Math.PI : 0, mode: 'sit' };
     const w = crew[id]?.userData.wander;
     if (w && s.phase === 'day') return { loc: w.loc, pos: w.pos, face: w.face, mode: 'idle' };
@@ -1114,6 +1120,8 @@ export function createScene(canvas) {
     camera.fov = k === 'deck' ? 38 : 46; camera.updateProjectionMatrix();
   }
 
+  const _lk = new THREE.Vector3();
+  const CREW_ORDER = ['riza', 'hamdi', 'yasar', 'levan', 'deniz'];
   const clock = { last: performance.now() / 1000, elapsedTime: 0, getDelta() { const n = performance.now() / 1000, d = n - this.last; this.last = n; this.elapsedTime += d; return d; } };
   let running = true, raf = 0;
   function frame() {
@@ -1132,9 +1140,11 @@ export function createScene(canvas) {
       cam.target.lerp(cam.gTarget, k);
     }
     const d = (cam.distNow || cam.dist) * zoomOf(cam);
-    const cx = Math.sin(cam.yaw) * Math.cos(cam.pitch), cy = Math.sin(cam.pitch), cz = Math.cos(cam.yaw) * Math.cos(cam.pitch);
+    // Güvertede gökyüzüne bakış: eğim alt sınırın altına inince kamera yükseklikte kalır, bakış yukarı kalkar
+    const P0 = 0.04, pc = Math.max(P0, cam.pitch), look = Math.min(1.25, Math.max(0, P0 - cam.pitch) * 1.25);
+    const cx = Math.sin(cam.yaw) * Math.cos(pc), cy = Math.sin(pc), cz = Math.cos(cam.yaw) * Math.cos(pc);
     camera.position.set(cam.target.x + cx * d, cam.target.y + cy * d, cam.target.z + cz * d);
-    camera.lookAt(cam.target);
+    if (look > 0) { _lk.copy(cam.target); _lk.y += Math.tan(look) * d * Math.cos(pc); camera.lookAt(_lk); } else camera.lookAt(cam.target);
     lightK += ((lightsOn ? 1 : 0) - lightK) * Math.min(1, dt * 2.5);
     if (active !== 'deck') {   // oda ışığı: lambalar (lightK) + pencereden gün ışığı (gece azalır)
       const day = mood === 'night' ? 0.15 : mood === 'dusk' ? 0.55 : 1, on = lightK;

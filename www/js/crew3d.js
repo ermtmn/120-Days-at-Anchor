@@ -8,6 +8,9 @@ import { clone as cloneSkinned } from '../vendor/addons/SkeletonUtils.js';
 const BASE = 'models/crew/';
 // İş tulumlarının rengi (rol rengi); Yaşar sivil kıyafetli
 const TINT = { riza: '#2f4f7a', hamdi: '#c8642b', levan: '#d9a520', deniz: '#4f7f3a', yasar: null };
+// Saç ve kaş rengi (portrelere göre). Doku gri tonlu iplik deseni; renk onunla çarpılır.
+const HAIR = { riza: '#8b847c', hamdi: '#3b2f27', yasar: '#9a948d', levan: '#1f1a17', deniz: '#33251b' };
+function hairMat(m, hex, k) { const x = m.clone(); x.color = new THREE.Color(hex).multiplyScalar(k); return x; }
 export const CREW_HEIGHT = 1.2; // sahne birimi (gemi ölçeğine göre okunur boy)
 
 let assetsP = null;
@@ -18,7 +21,8 @@ function loadAssets(ids) {
   const anim = fetch(BASE + 'anims.json').then(r => r.json()).then(A => {
     const dec = b64 => { const b = atob(b64), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Int16Array(u.buffer); };
     const clips = {};
-    for (const [k, c] of Object.entries(A.clips)) clips[k] = { n: c.n, fps: c.fps, loop: c.loop, inplace: c.inplace, q: dec(c.q), p: dec(c.p) };
+    // 'tea' (oturup çay içme) kaydında kalça yatayda 1,6 m kayıyor: yerinde oynat (yoksa karakter bankın yanında havada oturur)
+    for (const [k, c] of Object.entries(A.clips)) clips[k] = { n: c.n, fps: c.fps, loop: c.loop, inplace: c.inplace || k === 'tea', q: dec(c.q), p: dec(c.p) };
     return { bones: A.bones, clips };
   });
   assetsP = Promise.all([Promise.all(ids.map(one)), anim]).then(([list, anim]) => ({ scenes: Object.fromEntries(list), anim }));
@@ -51,7 +55,7 @@ function buildPerson(id, src, anim) {
     if (o.isMesh) {
       o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true;
       const mats = Array.isArray(o.material) ? o.material : [o.material];
-      const out = mats.map(m => (m.name === 'work' && TINT[id]) ? workMat(m, TINT[id]) : m);
+      const out = mats.map(m => (m.name === 'work' && TINT[id]) ? workMat(m, TINT[id]) : m.name === 'hair' ? hairMat(m, HAIR[id], 1.45) : m.name === 'brow' ? hairMat(m, HAIR[id], 1.15) : m);
       o.material = Array.isArray(o.material) ? out : out[0];
     }
   });

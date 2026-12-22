@@ -54,7 +54,7 @@ function play(seed, good) {
       const mode = good ? (E.foodDays(s) < 4 ? 'half' : 'equal') : ['equal', 'half', 'workers'][Math.floor(Math.random() * 3)];
       E.evening(s, mode);
       for (const q of [...s.quests.daily, ...s.quests.weekly]) E.claimQuest(s, q.id);
-    } else if (s.phase === 'night') E.chooseNight(s, good ? best(s, (x, side) => E.chooseNight(x, side)) : coin());
+    } else if (s.phase === 'night') { if (s.nightCard) E.chooseNight(s, good ? best(s, (x, side) => E.chooseNight(x, side)) : coin()); E.sleep(s); }
   }
   if (s.phase !== 'end') throw new Error('Oyun bitmedi, döngü hatası');
   return s;

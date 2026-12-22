@@ -464,8 +464,12 @@ export function evening(s, mode) {
   if (s.feud && s.crew[s.feud.a].onboard && s.crew[s.feud.b].onboard) { s.pair = s.feud; s.nightCard = 'n_feud'; s.phase = 'night'; return; }
   if (fac.length === 1 && s.day - (s.lastFaction || -20) >= 8) { s.pair = { a: 'hamdi', b: fac[0] }; s.lastFaction = s.day; s.nightCard = 'n_faction'; s.phase = 'night'; return; }
   const n2 = pick(CARDS.filter(c => eligible(c, s, true)), s);
-  if (n2) { s.nightCard = n2.id; s.phase = 'night'; }
-  else endOfDay(s);
+  // Gece her zaman oynanır: olay olsa da olmasa da gemide dolaşılır; sabahı oyuncu başlatır (sleep)
+  s.nightCard = n2 ? n2.id : null; s.phase = 'night';
+}
+export function sleep(s) {
+  if (s.phase !== 'night' || s.nightCard) return;
+  endOfDay(s);
 }
 
 export function chooseNight(s, side) {
@@ -479,7 +483,6 @@ export function chooseNight(s, side) {
   s.pair = null;
   qbump(s, 'cards');
   s.nightCard = null;
-  endOfDay(s);
 }
 
 function endOfDay(s) {

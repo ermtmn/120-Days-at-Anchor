@@ -59,6 +59,7 @@ export const STR = {
     fullLabel: 'Tam Sürüm', fullHelp: '31–120. günler, reklamsız', fullOwned: 'Açık. Teşekkürler!', adPriv: 'Reklam izinleri', adPrivNone: 'Bölgende ayrı izin formu gerekmiyor', open: 'Aç',
     boatTitle: 'Erzak teknesi', boatText: r => `Günde bir kez: ${r}`, boatUsed: 'Bugün geldi. Yarın yine çağırabilirsin.', boatAd: 'Reklam izle', boatCall: 'Çağır', boatCame: 'Erzak teknesi yanaştı',
     endShare: (p, k) => `Oyuncuların %${p}'i bu sonla bitirdi: ${k}.`, topTitle: 'En uzun dayanan kaptanlar',
+    sleepBtn: 'Sabahı bekle',
     coachSkip: 'Rehberi kapat', coachAgain: 'Rehberi yeniden göster', coachReset: 'Rehber yeni günlerde yeniden gösterilecek',
     coach: {
       look: ['Gemin bu', 'Tek parmakla çevir, iki parmakla yakınlaştır. Geminin her köşesine bakabilirsin.'],
@@ -246,6 +247,7 @@ export const STR = {
     fullLabel: 'Full Version', fullHelp: 'Days 31–120, no ads', fullOwned: 'Unlocked. Thank you!', adPriv: 'Ad privacy', adPrivNone: 'No separate consent form is needed in your region', open: 'Open',
     boatTitle: 'Supply boat', boatText: r => `Once a day: ${r}`, boatUsed: 'It came today. You can call it again tomorrow.', boatAd: 'Watch an ad', boatCall: 'Call', boatCame: 'The supply boat is alongside',
     endShare: (p, k) => `${p}% of players ended like this: ${k}.`, topTitle: 'Longest-serving captains',
+    sleepBtn: 'Wait for morning',
     coachSkip: 'Turn off guide', coachAgain: 'Show the guide again', coachReset: 'The guide will show again',
     coach: {
       look: ['This is your ship', 'Drag with one finger to turn, pinch to zoom. You can look at every corner of her.'],
