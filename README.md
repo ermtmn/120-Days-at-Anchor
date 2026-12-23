@@ -176,6 +176,9 @@ npm run simulate     # denge testi (Node gerekir)
 
 1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
 
+### 0.35.1
+- Sigara görünür oldu: Catch & Capital'deki sigara (beyaz gövde, turuncu filtre, kızaran kor ve kül) sağ elde işaret ve orta parmak arasında; el ağza gidince sigara ileri döner, nefes çekerken kor parlar. Kordan ince duman yükselir, ara ara ağızdan duman üflenir. Sigara içme hareketi yapan herkes (güverte, köprü kanadı, odalar, olta molası) sigarayı taşır.
+
 ### 0.35.0
 - Odalardaki tüm eşyalara ince yüzey dokusu: ahşapta damar, metalde fırça izi, kumaşta dokuma, deride gözenek, boyada hafif pürüz, seramikte çok hafif doku. Malzemenin türü renginden ve yüzeyinden otomatik seçilir (yeni eşyalara da kendiliğinden gelir); dokular hafif kabartmalı, ışığı yakalar. Kendi çizilmiş dokusu olan yüzeyler (duvar panoları, etiketler, harita) olduğu gibi kalır.
 - Kutu biçimli eşyaların kenarları hafifçe yuvarlatıldı. Güverte ve gemi dışı değişmedi; "Basit" grafik ayarında dokular kapalı.

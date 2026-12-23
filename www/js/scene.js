@@ -1762,7 +1762,7 @@ export function createScene(canvas) {
         turnTo(g, u.face, dt * 4);
         const smoking = u.mode === 'idle' && u.wander?.smoke != null && !u.path.length;
         clip = u.fishBreak === 'sit' ? 'sit2' : u.fishBreak === 'stand' ? 'stand' : u.mode === 'job' ? JOB_CLIP[u.job] : u.mode === 'sleep' ? 'lie' : u.mode === 'sit' ? (id === 'yasar' ? 'tea' : 'sit2') : u.wave ? 'wave' : smoking ? 'smoke' : IDLE_CLIP[id];
-        if (smoking && active === 'deck') smokeStep(g, t, dt);
+        if (clip === 'smoke') smokeStep(g);
       }
       if (u.exiting && clock.elapsedTime - (u.exitT || 0) > 40) { u.exiting = false; u.exitDone = true; if (lastState) setState(lastState); }   // takılırsa
       if (u.chef) { const on = u.loc === 'mess'; if (u.chef[0].visible !== on) for (const c of u.chef) c.visible = on; }
@@ -1773,8 +1773,8 @@ export function createScene(canvas) {
       const near = Object.values(crew).some(c => c.visible && c.userData.loc === 'deck' && Math.hypot(c.position.x - d.at.x, c.position.z - d.at.z) < 1.0 && Math.abs(c.position.y - d.at.y) < 1.2);
       d.open += ((near ? 1 : 0) - d.open) * Math.min(1, dt * 4); d.hinge.rotation.y = -d.open * 1.75;
     }
-    if (active === 'deck') smokeFade(dt);
     if (active === 'deck' && props.fish.visible) fishStep(t, dt);
+    cigUpdate(dt);
     if (active === 'deck' && radarSpin) radarSpin.rotation.y += dt * 1.4;
     if (ready || active !== 'deck') { renderer.render(L.scene, camera); if (!firstFrame) { firstFrame = true; try { canvas.dispatchEvent(new Event('sceneready')); } catch (e) {} } }
     if (++frameNo % 30 === 0 && frameNo < 3000) guardShaders(L.scene);
@@ -1814,27 +1814,70 @@ export function createScene(canvas) {
       if (kb) { b.position.x += nx * push * kb; b.position.z += nz * push * kb; if (!walkB) { b.userData.target.x = b.position.x; b.userData.target.z = b.position.z; } }
     }
   }
-  // Sigara: elde küçük beyaz sigara, ağızdan/elden yükselip dağılan duman
-  const smokePuffs = [], puffM = new THREE.MeshBasicMaterial({ color: 0xdfe3e6, transparent: true, opacity: 0, depthWrite: false });
-  for (let i = 0; i < 18; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), puffM.clone()); m.visible = false; m.userData.life = 0; ship.add(m); smokePuffs.push(m); }
+  // Sigara (Catch & Capital'deki sigaradan): beyaz gövde, turuncu filtre, kızaran kor. Sağ elde işaret ve orta
+  // parmak arasında durur; içen kişi elini ağzına götürünce filtre dudağa gelir. Kordan ince duman yükselir,
+  // ara ara ağızdan duman üflenir. Sigara içme hareketi yapan herkes (güverte, köprü kanadı, odalar, olta molası) bunu taşır.
+  const puffTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+    const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const cigGeo = (() => {                                   // birimler oyun ölçüsünde (1 birim ≈ 1,46 m), sigara +Z yönünde
+    const body = new THREE.CylinderGeometry(0.0055, 0.0055, 0.052, 8); body.rotateX(Math.PI / 2); body.translate(0, 0, 0.032);
+    const filt = new THREE.CylinderGeometry(0.0057, 0.0057, 0.016, 8); filt.rotateX(Math.PI / 2); filt.translate(0, 0, -0.002);
+    const ember = new THREE.CylinderGeometry(0.0052, 0.0056, 0.006, 8); ember.rotateX(Math.PI / 2); ember.translate(0, 0, 0.061);
+    const ash = new THREE.CylinderGeometry(0.0053, 0.0055, 0.003, 8); ash.rotateX(Math.PI / 2); ash.translate(0, 0, 0.0655);
+    return { body, filt, ember, ash }; })();
+  const cigMats = { body: new THREE.MeshBasicMaterial({ color: 0xf4f2ec }), filt: new THREE.MeshBasicMaterial({ color: 0xd9893b }),
+    ember: new THREE.MeshBasicMaterial({ color: 0xff5a14, toneMapped: false }), ash: new THREE.MeshBasicMaterial({ color: 0x8c8a86 }) };
   const cigs = {};
-  const _hp = new THREE.Vector3();
-  function smokeStep(g, t, dt) {
-    const u = g.userData, P = u.person; if (!P?.bones?.hand_r) return;
-    if (!cigs[g.uuid]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.08, 6), new THREE.MeshBasicMaterial({ color: 0xf4f1ea })); c.rotation.z = Math.PI / 2; P.bones.hand_r.add(c); c.position.set(0, 0.08, 0.02); cigs[g.uuid] = c; }
-    cigs[g.uuid].visible = true; u.puffT = (u.puffT || 0) - dt;
-    if (u.puffT <= 0) {
-      u.puffT = 0.35 + Math.random() * 0.4;
-      const p = smokePuffs.find(m => !m.visible); if (!p) return;
-      P.bones.hand_r.getWorldPosition(_hp); ship.worldToLocal(_hp);
-      p.position.copy(_hp); p.position.y += 0.08; p.visible = true; p.userData.life = 0; p.scale.setScalar(0.6); p.userData.vx = (Math.random() - 0.5) * 0.12; p.userData.vz = 0.15 + Math.random() * 0.1;
-    }
+  const cA = new THREE.Vector3(), cB = new THREE.Vector3(), cC = new THREE.Vector3(), cD = new THREE.Vector3(), cF = new THREE.Vector3(), cM = new THREE.Matrix4(), cUp = new THREE.Vector3(), cQ = new THREE.Quaternion();
+  function makeCig() {
+    const m = new THREE.Group(); for (const k of ['body', 'filt', 'ember', 'ash']) m.add(new THREE.Mesh(cigGeo[k], cigMats[k]));
+    m.userData.noHit = true; m.visible = false;
+    const puffs = []; for (let i = 0; i < 14; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0xd9dcdf, transparent: true, opacity: 0, depthWrite: false }));
+      sp.visible = false; sp.userData = { life: 9, v: new THREE.Vector3() }; puffs.push(sp); }
+    return { m, puffs, tipT: 0, exT: 2 + Math.random() * 2, mouthK: 0, on: -1 };
   }
-  function smokeFade(dt) {
-    for (const p of smokePuffs) { if (!p.visible) continue; const L = (p.userData.life += dt);
-      p.position.y += dt * 0.32; p.position.x += p.userData.vx * dt; p.position.z += p.userData.vz * dt; p.scale.setScalar(0.6 + L * 1.6);
-      p.material.opacity = Math.max(0, 0.32 * (1 - L / 2.6)); if (L > 2.6) p.visible = false; }
-    for (const [k, c] of Object.entries(cigs)) { const g = Object.values(crew).find(x => x.uuid === k); if (!g || g.userData.wander?.smoke == null || g.userData.mode !== 'idle') c.visible = false; }
+  function smokeStep(g) {                                   // bu karede içiyor işareti; konum kare sonunda (kemikler güncellenince) hesaplanır
+    if (!g.userData.person?.bones?.index_02_r) return;
+    const C = cigs[g.uuid] || (cigs[g.uuid] = makeCig()); C.on = frameNo; C.g = g;
+  }
+  function emit(C, par, pos, vel, size, life, op) {
+    const sp = C.puffs.find(q => q.userData.life >= q.userData.max || !q.visible); if (!sp) return;
+    if (sp.parent !== par) par.add(sp);
+    sp.position.copy(pos); sp.userData.v.copy(vel); sp.userData.life = 0; sp.userData.max = life; sp.userData.s0 = size; sp.userData.op = op; sp.visible = true;
+  }
+  function cigUpdate(dt) {
+    for (const C of Object.values(cigs)) {
+      const g = C.g, on = C.on === frameNo && g && g.visible && g.parent;
+      if (C.m.visible !== !!on) C.m.visible = !!on;
+      if (on) {
+        const par = g.parent; if (C.m.parent !== par) par.add(C.m);
+        const B = g.userData.person.bones; g.updateMatrixWorld(true);
+        B.index_02_r.getWorldPosition(cA); B.middle_02_r.getWorldPosition(cB); B.pinky_01_r.getWorldPosition(cC); B.index_01_r.getWorldPosition(cD);
+        const grip = cA.add(cB).multiplyScalar(0.5);            // işaret ve orta parmağın ortası
+        cF.subVectors(cD, cC).normalize();                       // serçeden işarete: avuç yanı — sigara parmakların arasından dışarı uzanır
+        B.Head.getWorldPosition(cC); const toMouth = cC.distanceTo(grip);
+        C.mouthK += ((toMouth < 0.2 ? 1 : 0) - C.mouthK) * Math.min(1, dt * 6);
+        cUp.set(0, 1, 0); g.getWorldDirection(cB);              // ağızdayken sigara ileri bakar, aşağıdayken hafif sarkar
+        cF.lerp(cB, 0.35 + 0.4 * C.mouthK).addScaledVector(cUp, -0.25 * (1 - C.mouthK)).normalize();
+        cD.copy(grip).add(cF); cM.lookAt(cD, grip, cUp);        // +Z ekseni cF yönüne
+        C.m.quaternion.setFromRotationMatrix(cM); C.m.quaternion.premultiply(par.getWorldQuaternion(cQ).invert());
+        C.m.position.copy(par.worldToLocal(grip.clone())); C.m.scale.setScalar(1 / (par.getWorldScale(cD).x || 1));
+        cigMats.ember.color.setHSL(0.04, 1, 0.45 + 0.12 * C.mouthK + 0.05 * Math.sin(clock.elapsedTime * 9));   // nefes çekince kor parlar
+        // kordan ince duman
+        if ((C.tipT -= dt) <= 0) { C.tipT = 0.18 + Math.random() * 0.12;
+          C.m.updateMatrixWorld(true); cA.set(0, 0, 0.068); C.m.localToWorld(cA);
+          emit(C, par, par.worldToLocal(cA.clone()), cB.set((Math.random() - 0.5) * 0.03, 0.16, (Math.random() - 0.5) * 0.03), 0.025, 2.2, 0.4); }
+        // ağızdan üfleme (elini indirdikten hemen sonra)
+        if ((C.exT -= dt) <= 0 && C.mouthK < 0.5) { C.exT = 3.5 + Math.random() * 2.5;
+          B.Head.getWorldPosition(cA); g.getWorldDirection(cB); cA.addScaledVector(cB, 0.09); cA.y -= 0.06;
+          for (let k = 0; k < 4; k++) emit(C, par, par.worldToLocal(cA.clone()), cC.copy(cB).multiplyScalar(0.22 + k * 0.05).add(cD.set((Math.random() - 0.5) * 0.05, 0.05, (Math.random() - 0.5) * 0.05)), 0.04, 2.4, 0.42); }
+      }
+      for (const sp of C.puffs) { if (!sp.visible) continue; const U = sp.userData; U.life += dt; const k = U.life / U.max;
+        if (k >= 1) { sp.visible = false; continue; }
+        sp.position.addScaledVector(U.v, dt); U.v.multiplyScalar(Math.exp(-dt * 0.9)); U.v.y += dt * 0.05;
+        sp.scale.setScalar(U.s0 + k * 0.28); sp.material.opacity = U.op * (k < 0.1 ? k / 0.1 : 1 - k); }
+    }
   }
   // Olta: kamış Levan'ın sağ elinde, denize doğru kalkık. Misina suya iner; 40–80 sn'de bir balık çeker,
   // kamışı kaldırır, balık misinayla yukarı gelir ve kovaya gider (Catch & Capital oltacı döngüsü).
@@ -1844,9 +1887,9 @@ export function createScene(canvas) {
   function fishBreak(g, t, dt) {
     const u = g.userData, F = props.fishT, B = F.brk; B.t += dt;
     if (B.ph === 'go' && !u.path.length && g.position.distanceTo(SIT_AT) < 0.08) { B.ph = 'sit'; B.t = 0; u.face = -Math.PI / 2; u.fishBreak = 'sit'; g.position.y = DECK + 0.16; }
-    else if (B.ph === 'sit') { g.position.y = DECK + 0.16; smokeStep(g, t, dt); if (B.t > B.dur) { B.ph = 'flick'; B.t = 0; u.fishBreak = 'stand'; g.position.y = DECK; } }
+    else if (B.ph === 'sit') { g.position.y = DECK + 0.16; smokeStep(g); if (B.t > B.dur) { B.ph = 'flick'; B.t = 0; u.fishBreak = 'stand'; g.position.y = DECK; } }
     else if (B.ph === 'flick') {
-      if (B.t > 0.8 && !B.dropped) { B.dropped = true; if (cigs[g.uuid]) cigs[g.uuid].visible = false;
+      if (B.t > 0.8 && !B.dropped) { B.dropped = true; 
         const bt = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.035, 6), new THREE.MeshBasicMaterial({ color: 0xd8c9a8 }));
         g.userData.person.bones.hand_r.getWorldPosition(_hp); ship.worldToLocal(_hp); bt.position.copy(_hp); bt.userData = { vy: 0.4, vx: -0.6, life: 0 }; ship.add(bt); BUTTS.push(bt); }
       if (B.t > 1.6) { B.ph = 'back'; u.fishBreak = null; u.path = []; u.target.copy(WORK.stern); }
