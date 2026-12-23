@@ -536,3 +536,11 @@ details.credits { color: var(--mute); font-size: 12px; padding: 4px 6px 10px; } 
 .intro .ibtns .cta.ghost { flex: 0 0 auto; width: auto; padding: 0 18px; }
 .intro .cta.go { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 18px; box-shadow: 0 6px 18px rgba(224,170,70,.35); }
 .intro .cta.go svg { width: 24px; height: 24px; }
+
+/* sanal joystick (birinci şahıs yürüyüş) */
+.vstick { position: fixed; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; z-index: 30; pointer-events: none;
+  background: radial-gradient(circle, rgba(255,255,255,.10), rgba(255,255,255,.04)); border: 2px solid rgba(255,255,255,.28); }
+.vstick i { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; border-radius: 50%; background: rgba(233,185,73,.85); box-shadow: 0 4px 12px rgba(0,0,0,.35); }
+.walkhint { position: fixed; left: 18px; z-index: 6; pointer-events: none; color: rgba(255,255,255,.75); font-size: 12px; display: flex; align-items: center; gap: 8px; }
+.walkhint b { width: 44px; height: 44px; border-radius: 50%; border: 2px dashed rgba(255,255,255,.4); display: grid; place-items: center; font-size: 18px; }
+.intro .turn.still { background: #6f8796 url(../img/ship_still.jpg) center 38% / cover no-repeat; cursor: default; }

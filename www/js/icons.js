@@ -26,6 +26,8 @@ const P = {
   check: '<path d="M4.5 12.5l5 5 10-11"/>',
   clean: '<path d="M8 3h5l1 4H7l1-4z"/><path d="M7 7h7l1.5 3v10.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1V10L7 7z"/><path d="M17 5l2.5-1M17.5 8h3M17 11l2.5 1"/>',
   play: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/>',
+  walk: '<circle cx="13" cy="4.5" r="2"/><path d="M9 21l2.5-6.5L14 17v4M11.5 14.5L12.5 9l3 3 3 1M12.5 9L9 10.5 7.5 14"/>',
+  map: '<path d="M9 4L3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/>',
   door: '<path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17"/><path d="M3 21h18"/><circle cx="14.5" cy="12" r="0.9" fill="currentColor"/>',
   stairs: '<path d="M3 20h5v-5h5v-5h5V5h3"/>',
   note: '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',

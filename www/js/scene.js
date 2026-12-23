@@ -1538,16 +1538,45 @@ export function createScene(canvas) {
     if (!cam.base) cam.base = { target: cam.target.clone(), pitch: cam.pitch, yaw: cam.yaw };
     if (k !== 'deck') { cam.yaw = cam.yaw0 ?? 0; cam.target.copy(cam.base.target); cam.pitch = cam.base.pitch; cam.zoom = 1; cam.yawFree = Math.PI; cam.pitchR = [0.05, 1.45];
       if (LOC[k].scene?.userData?.box) roomStart(k); }
-    syncGoal(cam); vel.yaw = vel.pitch = 0;
-    camera.fov = k === 'deck' ? 38 : 72; camera.near = k === 'deck' ? 0.5 : 0.04; camera.far = k === 'deck' ? 5000 : 80; camera.updateProjectionMatrix();   // odada yakın duvarlar kırpılmasın
+    else if (deckWalk) deckWalkStart();
+    syncGoal(cam); vel.yaw = vel.pitch = 0; stick = null; stickEl.style.display = 'none';
+    camera.fov = k === 'deck' ? 38 : 72; camera.near = k === 'deck' ? (deckWalk ? 0.05 : 0.5) : 0.04; camera.far = k === 'deck' ? 5000 : 80; camera.updateProjectionMatrix();   // odada yakın duvarlar kırpılmasın
+  }
+  function deckWalkStart() {
+    const c = deckLoc.cam; if (!c.orbit) c.orbit = { yaw: c.yaw, pitch: c.pitch, zoom: c.zoom || 1, pitchR: c.pitchR, target: c.target.clone() };
+    if (!c.eye) { c.eye = fpEyeDefault('deck'); c.gEye = c.eye.clone(); c.yaw = 0.08; c.pitch = 0.04; }
+    c.zoom = c.gZoom = Math.min(1, c.wZoom || 1); c.pitchR = [-0.95, 1.25]; c.yawFree = Math.PI; c.yaw0 = 0;
+  }
+  function setDeckWalk(on) {
+    if (on === deckWalk) return; const c = deckLoc.cam;
+    if (on) { deckWalk = true; deckWalkStart(); }
+    else { deckWalk = false; c.wZoom = c.zoom; const o = c.orbit; if (o) { c.yaw = o.yaw; c.pitch = o.pitch; c.zoom = o.zoom; c.pitchR = o.pitchR; c.target.copy(o.target); } }
+    if (active === 'deck') { syncGoal(c); camera.near = deckWalk ? 0.05 : 0.5; camera.fov = 38; camera.updateProjectionMatrix(); }
   }
 
   // Odalarda birinci şahıs bakış: kamera odanın içinde bir noktada durur; tek parmak etrafa bakar (360°),
   // iki parmak sıkıştırınca görüş açısı daralır/genişler, iki parmakla kaydırınca oda içinde yürür.
   // Girişte en geniş açı (en uzak görünüm): kamera bakış yönünün tersindeki duvarın önünde, yukarıda.
   const FP_FOV = [30, 84];
-  const fpOn = () => active !== 'deck' && !!LOC[active]?.scene?.userData?.box;
+  // Güvertede de kaptanın gözünden yürünür (varsayılan); istenirse "kuşbakışı" yörünge görünümüne geçilir
+  let deckWalk = true;
+  const EYE_H = 1.12;                                   // göz yüksekliği (kişi boyu 1.2)
+  const fpOn = () => active === 'deck' ? deckWalk : !!LOC[active]?.scene?.userData?.box;
+  // Güvertede yürünebilir alan: baş kasarası ile köşk arası, küpeştelerin içi; ambar kapakları ve direk köşkleri engel
+  const DECK_BLOCK = [[-2.45, -11.65, 2.45, -3.8], [-2.45, -0.65, 2.45, 8.55], [-0.95, -12.95, 0.95, -11.65], [-0.95, -2.85, 0.95, -1.55]];
+  function deckClamp(P) {
+    P.z = Math.max(-12.85, Math.min(11.7, P.z));
+    const hb = halfBreadth(P.z, DECK) - 0.38; P.x = Math.max(-hb, Math.min(hb, P.x));
+    for (const [x0, z0, x1, z1] of DECK_BLOCK) {
+      if (P.x > x0 && P.x < x1 && P.z > z0 && P.z < z1) {   // en yakın kenara it
+        const dl = P.x - x0, dr = x1 - P.x, df = P.z - z0, db = z1 - P.z, m = Math.min(dl, dr, df, db);
+        if (m === dl) P.x = x0; else if (m === dr) P.x = x1; else if (m === df) P.z = z0; else P.z = z1;
+      }
+    }
+    P.y = DECK + EYE_H;
+  }
   function fpEyeDefault(k) {
+    if (k === 'deck') return new THREE.Vector3(-2.72, DECK + EYE_H, 10.4);   // iskele geçidinde, köşkün önünde, pruvaya bakarak
     if (LOC[k].eye0 && !(LOC[k].floors && LOC[k].floor)) return LOC[k].eye0.clone();   // odaya özel başlangıç noktası
     const L = LOC[k], bx = L.scene.userData.box, y0 = L.cam.yaw0 ?? 0, m = Math.max(0.3, Math.min(bx.w, bx.d) * 0.22);   // duvardan biraz içeride: arkaya dönünce duvara yapışık kalmasın
     const fx = Math.sin(y0), fz = Math.cos(y0);         // bakışın tersi yönünde (yatayda) duvara yaslan
@@ -1555,6 +1584,7 @@ export function createScene(canvas) {
     return new THREE.Vector3(tx, (bx.y0 || 0) + Math.min(bx.h - 0.2, bx.h * 0.78), tz);
   }
   function fpClamp(P) {
+    if (active === 'deck') return deckClamp(P);
     const bx = LOC[active].scene.userData.box, m = 0.22;
     P.x = Math.max(-bx.w / 2 + m, Math.min(bx.w / 2 - m, P.x)); P.z = Math.max(-bx.d / 2 + m, Math.min(bx.d / 2 - m, P.z)); const y0 = bx.y0 || 0; P.y = Math.max(y0 + 0.5, Math.min(y0 + bx.h - 0.15, P.y));
   }
@@ -1589,8 +1619,16 @@ export function createScene(canvas) {
       cam.target.lerp(cam.gTarget, k);
     }
     if (fpOn() && cam.eye) {
+      // sanal joystick: ileri/geri ve yana yürü (bakılan yöne göre); yürürken hafif baş sallantısı
+      let walking = 0;
+      if (stick && (stick.fx || stick.fy)) {
+        const sp = (active === 'deck' ? 1.9 : 1.0) * dt, sy = Math.sin(cam.yaw), cy2 = Math.cos(cam.yaw);
+        cam.gEye.x += (-sy * stick.fy + cy2 * stick.fx) * sp; cam.gEye.z += (-cy2 * stick.fy - sy * stick.fx) * sp; fpClamp(cam.gEye);
+        walking = Math.min(1, Math.hypot(stick.fx, stick.fy));
+      }
+      bobT += dt * 8.5 * walking; bobA += ((walking ? 1 : 0) - bobA) * Math.min(1, dt * 6);
       cam.eye.lerp(cam.gEye, 1 - Math.exp(-dt * 10)); fpClamp(cam.eye);
-      camera.position.copy(cam.eye);
+      camera.position.copy(cam.eye); camera.position.y += Math.sin(bobT * 2) * 0.012 * bobA; camera.position.x += Math.cos(bobT) * 0.006 * bobA * Math.cos(cam.yaw);
       const cp = Math.cos(cam.pitch);
       _lk.set(cam.eye.x - Math.sin(cam.yaw) * cp, cam.eye.y - Math.sin(cam.pitch), cam.eye.z - Math.cos(cam.yaw) * cp); camera.lookAt(_lk);
       const fov = FP_FOV[0] + (FP_FOV[1] - FP_FOV[0]) * (zoomOf(cam) - ZR()[0]) / (ZR()[1] - ZR()[0]);
@@ -1889,23 +1927,30 @@ export function createScene(canvas) {
     if (crew[key]) { if (crew[key].userData.loc !== active) return null; v.copy(crew[key].position).add(new THREE.Vector3(0, crew[key].userData.mode === 'sleep' ? 0.9 : 1.75, 0)); }
     else if (L.spots && L.spots[key]) v.copy(L.spots[key]).add(new THREE.Vector3(0, active === 'deck' ? 0.5 : 0, 0));
     else return null;
-    v.applyMatrix4(L.root.matrixWorld).project(camera);
-    return { x: (v.x * 0.5 + 0.5) * canvas.clientWidth, y: (-v.y * 0.5 + 0.5) * canvas.clientHeight, behind: v.z > 1 };
+    v.applyMatrix4(L.root.matrixWorld); const d = v.distanceTo(camera.position); v.project(camera);
+    return { x: (v.x * 0.5 + 0.5) * canvas.clientWidth, y: (-v.y * 0.5 + 0.5) * canvas.clientHeight, behind: v.z > 1, d };
   }
 
   // Dokunma: güvertede tek parmak döndürür; odalarda tek parmak odada gezdirir (sağa-sola kaydırma, yukarı-aşağı eğim).
   // İki parmak: parmakların arasındaki noktaya doğru yakınlaştırır ve kaydırır. Çift dokunuş görünümü sıfırlar.
   let drag = null; const touches = new Map(); let pinch = null, lastTap = 0;
+  // Sanal joystick (sol alt bölge): parmağın değdiği yerde belirir, iteni yöne yürür
+  let stick = null, bobT = 0, bobA = 0;
+  const stickEl = document.createElement('div'); stickEl.className = 'vstick'; stickEl.innerHTML = '<i></i>'; stickEl.style.display = 'none';
+  document.body.appendChild(stickEl);
+  const STICK_R = 52;
+  const inStickZone = e => { const r = canvas.getBoundingClientRect(); return e.clientX - r.left < r.width * 0.45 && e.clientY - r.top > r.height * 0.45; };
   const vel = { yaw: 0, pitch: 0 };
   const zoomOf = c => c.zoom || 1;
   // Güverte: geniş uzaklaşma; odalar: içeri yaklaşma ve odanın tamamını görecek kadar uzaklaşma
-  const ZR = () => active === 'deck' ? [0.12, 3.5] : fpOn() ? [0.35, 1] : [0.32, 1.75];   // odada 1 = en geniş açı
+  const ZR = () => fpOn() ? [0.35, 1] : active === 'deck' ? [0.12, 3.5] : [0.32, 1.75];   // odada 1 = en geniş açı
   // Güvertedeki işe dokununca kamera işi yapan kişinin önüne gelir (kişi, açılan kartın üstünde kalır)
   // kamera kıç taraftan, işin yapıldığı küpeşte boyunca bakar; hedef kişinin biraz arkasında, böylece kişi ekranın üst yarısında kalır
   const FOCUS = { fish: [-2.65, 5.6, -0.4], rain: [2.65, 5.6, 0.4], paint: [-2.65, -4.0, -0.4], net: [2.65, -1.5, 0.4] };
   function focusJob(id) {
     const f = FOCUS[id]; if (!f || active !== 'deck') return;
-    const c = deckLoc.cam; c.gTarget = (c.gTarget || new THREE.Vector3()).set(f[0] * 0.9, DECK + 0.8, f[1] + 3); c.gYaw = f[2]; c.gPitch = 0.55; c.gZoom = 0.37;
+    const c = deckLoc.cam;
+    if (deckWalk) { c.gEye.set(f[0] * 0.55, DECK + EYE_H, f[1] + 2.6); deckClamp(c.gEye); c.gYaw = Math.atan2(c.gEye.x - f[0], c.gEye.z - f[1]); c.gPitch = 0.12; return; } c.gTarget = (c.gTarget || new THREE.Vector3()).set(f[0] * 0.9, DECK + 0.8, f[1] + 3); c.gYaw = f[2]; c.gPitch = 0.55; c.gZoom = 0.37;
   }
   function syncGoal(c) { c.gYaw = c.yaw; c.gPitch = c.pitch; c.gZoom = zoomOf(c); c.gTarget = (c.gTarget || new THREE.Vector3()).copy(c.target); }
   function clampYaw(y) { if (active === 'deck' || !cam.yawFree || cam.yawFree >= Math.PI) return y; const y0 = cam.yaw0 ?? 0; return Math.max(y0 - cam.yawFree, Math.min(y0 + cam.yawFree, y)); }
@@ -1934,6 +1979,11 @@ export function createScene(canvas) {
     if (!cam.base) cam.base = { target: cam.target.clone(), pitch: cam.pitch, yaw: cam.yaw };
     if (cam.gYaw == null) syncGoal(cam);
     vel.yaw = vel.pitch = 0;
+    if (fpOn() && !stick && inStickZone(e)) {   // yürüme parmağı: bakış ve sıkıştırma hareketlerine karışmaz
+      stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, fx: 0, fy: 0 };
+      stickEl.style.display = 'block'; stickEl.style.left = e.clientX + 'px'; stickEl.style.top = e.clientY + 'px'; stickEl.firstChild.style.transform = 'translate(-50%,-50%)';
+      return;
+    }
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (touches.size === 2) {
       const [a, b] = [...touches.values()];
@@ -1947,6 +1997,12 @@ export function createScene(canvas) {
   });
   canvas.addEventListener('wheel', e => { e.preventDefault(); setZoom((cam.gZoom ?? zoomOf(cam)) * (1 + e.deltaY * 0.001), e.clientX, e.clientY); }, { passive: false });
   window.addEventListener('pointermove', e => {
+    if (stick && e.pointerId === stick.id) {
+      let dx = e.clientX - stick.x0, dy = e.clientY - stick.y0; const d = Math.hypot(dx, dy); if (d > STICK_R) { dx *= STICK_R / d; dy *= STICK_R / d; }
+      const dz = 0.14, n = Math.hypot(dx, dy) / STICK_R, f = n < dz ? 0 : (n - dz) / (1 - dz);
+      stick.fx = n ? dx / (n * STICK_R) * f : 0; stick.fy = n ? -dy / (n * STICK_R) * f : 0;   // yukarı = ileri
+      stickEl.firstChild.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`; return;
+    }
     if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch && touches.size === 2) {
       const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
@@ -1976,6 +2032,7 @@ export function createScene(canvas) {
     drag.lx = e.clientX; drag.ly = e.clientY; drag.lt = now;
   });
   const up = e => {
+    if (stick && e.pointerId === stick.id) { stick = null; stickEl.style.display = 'none'; return; }
     touches.delete(e.pointerId);
     if (drag && performance.now() - drag.lt > 90) vel.yaw = vel.pitch = 0;   // parmak durup bırakıldıysa savrulma yok
     vel.yaw = Math.max(-4, Math.min(4, vel.yaw)); vel.pitch = Math.max(-2, Math.min(2, vel.pitch));
@@ -2006,10 +2063,11 @@ export function createScene(canvas) {
   }, 5000);
 
   resize(); window.addEventListener('resize', resize);
+  if (deckWalk) { deckWalkStart(); syncGoal(cam); camera.near = 0.05; camera.updateProjectionMatrix(); }   // açılışta güvertede kaptanın gözünden
   frame();
 
   return {
-    setState, resize, anchorOf, setLocation, locOfCrew, setGfx, setFloor, exitHere: () => LOC[active]?.exit || null, focusJob, get floor() { return LOC[active]?.floor ?? 0; }, doorsHere: () => { const L = LOC[active]; return L?.doors ? Object.entries(L.doors).filter(([, d]) => d.floor === (L.floor || 0)) : []; },
+    setState, resize, anchorOf, setLocation, locOfCrew, setGfx, setFloor, exitHere: () => LOC[active]?.exit || null, setDeckWalk, get deckWalk() { return deckWalk; }, focusJob, get floor() { return LOC[active]?.floor ?? 0; }, doorsHere: () => { const L = LOC[active]; return L?.doors ? Object.entries(L.doors).filter(([, d]) => d.floor === (L.floor || 0)) : []; },
     get location() { return active; },
     get ready() { return firstFrame; },
     get gpu() { try { const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); return (ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) + ' · WebGL' + (renderer.capabilities.isWebGL2 ? '2' : '1') + ' · ' + renderer.capabilities.precision; } catch (e) { return ''; } },

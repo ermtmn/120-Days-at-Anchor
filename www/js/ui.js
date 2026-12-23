@@ -12,7 +12,7 @@ import { createScene } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.33.1';
+const VERSION = '0.34.0';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -289,6 +289,7 @@ function loop() {
 }
 
 function drawMarks(t) {
+  if (!prefs.walkHint && S && S.phase !== 'end') { prefs.walkHint = 1; savePrefs(); setTimeout(() => toast(T().walkHint), 1800); }
   const box = $('#marks'); if (!box) return;
   const items = [];
   if (S.phase === 'day') {
@@ -318,6 +319,8 @@ function drawMarks(t) {
         fixed: st ? (d.to === 'up' ? 'right' : 'left') : null });
     }
   }
+  // Güverte: yürüme (birinci şahıs) ile kuşbakışı arasında geçiş
+  if (scene.location === 'deck') { const w = scene.deckWalk; items.push({ key: 'view', html: `${icon(w ? 'map' : 'walk')}<span>${w ? T().viewOrbit : T().viewWalk}</span>`, cls: 'mk door stairs', fixed: 'right', data: 'data-view="1"' }); }
   // Ambar: iki ambar var; altta 1. / 2. ambar seçici
   if (scene.location === 'hold' || scene.location === 'hold2') for (const [k, n] of [['hold', 1], ['hold2', 2]])
     items.push({ key: 'hsel' + n, html: `<span>${T().holdNo(n)}</span>`, cls: 'mk hsel' + (scene.location === k ? ' on' : ''), fixed: 'h' + n, data: `data-hsel="${k}"` });
@@ -334,7 +337,7 @@ function drawMarks(t) {
     for (const j of S.jobs) { const bEl = tb.querySelector(`[data-job="${j.id}"] b`), v = fmt(E.remaining(j, t)); if (bEl && bEl.textContent !== v) bEl.textContent = v; }
   }
   // Var olan düğümleri koru, yalnızca konum ve metni güncelle (dokunma kaybolmasın)
-  const seen = new Set();
+  const seen = new Set(), doors = [];
   for (const it of items) {
     seen.add(it.key);
     let el = box.querySelector(`[data-k="${it.key}"]`);
@@ -354,11 +357,17 @@ function drawMarks(t) {
     if (!p) { el.style.visibility = 'hidden'; continue; }
     el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
     el.style.visibility = p.behind ? 'hidden' : '';
+    if (!p.behind && it.cls.includes('door')) doors.push({ el, x: p.x, y: p.y, d: p.d });
   }
+  // Kapı etiketleri çakışmasın: yakındaki kapının etiketi kalır, arkasında kalan uzak etiket gizlenir (yaklaşınca görünür)
+  doors.sort((a, b) => a.d - b.d); const placed = [];
+  for (const o of doors) { const w = o.el.offsetWidth || 90, h = o.el.offsetHeight || 34, r = { l: o.x - w / 2 - 3, r: o.x + w / 2 + 3, t: o.y - h - 2, b: o.y + 2 };
+    if (placed.some(q => r.l < q.r && r.r > q.l && r.t < q.b && r.b > q.t)) { o.el.style.visibility = 'hidden'; continue; } placed.push(r); }
   for (const el of [...box.children]) if (!seen.has(el.dataset.k)) el.remove();
 }
 
 function onMark(el) {
+  if (el.dataset.view) { haptic(); scene.setDeckWalk(!scene.deckWalk); const k = el.dataset.k; el.remove(); return; }
   if (el.dataset.hsel) { haptic(); Audio.sfx('door'); sheet = null; goLoc(el.dataset.hsel); renderSheet(); return; }
   if (el.dataset.exit != null) {
     haptic(); Audio.sfx('door'); sheet = null; const f = +el.dataset.exit; goLoc('corridor'); scene.setFloor(f); $('#marks').innerHTML = ''; renderSheet(); toast(T().floorName[f]); return;
@@ -765,48 +774,6 @@ function hullSvg() {
 }
 // Giriş ekranında dönen gemi: 36 karelik çevre görüntüsü (oyundaki gemiden çizildi). Kendi kendine yavaşça döner;
 // parmakla sağa-sola kaydırınca döndürülür, bırakınca savrulup yavaşlar ve sonra yeniden kendi döner.
-function turntable(el) {
-  // 96 kare (3.75°), iki sayfa; tuvale çizilir ve komşu kareler harmanlanır: CSS arka planı kaydırmaktan çok daha akıcı
-  if (!el) return; const N = 96, C = 8, R = 6, FW = 480, FH = 480;
-  const cv = document.createElement('canvas'); el.prepend(cv); const x = cv.getContext('2d');
-  const sheets = [0, 1].map(i => { const im = new Image(); im.decoding = 'async'; im.src = `img/ship_turn${i}.jpg`; return im; });
-  let f = 0, vel = 0, drag = null, idleUntil = 0, last = performance.now(), dpr = Math.min(2, window.devicePixelRatio || 1), pal = null;
-  const hex = (r, g, b) => '#' + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
-  const samplePal = im => {   // ilk karenin en üst ve en alt şeritlerinin ortalama rengi
-    const c = document.createElement('canvas'); c.width = 48; c.height = 48; const y = c.getContext('2d'); y.drawImage(im, 0, 0, FW, FH, 0, 0, 48, 48);
-    const avg = (r0, r1) => { const d = y.getImageData(0, r0, 48, r1 - r0).data; let r = 0, g = 0, b = 0, n = d.length / 4; for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; } return [r / n, g / n, b / n]; };
-    const t = avg(0, 2), bt = avg(46, 48);
-    return { sky0: hex(...t.map(v => v * 0.92)), sky1: hex(...t), sea0: hex(...bt), sea1: hex(...bt.map(v => v * 0.55)) };
-  };
-  const fit = () => { const w = el.clientWidth, h = el.clientHeight; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); };
-  const blit = (i, a) => {
-    const sh = sheets[i < 48 ? 0 : 1]; if (!sh.complete || !sh.naturalWidth) return false;
-    const k = i % 48, sx = (k % C) * FW, sy = Math.floor(k / C) * FH;
-    // genişliğe sığdır (en çok %4 kırp) (gemi borda dönünce uçları kesilmesin); kalan boşluk gök ve deniz renginde,
-    // karenin üst/alt kenarı bu renklere yumuşakça erir
-    const s = Math.min(Math.max(cv.width / FW, cv.height / FH), cv.width / FW * 1.04), dw = FW * s, dh = FH * s, dx = (cv.width - dw) / 2, dy = (cv.height - dh) * 0.42;
-    x.globalAlpha = a; x.drawImage(sh, sx, sy, FW, FH, dx, dy, dw, dh);
-    if (a === 1 && (dy > 0 || dy + dh < cv.height)) {
-      if (!pal) pal = samplePal(sh);
-      const fe = Math.min(dh * 0.18, 70 * dpr);
-      if (dy > 0) { const gr = x.createLinearGradient(0, 0, 0, dy + fe); gr.addColorStop(0, pal.sky0); gr.addColorStop(dy / (dy + fe), pal.sky1); gr.addColorStop(1, pal.sky1 + '00'); x.fillStyle = gr; x.fillRect(0, 0, cv.width, dy + fe); }
-      const by = dy + dh; if (by < cv.height) { const gr = x.createLinearGradient(0, by - fe, 0, cv.height); gr.addColorStop(0, pal.sea0 + '00'); gr.addColorStop(fe / (cv.height - by + fe), pal.sea0); gr.addColorStop(1, pal.sea1); x.fillStyle = gr; x.fillRect(0, by - fe, cv.width, cv.height - by + fe); }
-    }
-    return true;
-  };
-  const draw = () => { const ff = ((f % N) + N) % N, a = Math.floor(ff), b2 = (a + 1) % N, t = ff - a;
-    if (blit(a, 1)) { if (t > 0.01) blit(b2, t); x.globalAlpha = 1; } };
-  const step = tm => {
-    if (!el.isConnected) return; const dt = Math.min(0.05, (tm - last) / 1000); last = tm;
-    if (!drag) { if (tm > idleUntil) vel += (6 - vel) * Math.min(1, dt * 0.8); else vel *= Math.exp(-dt * 2.5); f += vel * dt; }
-    draw(); requestAnimationFrame(step);
-  };
-  el.onpointerdown = e => { drag = { x: e.clientX, f, lx: e.clientX, lt: performance.now() }; vel = 0; el.setPointerCapture(e.pointerId); el.classList.add('dragging'); };
-  el.onpointermove = e => { if (!drag) return; const k = N / Math.max(240, el.clientWidth * 1.1); f = drag.f - (e.clientX - drag.x) * k;
-    const nw = performance.now(), dtm = Math.max(1, nw - drag.lt) / 1000; vel = -(e.clientX - drag.lx) * k / dtm; drag.lx = e.clientX; drag.lt = nw; };
-  el.onpointerup = el.onpointercancel = () => { drag = null; idleUntil = performance.now() + 2500; vel = Math.max(-80, Math.min(80, vel)); el.classList.remove('dragging'); };
-  new ResizeObserver(fit).observe(el); fit(); requestAnimationFrame(step);
-}
 function introView() {
   destroy();
   const t = T(), saved = E.load();
@@ -818,7 +785,7 @@ function introView() {
   app.innerHTML = `<div class="intro">
     <div class="itop"><div class="ititle"><h1>${t.title}</h1><p>${t.subtitle}</p></div>
       <div class="seg">${['tr', 'en'].map(l => `<button data-l="${l}" class="${l === lang ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</div></div>
-    <div class="shipcard"><div class="turn" id="turn" role="img" aria-label="${SHIP.name}"><span class="turnhint">${t.dragHint}</span>
+    <div class="shipcard"><div class="turn still" role="img" aria-label="${SHIP.name}">
       <div class="shipname">${flagEmoji(SHIP.flag)} ${SHIP.name}</div></div>
       <div class="shipinfo"><span><i>IMO</i>${SHIP.imo}</span><span><i>${t.sBuilt}</i>${SHIP.built}</span><span><i>${t.sSize}</i>${sz}</span>
         <span><i>${t.sType}</i>${SHIP.type}</span><span><i>${t.sPort}</i>${SHIP.port}</span><span><i>AIS</i>${SHIP.ais}</span></div></div>
@@ -829,7 +796,6 @@ function introView() {
     </div>
     <div class="ibtns">${saved && saved.phase !== 'end' ? `<button class="cta ghost" id="cont">${t.cont}</button>` : ''}
       <button class="cta go" id="go">${icon('play')}<span>${t.start}</span></button></div></div>`;
-  turntable($('#turn'));
   const cap = $('#cap');
   cap.oninput = () => form.captain = cap.value;
   $('#flag').onchange = e => { form.flag = e.target.value; haptic(); app.querySelector('.fsel span').textContent = flagEmoji(form.flag); };

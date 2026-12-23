@@ -176,6 +176,12 @@ npm run simulate     # denge testi (Node gerekir)
 
 1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
 
+### 0.34.0
+- Kaptanın gözünden yürüyüş: güverte dahil her yerde birinci şahıs. Sol alttan parmağı sürükleyince sanal joystick çıkar ve yürünür (hafif adım sallantısıyla); ekranın geri kalanında sürüklemek etrafa baktırır, iki parmak yakınlaştırır. Güvertede ambar kapakları, direk köşkleri ve küpeşteler geçilmez. Güvertede sağ altta "Kuşbakışı / Yürü" geçişi var.
+- Güvertedeki işe dokununca (yürüme modunda) kaptan işin yanına gelip ona bakar.
+- Koridorda kapı etiketleri çakışmıyor: üst üste gelenlerden yakındaki görünür, yaklaştıkça diğerleri çıkar.
+- Giriş ekranında dönen gemi yerine kutuyu tam dolduran sabit bir fotoğraf (pruvadan 3/4 görünüm).
+
 ### 0.33.1
 - Giriş ekranı tek ekranda, kaydırmasız: üstte başlık ve dil seçimi (sol üst logo kaldırıldı), ortada büyük dönen gemi ve kısa künye, altta tek satırda kaptan adı · cinsiyet (♂/♀) · ülke (bayrak), altta büyük "Başla" düğmesi.
 - Dönen gemi akıcı: 96 kare (3,75°) iki sayfada, tuvale çiziliyor ve komşu kareler harmanlanıyor; geminin tamamı her açıda görünüyor.
