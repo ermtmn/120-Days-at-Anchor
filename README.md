@@ -176,6 +176,10 @@ npm run simulate     # denge testi (Node gerekir)
 
 1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
 
+### 0.35.0
+- Odalardaki tüm eşyalara ince yüzey dokusu: ahşapta damar, metalde fırça izi, kumaşta dokuma, deride gözenek, boyada hafif pürüz, seramikte çok hafif doku. Malzemenin türü renginden ve yüzeyinden otomatik seçilir (yeni eşyalara da kendiliğinden gelir); dokular hafif kabartmalı, ışığı yakalar. Kendi çizilmiş dokusu olan yüzeyler (duvar panoları, etiketler, harita) olduğu gibi kalır.
+- Kutu biçimli eşyaların kenarları hafifçe yuvarlatıldı. Güverte ve gemi dışı değişmedi; "Basit" grafik ayarında dokular kapalı.
+
 ### 0.34.2
 - Baş (pruva) düzeltildi: alt su hatları baş bodoslamaya doğru yanlış yönde kayıyordu, burun küt görünüyordu. Artık iki borda baş bodoslamada keskin bir V/üçgen olarak birleşiyor; oyun sahnesi, giriş ekranı fotoğrafı ve uygulama ikonu yenilendi.
 

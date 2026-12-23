@@ -10,6 +10,7 @@ import { buildInteriors, initRoomEnv, VIEWS } from './interiors.js';
 import { wearStage, roomWear, deckWear, tintTree } from './wear.js';
 import { RoomEnvironment } from '../vendor/addons/RoomEnvironment.js';
 import { texMat, enableShadows } from './tex.js';
+import { kindOf, detailPatch, bevelBoxes } from './detail.js';
 import { Sky } from '../vendor/addons/Sky.js';
 import { createSkyLayers, createOcean } from './cc_env.js';
 import { flagEmoji, countryName } from './countries.js';
@@ -1158,27 +1159,28 @@ export function createScene(canvas) {
   // Odalar için ayrı ışık: tavan lambaları (jeneratör açıkken) + pencerelerden gün ışığı; kapalıyken kırmızı acil ışığı
   const roomU = { uSunDir: { value: new THREE.Vector3(0.25, 0.9, 0.35).normalize() }, uSun: { value: new THREE.Color(0.5, 0.48, 0.44) },
     uAmb: { value: new THREE.Color(0.55, 0.55, 0.56) }, uSky: { value: new THREE.Color(0.1, 0.1, 0.11) } };
-  function liteMat(base, flat, orig = null, U = null) {
+  function liteMat(base, flat, orig = null, U = null, det = null) {
     const m = new THREE.MeshBasicMaterial({ ...base, toneMapped: false, color: flat ? new THREE.Color(0x0f3a57) : base.color });
     const ob = orig && orig.onBeforeCompile, ok = orig && orig.customProgramCacheKey ? orig.customProgramCacheKey() : '';
     m.onBeforeCompile = sh => {
       if (ob) ob(sh);
+      const bump = det ? detailPatch(sh, det) : false;
       Object.assign(sh.uniforms, U || liteU);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWN;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_SKINNING\nvWN = normalize(mat3(modelMatrix) * objectNormal);\n#else\nvWN = normalize(mat3(modelMatrix) * normal);\n#endif');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWN; uniform vec3 uSunDir, uSun, uAmb, uSky;')
-        .replace('#include <opaque_fragment>', `vec3 wn = normalize(vWN) * (gl_FrontFacing ? 1.0 : -1.0);
+        .replace('#include <opaque_fragment>', `vec3 wn = normalize(vWN) * (gl_FrontFacing ? 1.0 : -1.0);${bump ? '\n        wn = detBump(wn);' : ''}
         outgoingLight *= uAmb + uSun * max(dot(wn, uSunDir), 0.0) + uSky * (0.5 + 0.5 * wn.y);
         #include <opaque_fragment>`);
     };
-    m.customProgramCacheKey = () => 'lite' + (flat ? 'f' : '') + (U === roomU ? 'r' : '') + ok;
+    m.customProgramCacheKey = () => 'lite' + (flat ? 'f' : '') + (U === roomU ? 'r' : '') + ok + (det ? 'd' + det : '');
     return m;
   }
   function convMat(m, q, flat = false, room = false) {
     const key = m.uuid + q + (flat ? 'f' : '') + (room ? 'r' : ''); if (convCache.has(key)) return convCache.get(key);
     const base = { color: m.color, map: m.map, side: m.side, transparent: m.transparent, opacity: m.opacity, vertexColors: m.vertexColors };
     // high: kendi ışık hesabı + pas/kir/ıslaklık gölgelendiricisi; mid: kendi ışık hesabı, sade; low: önceden hesaplanmış ışık
-    const c = room && q !== 'low' ? liteMat(base, false, null, roomU)
+    const c = room && q !== 'low' ? liteMat(base, false, null, roomU, kindOf(m))
       : q === 'high' ? liteMat(base, flat, flat ? null : m)
       : q === 'mid' ? liteMat(base, flat)
       : new THREE.MeshBasicMaterial({ ...base, vertexColors: !flat, toneMapped: false, color: flat ? new THREE.Color(0x0d3550) : m.color });
@@ -1274,6 +1276,7 @@ export function createScene(canvas) {
     if (interiorsBuilt) return; interiorsBuilt = true;
     initRoomEnv(renderer, RoomEnvironment, NOENV);
     const ins = buildInteriors(cargo);
+    for (const v of Object.values(ins)) bevelBoxes(v.scene);   // eşya kenarları hafif yuvarlak (wear'dan önce)
     for (const [k, v] of Object.entries(ins)) { v.root = v.scene.children.find(c => c.isGroup) || v.scene; v.cam.yaw0 = v.cam.yaw; if (v.exit) { v.spots = v.spots || {}; v.spots.door_exit = v.exit.at; } LOC[k] = v;
       const bx = v.scene.userData.box, cfg = WEAR_CFG[k] || WEAR_CFG[k.startsWith('cabin_') ? 'cabin' : 'room'];
       if (bx) v.wear = roomWear(v.root, bx, { seed: k.length * 31 + k.charCodeAt(0), levels: v.floors || [0], ...cfg }); applyGfx(v.scene, true); }
