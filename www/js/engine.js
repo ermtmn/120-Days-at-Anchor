@@ -331,6 +331,12 @@ export function avgTrust(s) {
 const ONCE = new Set(['d_rations', 'd_post', 'd_visa', 'd_salary', 'd_intern', 'd_court', 'd_inspection', 'd_lifeboat',
   'd_watermaker', 'd_advance', 'd_call_home', 'd_challenge', 'd_rumor', 'n_pact', 'n_lifeboat']);
 const REPEAT_CD = 24;
+// Kartta adı geçen tayfa (konuşan dahil). Biri gemiden ayrıldıysa kart gelmez: gitmiş adam kavga edemez, nöbet tutamaz.
+// İngilizce metne bakılır: Türkçede "Deniz" cümle başında deniz anlamına da gelebiliyor.
+const NAMES = { riza: 'Rıza', hamdi: 'Hamdi', yasar: 'Yaşar', levan: 'Levan', deniz: 'Deniz' };
+const CAST = Object.fromEntries(CARDS.map(c => { const tx = [c.text.en, c.left.label.en, c.right.label.en].join(' ');
+  return [c.id, CREW.filter(id => id === c.speaker || tx.includes(NAMES[id]))]; }));
+export const castOk = (s, c) => CAST[c.id].every(id => s.crew[id].onboard);
 const flagOk = (s, need) => !need || (need[0] === '!' ? !s.flags[need.slice(1)] : !!s.flags[need]);
 function eligible(c, s, night) {
   if (c.chainOnly || c.week || !!c.night !== night) return false;
@@ -345,8 +351,7 @@ function eligible(c, s, night) {
   if (c.minDay && s.day < c.minDay) return false;
   if (c.maxDay && s.day > c.maxDay) return false;
   if (c.gen && s.gen !== c.gen) return false;
-  if (CREW.includes(c.speaker) && !s.crew[c.speaker].onboard) return false;
-  return true;
+  return castOk(s, c);
 }
 const pick = (list, s) => list.length ? list[Math.floor(rng(s) * list.length)] : null;
 
@@ -383,10 +388,10 @@ function startDay(s, before, left, forced = []) {
   s.clock = DAY_START;
   const ev = [...forced];
   // Günlere bağlı olaylar (20. gün aşçı çıplak dolaştı, 40. gün herkes kilo veriyor…)
-  for (const c of CARDS) if (c.onDay === s.day && flagOk(s, c.need) && (!CREW.includes(c.speaker) || s.crew[c.speaker].onboard) && !ev.includes(c.id)) ev.push(c.id);
+  for (const c of CARDS) if (c.onDay === s.day && flagOk(s, c.need) && castOk(s, c) && !ev.includes(c.id)) ev.push(c.id);
   // Her 7. gün dış dünyadan haftalık haber (hikâye bayraklarına göre sürümü seçilir)
   if (s.day % 7 === 0) {
-    const wk = CARDS.find(c => c.week === s.day / 7 && flagOk(s, c.need));
+    const wk = CARDS.find(c => c.week === s.day / 7 && flagOk(s, c.need) && castOk(s, c));
     if (wk && !ev.includes(wk.id)) ev.unshift(wk.id);
   }
   // Yağmurlu günde "yağmur suyu topla" olayı her zaman gelir (sahnede yağmur yağarken)
@@ -395,7 +400,8 @@ function startDay(s, before, left, forced = []) {
   s.chains = s.chains.filter(ch => ch.day > s.day);
   for (const ch of due) {
     const c = CARD_BY_ID[ch.id];
-    if (CREW.includes(c.speaker) && !s.crew[c.speaker].onboard) continue;
+    if (!castOk(s, c)) continue;
+    if (ch.id === 'c_gen_fail' && s.gen === 'off') continue;   // zaten durmuş jeneratör yeniden "duramaz"
     if (!ev.includes(ch.id)) ev.push(ch.id);
   }
   let pool = CARDS.filter(c => eligible(c, s, false) && !ev.includes(c.id));
@@ -407,7 +413,7 @@ function startDay(s, before, left, forced = []) {
   }
   s.events = ev;
   s.todayCards = [...ev];
-  s.jobsToday = [];
+  s.jobsToday = []; s.queue = [];
   rollQuests(s);
   s.phase = 'day';
   const news = s.weather === 'rain' ? ['rain'] : s.weather === 'cloudy' ? ['cloudy', 'fog', 'radio', 'silence'] : ['calm', 'gulls', 'heat', 'radio', 'silence'];
@@ -442,11 +448,13 @@ export function applyFx(s, fx, now = Date.now(), fromCard = false) {
   if (fx.r) for (const [k, v] of Object.entries(fx.r)) { const [a, b] = k.split('|'); SO.bump(s, a, b, v); }
   if (fx.pair && s.pair) pairFx(s, fx.pair);
   if (fx.end) s.pendingEnd = fx.end;
-  if (fx.leave) for (const id of fx.leave) if (s.crew[id]?.onboard) { s.crew[id].onboard = false; s.crew[id].leftDay = s.day; SO.onLeave(s, id); s.leftNow = [...(s.leftNow || []), id]; }
+  if (fx.leave) for (const id of fx.leave) if (s.crew[id]?.onboard) { s.crew[id].onboard = false; s.crew[id].leftDay = s.day; SO.onLeave(s, id); s.leftNow = [...(s.leftNow || []), id]; s.events = s.events.filter(e => castOk(s, CARD_BY_ID[e])); }
   if (fx.gen) s.gen = fx.gen;
   if (fx.set) s.flags[fx.set] = (s.flags[fx.set] || 0) + 1;
-  if (fx.chain && !s.used.includes(fx.chain.id)) s.chains.push({ id: fx.chain.id, day: s.day + fx.chain.in });
-  if (fx.job) startJob(s, fx.job, now, true);
+  // Kararın devamı: aynı sonuç zaten sıradaysa ya da son 5 günde yaşandıysa eklenmez; yoksa her seferinde gelir
+  if (fx.chain && !s.chains.some(c => c.id === fx.chain.id) && !(s.lastSeen?.[fx.chain.id] > s.day - 5)) s.chains.push({ id: fx.chain.id, day: s.day + fx.chain.in });
+  // Kartla verilen emir: kişi başka işteyse emir kaybolmaz, elindeki bitince başlar
+  if (fx.job) { if (busy(s, JOBS[fx.job].who) && !s.jobs.some(j => j.id === fx.job)) { s.queue = s.queue || []; if (!s.queue.includes(fx.job)) s.queue.push(fx.job); } else startJob(s, fx.job, now, true); }
 }
 
 // Kişiye bağlı gece kartları ({a} ile {b}): kavga ve hizip
@@ -552,6 +560,8 @@ export function boost(s, id, now = Date.now()) {
 export function tick(s, now = Date.now()) {
   const done = [];
   for (const j of [...s.jobs]) {
+    // Telefonun saati geri alındıysa iş saatlerce takılmasın: kalan süre işin kendi süresini aşamaz
+    if (j.end - now > JOBS[j.id].dur * 1000) j.end = now + JOBS[j.id].dur * 1000;
     if (j.end > now) continue;
     const def = JOBS[j.id];
     s.jobs = s.jobs.filter(x => x !== j);
@@ -564,6 +574,7 @@ export function tick(s, now = Date.now()) {
     qbump(s, 'jobDone'); if (j.id === 'fish') qbump(s, 'fish'); if (j.id === 'rain') qbump(s, 'rainJob'); if (j.id === 'clean') qbump(s, 'clean');
     done.push({ id: j.id, fx });
   }
+  for (const id of [...(s.queue || [])]) if (!busy(s, JOBS[id].who)) { s.queue = s.queue.filter(x => x !== id); const j = startJob(s, id, now, true); if (j) j.queued = true; }
   return done;
 }
 
@@ -609,6 +620,7 @@ export function endDay(s) { if (canEndDay(s)) s.phase = 'evening'; }
 export function evening(s, mode) {
   if (s.phase !== 'evening') return;
   const n = onboard(s).length + 1;
+  s.clock = NIGHT_AT;
   // Yaşar bugün yemek pişirdiyse elindekini iyi kullanır: kumanya daha uzun gider
   const mult = (mode === 'half' ? 0.6 : 1) * (s.jobsToday.includes('cook') ? 0.8 : 1);
   foodDelta(s, -FOOD_PER * n * mult);
@@ -676,12 +688,12 @@ function endOfDay(s) {
   useSupplies(s, onboard(s).length + 1);
   SO.dailySocial(s, () => rng(s));
   if (s.pendingEnd) return finish(s, s.pendingEnd);
-  const left = [...(s.leftNow || [])]; s.leftNow = [];
+  const left = [...(s.leftNow || [])], already = new Set(left); s.leftNow = [];
   for (const id of onboard(s)) {
     const p = s.crew[id];
     if (p.trust <= 5 && p.morale <= 25) { p.onboard = false; p.leftDay = s.day; left.push(id); }
   }
-  for (const id of left) SO.onLeave(s, id);
+  for (const id of left) if (!already.has(id)) SO.onLeave(s, id);   // gün içinde ayrılanınki o anda işlendi
   s.jobs = s.jobs.filter(j => s.crew[JOBS[j.id].who].onboard);
   const ids = onboard(s);
   if (s.res.h <= 0) return finish(s, 'storm');
@@ -724,8 +736,16 @@ function finish(s, kind) {
 }
 
 const KEY = 'anchor120.save.v2';
-export function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
+export function save(s) { const t = JSON.stringify(s); try { localStorage.setItem(KEY, t); } catch (e) {} saveHook?.(t); }
+let saveHook = null;
+export function onSave(fn) { saveHook = fn; }                    // cihaz dosyasına yedek (ui.js)
+export function restoreSave(t) { const s = migrate(JSON.parse(t)); if (!s?.crew || !s.day) return null; localStorage.setItem(KEY, t); return s; }
 export function load() {
   try { const t = localStorage.getItem(KEY); return t ? migrate(JSON.parse(t)) : null; } catch (e) { return null; }
 }
-export function clearSave() { try { localStorage.removeItem(KEY); } catch (e) {} }
+export function clearSave() { try { localStorage.removeItem(KEY); } catch (e) {} saveHook?.(null); }
+// Seçeneğin parası kasada var mı? (yetmiyorsa düğme kapanır; iki seçenek de para istiyorsa ikisi de açık kalır)
+export function canPay(s, card, side) {
+  const cost = x => Math.max(0, -(card[x].fx.c || 0)), other = side === 'left' ? 'right' : 'left';
+  return cost(side) <= s.res.c || cost(other) > s.res.c;
+}

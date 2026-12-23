@@ -551,3 +551,6 @@ details.credits { color: var(--mute); font-size: 12px; padding: 4px 6px 10px; } 
 .intro .ititle p { white-space: normal; overflow: visible; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.25; }
 .intro .gsel button { display: grid; place-items: center; width: 46px; }
 .intro .gsel button svg { width: 26px; height: 26px; }
+/* Kart/rapor açıkken joystick gizlenir: sol karar düğmesinin üstüne binip dokunuşu alıyordu */
+#sheet.on ~ .vstick { display: none !important; }
+.card2 .acts button:disabled { opacity: .55; }

@@ -100,6 +100,7 @@ export function diagRead() { try { return JSON.parse(localStorage.getItem('ancho
 export function diagClear() { try { localStorage.removeItem('anchor120.diag'); } catch (e) {} }
 
 export function createScene(canvas) {
+  const offAll = new AbortController();
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -2128,7 +2129,7 @@ export function createScene(canvas) {
     const now = performance.now(), dtm = Math.max(1, now - drag.lt) / 1000;
     vel.yaw = vel.yaw * 0.6 + (-sg * (e.clientX - drag.lx) * ky / dtm) * 0.4; vel.pitch = vel.pitch * 0.6 + (sg * (e.clientY - drag.ly) * kp / dtm) * 0.4;
     drag.lx = e.clientX; drag.ly = e.clientY; drag.lt = now;
-  });
+  }, { signal: offAll.signal });
   const up = e => {
     if (stick && e.pointerId === stick.id) { stickEnd(); return; }
     touches.delete(e.pointerId);
@@ -2136,7 +2137,7 @@ export function createScene(canvas) {
     vel.yaw = Math.max(-4, Math.min(4, vel.yaw)); vel.pitch = Math.max(-2, Math.min(2, vel.pitch));
     if (touches.size < 2) pinch = null; drag = null;
   };
-  window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+  window.addEventListener('pointerup', up, { signal: offAll.signal }); window.addEventListener('pointercancel', up, { signal: offAll.signal });
 
   // Odaları açılışta arka planda bir kez küçük bir hedefe çiz: shader derlemesi ve doku yüklemesi
   // geçiş anında değil şimdi olsun (geçişteki donmayı önler)
@@ -2160,7 +2161,7 @@ export function createScene(canvas) {
     for (const k of Object.keys(LOC)) if (k !== 'deck') { try { await renderer.compileAsync(LOC[k].scene, camera); } catch (e) {} }
   }, 5000);
 
-  resize(); window.addEventListener('resize', resize);
+  resize(); window.addEventListener('resize', resize, { signal: offAll.signal });
   if (deckWalk) { deckWalkStart(); syncGoal(cam); camera.near = 0.05; camera.updateProjectionMatrix(); }   // açılışta güvertede kaptanın gözünden
   frame();
 
@@ -2171,6 +2172,6 @@ export function createScene(canvas) {
     get gpu() { try { const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); return (ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) + ' · WebGL' + (renderer.capabilities.isWebGL2 ? '2' : '1') + ' · ' + renderer.capabilities.precision; } catch (e) { return ''; } },
     pause() { running = false; cancelAnimationFrame(raf); },
     resume() { if (!running) { running = true; clock.getDelta(); frame(); } },
-    dispose() { running = false; cancelAnimationFrame(raf); renderer.dispose(); }
+    dispose() { running = false; cancelAnimationFrame(raf); offAll.abort(); renderer.dispose(); renderer.forceContextLoss(); }   // yeni oyunda eski sahne bellekte kalmasın
   };
 }

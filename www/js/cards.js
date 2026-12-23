@@ -14,7 +14,7 @@ export const CARDS = [
   // ---------- GÜNDÜZ KARTLARI ----------
   // ---------- PSİKOLOJİ: haciz altında bekleyen insanlar ----------
   {
-    id: 'd_idle', speaker: 'hamdi', minDay: 2, repeat: true,
+    id: 'd_idle', speaker: 'hamdi', minDay: 2, repeat: true, cd: 12,
     text: {
       tr: 'Kaptan, Levan\'la Deniz yine kamarada yatıyor. Boş kalan adam kafayı yer. Ambar pislik içinde.',
       en: 'Captain, Levan and Deniz are lying in their bunks again. An idle man goes mad. The hold is filthy.'
@@ -363,8 +363,8 @@ export const CARDS = [
   {
     id: 'n_feud', speaker: 'deck', night: true, chainOnly: true,
     text: {
-      tr: 'Gece salondan bağrışlar geldi. {a} ile {b} birbirine girmiş; Yaşar araya girmeye çalışıyor. Aralarındaki gerginlik günlerdir birikiyordu.',
-      en: 'Shouting from the mess in the night. {a} and {b} are at each other; Yaşar is trying to pull them apart. The tension between them had been building for days.'
+      tr: 'Gece salondan bağrışlar geldi. {a} ile {b} birbirine girmiş; araya girmeye çalışan da itiliyor. Aralarındaki gerginlik günlerdir birikiyordu.',
+      en: 'Shouting from the mess in the night. {a} and {b} are at each other; anyone who tries to part them gets shoved. The tension between them had been building for days.'
     },
     left: { label: { tr: '{a} haklı, onu destekle', en: '{a} is right, back him' }, fx: { pair: 'sideA' } },
     right: { label: { tr: 'İkisini oturt, el sıkıştır', en: 'Sit them down, make them shake hands' }, fx: { pair: 'peace' } }
@@ -609,8 +609,8 @@ export const CARDS = [
   {
     id: 'c_vote', speaker: 'hamdi', chainOnly: true,
     text: {
-      tr: 'Oylama yapıldı. Rıza ve Levan teklifi kabul etmek istiyor; Hamdi, Yaşar ve Deniz sonuna kadar kalmak istiyor. Son söz senin.',
-      en: 'The vote is taken. Rıza and Levan want to take the offer; Hamdi, Yaşar and Deniz want to stay to the end. The last word is yours.'
+      tr: 'Oylama yapıldı. Levan teklifi kabul edip gitmek istiyor, Rıza kararsız; Hamdi, Yaşar ve Deniz sonuna kadar kalmak istiyor. Son söz senin.',
+      en: 'The vote is taken. Levan wants to take the offer and go, Rıza is torn; Hamdi, Yaşar and Deniz want to stay to the end. The last word is yours.'
     },
     left: { label: { tr: 'Çoğunluk: kalıyoruz', en: 'Majority: we stay' }, fx: { t: { riza: -5, levan: -5, hamdi: 4 }, r: { 'hamdi|levan': -5, 'hamdi|riza': -5 } } },
     right: { label: { tr: 'Gitmek isteyen gitsin', en: 'Whoever wants to go, goes' }, fx: { leave: ['levan'], m: -6, t: { riza: 4 } } }

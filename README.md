@@ -176,6 +176,11 @@ npm run simulate     # denge testi (Node gerekir)
 
 1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
 
+### 0.35.3 (denetim)
+- Kurgu: gemiden ayrılan tayfanın adı geçen kartlar artık gelmez; `d_idle` en erken 12 günde bir; "idare et" türü kararların sonucu (jeneratör arızası, fırtına) her seferinde gelir (1. gün arızası bunları kalıcı olarak kapatıyordu); kartla verilen emir kişi meşgulse sıraya girer; ayrılanın dostlarına ceza iki kez uygulanmaz; oylama ve kavga metinleri düzeltildi.
+- Arayüz: kart açıkken joystick gizli (sol düğmenin dokunuşunu alıyordu); Gövde ve Nakit Kumanya'da görünür; parası yetmeyen seçenek kapalı.
+- Sağlamlık: 12 işin hepsine bildirim (önceden yalnız 3); kayıt cihaz dosyasına da yedeklenir; saat geri alınınca iş takılmaz; yeni oyunda eski sahne bellekten atılır; `__dbg` uygulamada kapalı; Firestore kuralları sıkılaştırıldı.
+
 ### 0.35.2
 - Birinci şahısta parmakla bakış düzeltildi: parmak sağa → sağa, yukarı → yukarı bakılır (önceden ters dönüyordu). Kuşbakışı görünüm aynı.
 - Güvertenin her yeri yürünebilir: ana güverte, baş kasara (iki yanda yeni merdivenle), köşkün 1. katı (önü, iki yan geçidi, arkası), köprüüstü kanatları (dış merdivenlerle) ve kıç güverte (1. kat arkasından iki yanda yeni dik iskeleyle; palamar ırgatı ve babaların yanı). Merdivenlerde göz yüksekliği basamaklarla yükselir; kat kenarından düşülmez, duvarlar ve donanım geçilmez.

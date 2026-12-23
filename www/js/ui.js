@@ -12,7 +12,7 @@ import { createScene } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.35.2';
+const VERSION = '0.35.3';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -22,7 +22,7 @@ const now = () => TS === 1 ? Date.now() : T0 + (Date.now() - T0) * TS;
 
 const PREF0 = { haptics: true, music: true, ambience: true };
 let S = E.load();
-M.check();
+M.check().then(() => { if (S && tab === 'settings') render(); });
 let lang = S?.lang || defaultLang();
 let tab = 'deck';
 let sheet = null;            // { type: 'event'|'job', id }
@@ -44,7 +44,7 @@ function haptic(kind = 'light') {
   if (!prefs.haptics) return;
   try { if (Haptics) Haptics.impact({ style: kind === 'medium' ? 'MEDIUM' : 'LIGHT' }); else navigator.vibrate?.(kind === 'medium' ? 20 : 10); } catch (e) {}
 }
-const NOTIF_ID = { gen: 101, fish: 102, rain: 103 };
+const NOTIF_ID = Object.fromEntries(JOB_IDS.map((id, i) => [id, 101 + i]));   // her işin kendi bildirimi
 async function scheduleJobNotif(j) {
   if (!Notif) return;
   try {
@@ -53,6 +53,18 @@ async function scheduleJobNotif(j) {
     await Notif.cancel({ notifications: [{ id: NOTIF_ID[j.id] }] });
     await Notif.schedule({ notifications: [{ id: NOTIF_ID[j.id], title: T().notifTitle, body: T().jobDone[j.id], schedule: { at: new Date(j.end), allowWhileIdle: true } }] });
   } catch (e) {}
+}
+// Kayıt yedeği: iOS yer açmak için tarayıcı deposunu silebilir; 120 günlük oyun kaybolmasın diye dosyaya da yazılır
+const FSys = plugin('Filesystem'), BK = { path: 'anchor120-save.json', directory: 'LIBRARY' };
+let bkText, bkTimer = 0, bkBusy = Promise.resolve();
+function flushBackup() {
+  clearTimeout(bkTimer); bkTimer = 0; if (!FSys || bkText === undefined) return; const t = bkText; bkText = undefined;
+  bkBusy = bkBusy.then(() => t === null ? FSys.deleteFile(BK) : FSys.writeFile({ ...BK, data: t, encoding: 'utf8' })).catch(() => {});
+}
+if (FSys) E.onSave(t => { bkText = t; if (t === null) flushBackup(); else if (!bkTimer) bkTimer = setTimeout(flushBackup, 4000); });
+async function restoreBackup() {
+  if (!FSys || S) return;
+  try { const r = await FSys.readFile({ ...BK, encoding: 'utf8' }); if (S || !r?.data) return; S = E.restoreSave(r.data); if (S) { lang = S.lang || lang; render(); } } catch (e) {}
 }
 async function cancelAllNotifs() {
   if (!Notif) return;
@@ -213,7 +225,7 @@ function build() {
   // 0.20: Yüksek artık kendi ışık hesabımızla (her cihazda çalışır); eski seçim bir kez Yüksek'e döner
   if (prefs.gfxV !== 3) { prefs.gfx = 'high'; prefs.gfxV = 3; savePrefs(); }
   scene.setGfx(prefs.gfx || 'high');
-  try { window.__dbg = { scene, get S() { return S; } }; } catch (e) {}
+  if (!NATIVE) window.__dbg = { scene, get S() { return S; } };   // yalnız tarayıcıda geliştirme
   built = true;
   $('#endday').onclick = () => {
     const st = edState(); if (!st) return;
@@ -279,6 +291,7 @@ function loop() {
   if (t - lastTick > 500) {
     lastTick = t; coachCheck(); renderUndo(); if (tab === 'deck') updateEndday();
     const done = E.tick(S, t);
+    for (const j of S.jobs) if (j.queued) { j.queued = false; scheduleJobNotif(j); }   // sıradaki emir başladı
     if (done.length) {
       for (const d of done) toast(T().jobDone[d.id]);
       Audio.sfx(done.some(d => d.id === 'gen') ? 'genStart' : 'ding');
@@ -471,7 +484,7 @@ function cardSheet(c, night) {
     <div class="who"><b>${esc(who[0] || '?')}${E.CREW.includes(c.speaker) ? `<img class="ph" src="img/crew/${c.speaker}.jpg" alt="" onerror="this.remove()">` : ''}</b><div><strong>${esc(who)}</strong><small>${esc(role)}</small></div>
       ${night ? '' : `<button class="x" data-act="close" aria-label="${T().close}">×</button>`}</div>
     <p class="txt">${fill(c.text[lang])}</p>
-    <div class="acts"><button data-side="left">${fill(c.left.label[lang])}</button><button data-side="right">${fill(c.right.label[lang])}</button></div></div>`;
+    <div class="acts">${['left', 'right'].map(sd => { const ok = E.canPay(S, c, sd); return `<button data-side="${sd}" ${ok ? '' : 'disabled'}>${fill(c[sd].label[lang])}${ok ? '' : `<small>${T().noCash}</small>`}</button>`; }).join('')}</div></div>`;
 }
 
 function jobSheet(id) {
@@ -647,6 +660,8 @@ function holdView() {
     ${card('w', t.waterTank, t.dShort(wd), `${Math.round(S.res.w / 100 * E.TANKS.w).toLocaleString(lang)} ${t.units.l}`, wd < 4)}
     ${card('u', t.fuelTank, ud == null ? t.genOffShort : t.dShort(ud), `${Math.round(S.res.u / 100 * E.TANKS.u).toLocaleString(lang)} ${t.units.l}`, S.res.u < 15)}
     ${card('clean', t.cleanShort, supOut ? t.outN(supOut) : supLow ? t.lowN(supLow) : t.okShort, t.supplyShort, supOut > 0)}
+    ${card('h', t.res.h, `${Math.round(S.res.h)}%`, t.hullSub, S.res.h < 30)}
+    ${card('c', t.res.c, `${Math.round(S.res.c)}`, t.cashSub, S.res.c < 8)}
   </div>`;
   // azalanlar: en hızlı tükenenler (kaç gün kaldığına göre)
   const all = [...E.PANTRY_IDS.map(id => ({ name: t.pantry[id], v: P[id] || 0, was: prev[id], unit: E.PANTRY[id].unit, max: MAX[id] || 20 })),
@@ -917,7 +932,7 @@ async function shareJournal(J, title) {
 
 // Uygulama arka plandan dönünce süreleri hemen güncelle
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { Audio.pause(); return; }
+  if (document.hidden) { Audio.pause(); flushBackup(); return; }
   Audio.resume();
   if (!S || S.phase === 'end' || !built) return;
   const done = E.tick(S, now());
@@ -927,3 +942,4 @@ document.addEventListener('visibilitychange', () => {
 
 Audio.arm(prefs);
 render();
+restoreBackup();
