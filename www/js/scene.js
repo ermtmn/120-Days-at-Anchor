@@ -2001,7 +2001,7 @@ export function createScene(canvas) {
   }
   // Olta: kamış Levan'ın sağ elinde, denize doğru kalkık. Misina suya iner; 40–80 sn'de bir balık çeker,
   // kamışı kaldırır, balık misinayla yukarı gelir ve kovaya gider (Catch & Capital oltacı döngüsü).
-  const _h = new THREE.Vector3(), _tip = new THREE.Vector3(), _w = new THREE.Vector3(), _fw = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _bk = new THREE.Vector3();
+  const _h = new THREE.Vector3(), _tip = new THREE.Vector3(), _w = new THREE.Vector3(), _fw = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _bk = new THREE.Vector3(), _hp = new THREE.Vector3();
   // Sigara molası: ara ara kamışı küpeşteye dayar, ambar mezarnasına oturup sigara içer, izmariti yere atar ve oltaya döner
   const SIT_AT = new THREE.Vector3(-2.38, DECK, 4.2), BUTTS = [];
   function fishBreak(g, t, dt) {

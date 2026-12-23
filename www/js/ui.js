@@ -12,7 +12,7 @@ import { createScene } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.38.0';
+const VERSION = '0.38.1';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -374,7 +374,7 @@ function drawMarks(t) {
     if (!el) {
       box.insertAdjacentHTML('beforeend', `<button data-k="${it.key}" ${it.data} class="${it.cls}">${it.html}</button>`);
       el = box.lastElementChild; el._h = it.html;
-      el.onclick = () => onMark(el);
+      bindMark(el);
     } else {
       // içerik yalnız gerçekten değişince yazılır: her karede yeniden yazmak dokunuşu yutuyordu (birkaç kez basmak gerekiyordu)
       if (el._c !== it.cls) { el._c = it.cls; el.className = it.cls; }
@@ -418,6 +418,15 @@ function placeMarks(list, box) {
   }
 }
 
+// İşaretler kamerayla birlikte kayar: parmak kalkana kadar işaret yerinden oynarsa tarayıcı tıklamayı düşürür.
+// Bu yüzden dokunuş, başladığı işarete sayılır (parmak kaymadıysa); preventDefault ikinci tıklamayı önler.
+function bindMark(el) {
+  let x0 = 0, y0 = 0, on = false;
+  el.addEventListener('touchstart', e => { const p = e.changedTouches[0]; x0 = p.clientX; y0 = p.clientY; on = e.touches.length === 1; }, { passive: true });
+  el.addEventListener('touchcancel', () => { on = false; });
+  el.addEventListener('touchend', e => { const p = e.changedTouches[0]; if (!on || Math.hypot(p.clientX - x0, p.clientY - y0) > 14) return; on = false; e.preventDefault(); onMark(el); });
+  el.onclick = () => onMark(el);
+}
 function onMark(el) {
   if (el.dataset.view) { haptic(); scene.setDeckWalk(!scene.deckWalk); const k = el.dataset.k; el.remove(); return; }
   if (el.dataset.hsel) { haptic(); Audio.sfx('door'); sheet = null; goLoc(el.dataset.hsel); renderSheet(); return; }

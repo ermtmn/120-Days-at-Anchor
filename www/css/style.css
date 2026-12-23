@@ -578,3 +578,5 @@ details.credits { color: var(--mute); font-size: 12px; padding: 4px 6px 10px; } 
 @media (min-width: 700px) { #app.deckmode .locbar button { font-size: 13px; } }
 .timers { top: calc(var(--st) + 116px); } #app.deckmode .toast { top: calc(var(--st) + 120px); }
 .jdec h4 { gap: 10px; } .jdec h4 span { white-space: nowrap; }
+/* Küçük ekranda 5 iş sürerken sayaçlar kartın kapatma düğmesini örtüyordu */
+#sheet { z-index: 6; }
