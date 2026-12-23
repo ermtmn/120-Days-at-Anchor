@@ -1,8 +1,8 @@
 <!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#111}canvas{display:block}</style>
-<script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script></head><body>
+<script type="importmap">{ "imports": { "three": "../../www/vendor/three.module.js" } }</script></head><body>
 <script type="module">
 import * as THREE from 'three';
-import { RoomEnvironment } from '../vendor/addons/RoomEnvironment.js';
+import { RoomEnvironment } from '../../www/vendor/addons/RoomEnvironment.js';
 import { messProposal } from './mess_props.js';
 const W = 1200, H = 800, r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(W, H); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
 r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0; r.outputColorSpace = THREE.SRGBColorSpace; document.body.appendChild(r.domElement);
@@ -33,6 +33,7 @@ for (const x of [-2.4, 0, 2.2]) { const f = mk(new THREE.BoxGeometry(1.2, 0.05, 
   const l = new THREE.PointLight(0xfff1d8, 6, 7, 1.6); l.position.set(x, RH - 0.2, 0); l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.bias = -0.002; sc.add(l); }
 sc.add(new THREE.HemisphereLight(0xfff6e8, 0x4a4036, 0.5));
 const g = messProposal(); g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); sc.add(g);
+if (new URLSearchParams(location.search).get('detail')) { const D = await import('./detail.js'); D.applyDetail(sc); if (new URLSearchParams(location.search).get('bevel')) D.bevelBoxes(sc); }
 const cam = new THREE.PerspectiveCamera(55, W / H, 0.05, 50);
 window.shot = (px, py, pz, tx, ty, tz, fov = 55) => { back.visible = pz < RD / 2 - 0.05 ? true : false; cam.fov = fov; cam.updateProjectionMatrix(); cam.position.set(px, py, pz); cam.lookAt(tx, ty, tz); r.render(sc, cam); return true; };
 window.ready = true;

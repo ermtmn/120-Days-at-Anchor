@@ -176,6 +176,9 @@ npm run simulate     # denge testi (Node gerekir)
 
 1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
 
+### 0.34.2
+- Baş (pruva) düzeltildi: alt su hatları baş bodoslamaya doğru yanlış yönde kayıyordu, burun küt görünüyordu. Artık iki borda baş bodoslamada keskin bir V/üçgen olarak birleşiyor; oyun sahnesi, giriş ekranı fotoğrafı ve uygulama ikonu yenilendi.
+
 ### 0.34.1
 - Joystick sol altta sabit (kullanılmazken yarı saydam); "Günü bitir/olay" düğmesi yürürken sağa kayar, sol alttaki "Koridor/Aşağı in" düğmeleri joystick'in üstünde; ambar seçici sağ altta.
 - Ekranın sağının kayması düzeltildi: uzun bildirim tek satırda taşıp sahne katmanını kaydırıyordu (bildirim artık çok satırlı, katman kaydırılamaz).

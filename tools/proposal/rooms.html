@@ -35,8 +35,10 @@ for (let i = 0; i < nL; i++) { const x = -RW / 2 + RW * (i + 0.5) / nL; mk(new T
   const l = new THREE.PointLight(0xfff1d8, rust ? 14 : 5, RW, 1.5); l.position.set(x, RH - 0.25, 0); l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.bias = -0.002; sc.add(l); }
 sc.add(new THREE.HemisphereLight(0xfff6e8, 0x4a4036, rust ? 0.9 : 0.55));
 prop.group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); sc.add(prop.group);
+if (new URLSearchParams(location.search).get('detail')) { const D = await import('./detail.js'); D.applyDetail(sc); if (new URLSearchParams(location.search).get('bevel')) D.bevelBoxes(sc); }
 const cam = new THREE.PerspectiveCamera(55, W / H, 0.05, 80);
 window.views = prop.views;
 window.shot = (i) => { const [px, py, pz, tx, ty, tz, fov] = prop.views[i]; cam.fov = fov; cam.updateProjectionMatrix(); cam.position.set(px, py, pz); cam.lookAt(tx, ty, tz); r.render(sc, cam); return true; };
+window.shotAt = (px, py, pz, tx, ty, tz, fov = 55) => { cam.fov = fov; cam.updateProjectionMatrix(); cam.position.set(px, py, pz); cam.lookAt(tx, ty, tz); r.render(sc, cam); return true; };
 window.ready = true;
 </script></body></html>

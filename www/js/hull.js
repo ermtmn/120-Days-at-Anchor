@@ -23,13 +23,13 @@ export function topY(z) { return DECK + sheer(z); }
 export function halfBreadth(z, y) {
   // Bodoslama yatık: alt su hatları daha kıçta biter
   const rake = (topY(z) - y) * 0.32;
-  const zb = z + rake;                                // pruva hesabı için kaydırılmış z
+  const zb = z - rake;                                // pruva hesabı için kaydırılmış z (alt su hatları daha kıçta sivrilir)
   let b = BEAM;
   // Pruva girişi: z -9'dan uca doğru incelir; üstte daha dolgun (flare)
   if (zb < -9) {
     const t = Math.min(1, (-9 - zb) / (-9 - Z_BOW));
     const flare = 0.55 + 0.45 * sstep(KEEL, topY(z), y); // yukarı doğru dolgunlaşır
-    b *= Math.max(0, Math.pow(1 - t, 0.62 + 0.5 * (1 - flare)));
+    b *= Math.max(0, Math.pow(1 - t, 0.9 + 0.45 * (1 - flare)));   // üstten bakınca V şeklinde sivri pruva (eskiden yuvarlak/küt görünüyordu)
   }
   // Kıç: güvertede ayna köşeleri yuvarlak, su altında pervaneye doğru incelir (run)
   if (z > 12) {
