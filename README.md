@@ -176,6 +176,11 @@ npm run simulate     # denge testi (Node gerekir)
 
 1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
 
+### 0.38.0 (mazot ve bekleme)
+- Mazot artık görev ödüllerinden de gelir (`d_cards`, `d_talk`, `d_engine`, `w_jobs`, `w_talk`). Jeneratör ancak bir günlük mazot (`FUEL_DAY`) varsa çalışır; Kumanya eksik miktarı gösterir. Mazot ya da Rıza yoksa "jeneratör açık" görevi verilmez.
+- İş süreleri: balık 20→12, temizlik 15→10, boya 12→9, su/yemek/yağmur/vardiya 10→8, ağ 10→7 dk.
+- Denge ölçümü: `tools/player/oyun_120.py` JENERATÖR satırları.
+
 ### 0.37.0 (sanal oyuncu)
 Oyun, `tools/player/oyun_120.py` ile telefonda oynar gibi denenir (sanal-oyuncu becerisinin `robot_web.py` aracıyla):
 `TIP=ozenli GUN=120 python3 robot_web.py www --oyun tools/player/oyun_120.py --out /tmp/rapor --sure 7000 [--ekran se|ipad] [--dil en-US]`

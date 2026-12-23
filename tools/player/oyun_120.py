@@ -78,7 +78,7 @@ def give(r, ids):
         if who == 'levan' and TIP == 'ozenli': js = ['fish', 'net']
         for j in js:
             tab(r, 'deck'); sel = f'#marks [data-job={j}].ready'
-            if j in ('gen', 'rain') and not S(r, "S.gen==='off'&&S.res.u>0" if j == 'gen' else "S.weather==='rain'"): continue   # ekranda: jeneratör/yağmur zaten görünür
+            if j in ('gen', 'rain') and not S(r, "S.gen==='off'&&S.res.u>=3.5" if j == 'gen' else "S.weather==='rain'"): continue   # ekranda: jeneratör/yağmur zaten görünür
             go(r, LOC[j]); r.wait(.25)
             if not r.page.evaluate("s=>!!document.querySelector(s)", sel): continue
             n = 0
@@ -94,6 +94,9 @@ def give(r, ids):
             if tap(r, '#sheet [data-act=start]', 'işi başlat', '__dbg.S.jobs.length'): break
         clear(r)
 def tempo(r):
+    for a, b in ((1, 30), (31, 120)):
+        L = [Z.get('gen', {}).get(d, -1) for d in range(a, b + 1)]; L = [x for x in L if x >= 0]
+        if L: r.log('JENERATÖR', f"{a}-{b}. gün: {len(L)} akşamın {sum(L)}'i ışıklı (%{100 * sum(L) / len(L):.0f}), en uzun karanlık {max(map(len, ''.join(map(str, L)).split('1')))} gün")
     for n, a, b in (('1. gün', 1, 1), ('2-3. gün', 2, 3), ('4-30. gün', 4, 30), ('31+', 31, 999)):
         L = [d for d in Z['days'] if a <= d['d'] <= b]
         if L:
@@ -138,7 +141,7 @@ def play(r):
             if TIP == 'ozenli' and re.search(r'biter|ayrılır|ends|leaves', q[sd][0]) or re.search(r'oyun.*biter|game ends', q[sd][0]):   # okuyan insan uyarıyı görür
                 if not q[o][1]: sd = o
             tap(r, f'#sheet [data-side={sd}]', 'karar ' + sd, '__dbg.S.stats.cards')
-        elif has(r, '#sheet [data-m]'): aud(r, 'aksam_payi'); m = 'equal' if TIP == 'ozenli' else r.rng.choice(['equal', 'half', 'workers']); tap(r, f'#sheet [data-m={m}]', 'akşam payı', '__dbg.S.phase')
+        elif has(r, '#sheet [data-m]'): aud(r, 'aksam_payi'); Z.setdefault('gen', {})[S(r, 'S.day')] = S(r, "S.crew.riza.onboard?+(S.gen==='on'):-1"); m = 'equal' if TIP == 'ozenli' else r.rng.choice(['equal', 'half', 'workers']); tap(r, f'#sheet [data-m={m}]', 'akşam payı', '__dbg.S.phase')
         elif has(r, '#sheet [data-act=testunlock]'): aud(r, 'satin_alma'); r.log('AKIŞ', f'satın alma ekranı {d}. günün akşamında'); tap(r, '#sheet [data-act=testunlock]', 'test kilidi')
         else: tap(r, '#sheet [data-act=close]', 'kartı kapat')
         return True

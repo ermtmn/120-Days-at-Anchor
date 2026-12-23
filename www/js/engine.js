@@ -2,7 +2,8 @@
 // Akış: gündüz (olaylar + gerçek zamanlı işler) → "Günü bitir" → akşam payı → gece olayı → yeni gün
 import { CARDS, CARD_BY_ID } from './cards.js';
 import { makeIMO, bareName } from './countries.js';
-import { JOBS } from './jobs.js';
+import { JOBS, FUEL_DAY } from './jobs.js';
+export { FUEL_DAY };
 
 import * as SO from './social.js';
 export const CREW = ['riza', 'hamdi', 'yasar', 'levan', 'deniz'];
@@ -11,7 +12,7 @@ export const FULL_DAYS = 120;
 export const DAY_EVENTS = 2;           // günde 2 olay + 1 gece olayı
 export const CARGOS = ['cement', 'corn', 'scrap', 'rebar'];
 
-const FOOD_PER = 1.1, WATER_PER = 1.25, FUEL_DAY = 3.5;
+const FOOD_PER = 1.1, WATER_PER = 1.25;
 
 function rng(s) {
   let t = (s.seed = (s.seed + 0x6D2B79F5) >>> 0);
@@ -125,27 +126,28 @@ export function foodDays(s) { const n = onboard(s).length + 1; return kcalOf(s) 
 // metric: ilerlemeyi artıran olay. Günlük 3 görev her sabah, haftalık 2 görev her 7 günde bir yenilenir.
 export const QUESTS = {
   // Ödüller hayatta kalmaya yarar: kumanya (kalem kalem), mazot, tatlı su
-  d_cards:   { kind: 'daily',  metric: 'cards',     goal: 2, fx: { f: 2, fKind: 'rice' } },
+  d_cards:   { kind: 'daily',  metric: 'cards',     goal: 2, fx: { u: 1.5 } },
   d_job:     { kind: 'daily',  metric: 'jobStart',  goal: 1, fx: { f: 1.5, fKind: 'beans' } },
   d_fish:    { kind: 'daily',  metric: 'fish',      goal: 1, fx: { f: 2, fKind: 'cans' } },
-  d_gen:     { kind: 'daily',  metric: 'genEnd',    goal: 1, fx: { w: 3 } },
+  d_gen:     { kind: 'daily',  metric: 'genEnd',    goal: 1, days: 1, fx: { w: 3 } },
   d_equal:   { kind: 'daily',  metric: 'equal',     goal: 1, fx: { f: 2, fKind: 'pasta' } },
   d_rain:    { kind: 'daily',  metric: 'rainJob',   goal: 1, fx: { w: 3 }, wx: 'rain' },
-  d_engine:  { kind: 'daily',  metric: 'v_engine',  goal: 1, fx: { sup: { detergent: 2, sponge: 2 } } },
+  d_engine:  { kind: 'daily',  metric: 'v_engine',  goal: 1, fx: { u: 1, sup: { detergent: 2 } } },
   d_bridge:  { kind: 'daily',  metric: 'v_bridge',  goal: 1, fx: { f: 1.5, fKind: 'lentil' } },
   d_mess:    { kind: 'daily',  metric: 'v_mess',    goal: 1, fx: { f: 1.5, fKind: 'oil' } },
-  d_clean:   { kind: 'daily',  metric: 'clean',     goal: 1, fx: { sup: { bleach: 1.5, soap: 4 } } },
-  d_talk:    { kind: 'daily',  metric: 'talk',      goal: 2, fx: { f: 1.5, fKind: 'bulgur' } },
-  w_jobs:    { kind: 'weekly', metric: 'jobDone',   goal: 6, fx: { f: 6, fKind: 'cans' } },
+  d_clean:   { kind: 'daily',  metric: 'clean',     goal: 1, fx: { sup: { bleach: 1.5, sponge: 2 } } },
+  d_talk:    { kind: 'daily',  metric: 'talk',      goal: 2, fx: { u: 1.5 } },
+  w_jobs:    { kind: 'weekly', metric: 'jobDone',   goal: 6, fx: { u: 3, f: 3, fKind: 'cans' } },
   w_cards:   { kind: 'weekly', metric: 'cards',     goal: 10, fx: { f: 5, fKind: 'cheese' } },
-  w_gen:     { kind: 'weekly', metric: 'genEnd',    goal: 5, fx: { sup: { tp: 24, soap: 6 }, w: 4 } },
+  w_gen:     { kind: 'weekly', metric: 'genEnd',    goal: 5, days: 5, fx: { sup: { tp: 24, soap: 6 }, w: 4 } },
   w_fish:    { kind: 'weekly', metric: 'fish',      goal: 3, fx: { f: 5, fKind: 'oil' } },
   w_equal:   { kind: 'weekly', metric: 'equal',     goal: 5, fx: { f: 6, fKind: 'rice' } },
-  w_talk:    { kind: 'weekly', metric: 'talk',      goal: 12, fx: { w: 8 } }
+  w_talk:    { kind: 'weekly', metric: 'talk',      goal: 12, fx: { u: 3, w: 4 } }
 };
 function rollQuests(s) {
   if (!s.quests) s.quests = { daily: [], weekly: [], week: 0 };
-  const okWx = q => !q.wx || q.wx === (s.weather || 'clear');
+  // Hava uygun mu; jeneratör görevi için depoda yeterli gün mazot ve Rıza var mı (yapılamayacak görev verilmez)
+  const okWx = q => (!q.wx || q.wx === (s.weather || 'clear')) && (!q.days || (s.res.u >= q.days * FUEL_DAY && s.crew.riza.onboard));
   const draw = (kind, n) => {
     let pool = Object.keys(QUESTS).filter(id => QUESTS[id].kind === kind && okWx(QUESTS[id]));
     if (kind === 'daily' && s.weather === 'rain') pool = ['d_rain', ...pool.filter(x => x !== 'd_rain')];
@@ -171,7 +173,7 @@ export function claimQuest(s, id) {
   q.claimed = true; applyFx(s, QUESTS[id].fx); s.log.push({ day: s.day, quest: id });
   return QUESTS[id].fx;
 }
-// Bölüm hediyeleri: 30, 60, 90 ve 119. günlerde açılan, normal ödüllerden kıymetli sandıklar. Mazot yalnız burada gelir.
+// Bölüm hediyeleri: 30, 60, 90 ve 119. günlerde açılan, normal ödüllerden kıymetli sandıklar; mazotun büyük kısmı burada (azar azar görevlerden de gelir).
 export const GIFTS = {
   30:  { u: 25, f: 6, fKind: 'cans', sup: { soap: 10, tp: 30 } },
   60:  { u: 25, w: 15, f: 5, fKind: 'rice', sup: { detergent: 4, bleach: 3 } },
@@ -682,7 +684,7 @@ function endOfDay(s) {
   if (s.gen === 'on') {
     s.res.u = clamp(s.res.u - FUEL_DAY);
     qbump(s, 'genEnd');
-    if (s.res.u <= 0) s.gen = 'off';
+    if (s.res.u < FUEL_DAY) s.gen = 'off';   // bir günlük mazot kalmadıysa susar; ödüllerle birikince yeniden çalıştırılır
     spoil(s, 0.02);
   } else {
     applyFx(s, { m: -4 });

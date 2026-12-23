@@ -113,6 +113,7 @@ export const STR = {
     questsHelp: 'Görevleri yap, ödülünü al. Ödüller doğrudan kilere, tanklara ve dolaplara eklenir.', moraleUp: m => `moral +${m}`,
     fresh: 'Taze (soğuk oda)', dry: 'Kuru erzak', tanks: 'Tanklar', foodDays: n => `Yiyecek yaklaşık ${n} gün yeter`, noTea: 'Çay bitti, moral düşüyor',
     waterTank: 'Tatlı su', fuelTank: 'Mazot', daysLeft: n => `~${n} gün`, coldOff: 'Jeneratör kapalı: soğuk oda çalışmıyor, taze yiyecek bozuluyor',
+    fuelWait: (a, b) => `Çalışması için bir günlük mazot gerek: ${a} / ${b} lt. Görev ödüllerinden mazot gelir.`,
     questsTitle: 'Görevler', daily: 'Günlük', weekly: 'Haftalık', claim: 'Ödülü al', claimed: 'Alındı', weekN: n => `${n}. hafta`, resetDaily: 'Yarın sabah yenilenir', resetWeekly: d => `${d} gün sonra yenilenir`,
     quests: {
       d_cards: 'Bugün 2 olayı karara bağla', d_job: 'Bir iş başlat', d_fish: 'Levan balık tutsun', d_gen: 'Günü jeneratör açık bitir',
@@ -347,6 +348,7 @@ export const STR = {
     questsHelp: 'Do the tasks and claim the reward. Rewards go straight into the pantry, tanks and lockers.', moraleUp: m => `morale +${m}`,
     fresh: 'Fresh (cold room)', dry: 'Dry stores', tanks: 'Tanks', foodDays: n => `Food lasts about ${n} days`, noTea: 'Out of tea, morale is dropping',
     waterTank: 'Fresh water', fuelTank: 'Diesel', daysLeft: n => `~${n} days`, coldOff: 'Generator off: the cold room is down and fresh food is spoiling',
+    fuelWait: (a, b) => `It needs one day of diesel to run: ${a} / ${b} L. Task rewards bring diesel.`,
     questsTitle: 'Tasks', daily: 'Daily', weekly: 'Weekly', claim: 'Claim', claimed: 'Claimed', weekN: n => `Week ${n}`, resetDaily: 'Resets tomorrow morning', resetWeekly: d => `Resets in ${d} days`,
     quests: {
       d_cards: 'Settle 2 events today', d_job: 'Start a job', d_fish: 'Have Levan go fishing', d_gen: 'End the day with the generator on',

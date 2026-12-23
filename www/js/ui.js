@@ -12,7 +12,7 @@ import { createScene } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.37.1';
+const VERSION = '0.38.0';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -690,7 +690,7 @@ function holdView() {
   const sup = id => line(t.supply[id], Sp[id] || 0, E.SUPPLY[id].start, E.SUPPLY[id].unit, prevS[id]);
   // özet kartları: yiyecek / su / yakıt / temizlik
   const fd = Math.max(0, Math.floor(E.foodDays(S)));
-  const wPer = 1.25 * n, wd = Math.floor(S.res.w / wPer), ud = S.gen === 'on' ? Math.floor(S.res.u / 3.5) : null;
+  const wPer = 1.25 * n, wd = Math.floor(S.res.w / wPer), ud = S.gen === 'on' ? Math.floor(S.res.u / E.FUEL_DAY) : null;
   const supOut = E.supplyOut(S).length, supLow = E.SUPPLY_IDS.filter(id => (Sp[id] || 0) < E.SUPPLY[id].start * 0.2).length;
   const card = (ic, label, val, sub, bad) => `<div class="scard ${bad ? 'bad' : ''}">${icon(ic)}<b>${val}</b><span>${label}</span><small>${sub}</small></div>`;
   const sum = `<div class="scards">
@@ -707,7 +707,7 @@ function holdView() {
   const low = all.map(x => ({ ...x, r: rate(x.v, x.was) })).filter(x => (x.v <= 0 && x.was > 0) || (x.r > 0 && x.v / x.r < 7)).sort((a, b) => (a.r ? a.v / a.r : 0) - (b.r ? b.v / b.r : 0)).slice(0, 5);
   const lowHtml = low.length ? `<div class="pgroup lowg"><h3>${t.runningLow}<small>${t.runningLowHelp}</small></h3>${low.map(x => line(x.name, x.v, x.max, x.unit, x.was)).join('')}</div>` : '';
   return `${boatHtml()}${sum}
-    ${S.gen !== 'on' ? `<div class="warnrow">${t.coldOff}</div>` : ''}
+    ${S.gen !== 'on' ? `<div class="warnrow">${t.coldOff}${S.res.u < E.FUEL_DAY ? `<br>${t.fuelWait(Math.round(S.res.u / 100 * E.TANKS.u), Math.round(E.FUEL_DAY / 100 * E.TANKS.u))}` : ''}</div>` : ''}
     ${(P.tea || 0) <= 0 ? `<div class="warnrow">${t.noTea}</div>` : ''}
     ${lowHtml}
     <p class="phelp">${t.pantryHelp}</p>
