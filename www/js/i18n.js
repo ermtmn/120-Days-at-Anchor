@@ -66,9 +66,9 @@ export const STR = {
     needJobs: n => `Görev bekliyor: ${n}`, needJobsHelp: 'Herkese günde en az bir görev ver. Görevler kişinin bulunduğu yerde, işaretli noktalarda.',
     coachSkip: 'Rehberi kapat', coachAgain: 'Rehberi yeniden göster', coachReset: 'Rehber yeni günlerde yeniden gösterilecek',
     coach: {
-      look: ['Gemin bu', 'Tek parmakla çevir, iki parmakla yakınlaştır. Geminin her köşesine bakabilirsin.'],
+      look: ['Gemin bu', 'Sol alttaki yuvarlakla yürü, ekranın geri kalanında parmağını kaydırıp etrafına bak. Kenardaki oklu işaretler seni bekleyen işleri gösterir.'],
       event: ['Biri seninle konuşmak istiyor', 'Başında <b>!</b> olan kişiye dokun ya da aşağıdaki düğmeye bas.'],
-      card: ['Her kararın bir bedeli var', 'Altındaki işaretler kimin etkileneceğini gösterir. Ne seçersen mürettebat hatırlar.'],
+      card: ['Her kararın bir bedeli var', 'Seçimin güveni, morali ya da kumanyayı değiştirir. Ne seçersen mürettebat hatırlar.'],
       job: ['İşler gerçek zamanlı sürer', 'Kalan süre burada. Uygulamayı kapatsan da iş sürer; bitince bildirim gelir.'],
       endday: ['Olaylar bitti', 'İşler sürse de günü bitirebilirsin. Akşam kumanyayı paylaştıracaksın.'],
       evening: ['Akşam payı', 'Eşit pay herkesi memnun eder ama kiler çabuk biter. Yarım pay stoğu uzatır, morali düşürür.'],
@@ -108,7 +108,7 @@ export const STR = {
     supply: { soap: 'Sabun', tp: 'Tuvalet kâğıdı', detergent: 'Deterjan', bleach: 'Çamaşır suyu', sponge: 'Sünger ve bez' }, supplies: 'Temizlik malzemesi',
     otherFood: 'Konserve, kahvaltılık ve diğer', outOf: 'Bitti', perDay: '/gün', runningLow: 'Azalanlar', runningLowHelp: 'Bu hızla bir haftadan az yetecekler',
     pantryHelp: 'Akşam sofrası her gün kilerden düşer: önce taze yiyecek, sonra kuru erzak. Balık tutmak ve yemek pişirmek kileri korur. Yiyecek ya da su biterse mürettebatın sağlığı her gün düşer; sağlığı biten olursa gemi tahliye edilir.',
-    foodShort: 'Yiyecek', cleanShort: 'Temizlik', supplyShort: 'sabun, deterjan…', dShort: n => `${n} gün`, genOffShort: 'Jeneratör kapalı', outN: n => `${n} kalem bitti`, lowN: n => `${n} kalem az`, okShort: 'Yeterli', noCash: 'Kasada para yetmiyor', hullSub: 'sıfırlanırsa gemi kaybedilir', cashSub: 'kasa',
+    foodShort: 'Yiyecek', cleanShort: 'Temizlik', supplyShort: 'sabun, deterjan…', dShort: n => `${n} gün`, genOffShort: 'Jeneratör kapalı', outN: n => `${n} kalem bitti`, lowN: n => `${n} kalem az`, okShort: 'Yeterli', noCash: 'Kasada para yetmiyor', willLeave: n => `${n} gemiden ayrılır`, willEnd: 'Oyun burada biter', hullSub: 'sıfırlanırsa gemi kaybedilir', cashSub: 'kasa',
     giftsTitle: 'Bölüm hediyeleri', giftsHelp: '30, 60, 90 ve 119. günlerde açılır. İçinden ne çıkacağı sürpriz.', surprise: 'Sürpriz', giftGot: 'Hediyeden çıktı:', giftDay: d => `${d}. gün`, giftIn: n => `${n} gün sonra`, giftReady: 'Açılmaya hazır', giftOpen: 'Aç',
     questsHelp: 'Görevleri yap, ödülünü al. Ödüller doğrudan kilere, tanklara ve dolaplara eklenir.', moraleUp: m => `moral +${m}`,
     fresh: 'Taze (soğuk oda)', dry: 'Kuru erzak', tanks: 'Tanklar', foodDays: n => `Yiyecek yaklaşık ${n} gün yeter`, noTea: 'Çay bitti, moral düşüyor',
@@ -232,7 +232,7 @@ export const STR = {
     accident: n => `${n} acele ederken yaralandı.`,
     endDay: 'Günü bitir', eventsWaiting: n => `${n} olay bekliyor`, ok: 'Tamam',
     notifTitle: '120 Days at Anchor', remindSet: 'Gemiyi hatırlat', remind1: (w, d) => `${d}. gün. ${w} güvertede seni soruyor, kaptan.`, remind2: d => `Gemi hâlâ demirde, ${d}. gün bıraktığın yerde duruyor.`, remind3: 'Mürettebat hâlâ gemide. Hazır olduğunda devam edebilirsin, kaptan.',
-    locs: { deck: 'Güverte', corridor: 'Koridor', bridge: 'Köprüüstü', captain: 'Kaptan kamarası', cabins: 'Kamaralar', mess: 'Salon', engine: 'Makine', hold: 'Ambar' }
+    capShort: 'Kaptan', brShort: 'Köprü', locs: { deck: 'Güverte', corridor: 'Koridor', bridge: 'Köprüüstü', captain: 'Kaptan kamarası', cabins: 'Kamaralar', mess: 'Salon', engine: 'Makine', hold: 'Ambar' }
   },
   en: {
     title: '120 Days at Anchor',
@@ -300,9 +300,9 @@ export const STR = {
     needJobs: n => `Waiting for a job: ${n}`, needJobsHelp: 'Give everyone at least one job a day. Jobs are at the marked spots where each person works.',
     coachSkip: 'Turn off guide', coachAgain: 'Show the guide again', coachReset: 'The guide will show again',
     coach: {
-      look: ['This is your ship', 'Drag with one finger to turn, pinch to zoom. You can look at every corner of her.'],
+      look: ['This is your ship', 'Walk with the circle at the bottom left; drag anywhere else to look around. Marks with an arrow at the edge show jobs waiting for you.'],
       event: ['Someone wants to talk to you', 'Tap the person with a <b>!</b> above their head, or the button below.'],
-      card: ['Every decision has a cost', 'The marks below show who will be affected. Whatever you choose, the crew will remember.'],
+      card: ['Every decision has a cost', 'Your choice changes trust, morale or supplies. Whatever you choose, the crew will remember.'],
       job: ['Jobs run in real time', 'Time left is shown here. The job goes on even if you close the app; you\'ll get a notification.'],
       endday: ['No more events', 'You can end the day even while jobs are running. In the evening you will share out the food.'],
       evening: ['Evening rations', 'Equal shares keep everyone happy but empty the pantry fast. Half rations stretch the food and sink morale.'],
@@ -342,7 +342,7 @@ export const STR = {
     supply: { soap: 'Soap', tp: 'Toilet paper', detergent: 'Detergent', bleach: 'Bleach', sponge: 'Sponges and rags' }, supplies: 'Cleaning supplies',
     otherFood: 'Tins, breakfast and other', outOf: 'Out', perDay: '/day', runningLow: 'Running low', runningLowHelp: 'At this rate they last less than a week',
     pantryHelp: 'Supper comes out of the pantry every day: fresh food first, then dry stores. Fishing and cooking stretch the pantry. If food or water runs out, the crew\'s health drops every day; if anyone\'s health hits zero, the ship is evacuated.',
-    foodShort: 'Food', cleanShort: 'Cleaning', supplyShort: 'soap, detergent…', dShort: n => `${n} days`, genOffShort: 'Generator off', outN: n => `${n} items out`, lowN: n => `${n} items low`, okShort: 'Enough', noCash: 'Not enough cash', hullSub: 'at zero the ship is lost', cashSub: 'cash box',
+    foodShort: 'Food', cleanShort: 'Cleaning', supplyShort: 'soap, detergent…', dShort: n => `${n} days`, genOffShort: 'Generator off', outN: n => `${n} items out`, lowN: n => `${n} items low`, okShort: 'Enough', noCash: 'Not enough cash', willLeave: n => `${n} leaves the ship`, willEnd: 'The game ends here', hullSub: 'at zero the ship is lost', cashSub: 'cash box',
     giftsTitle: 'Chapter gifts', giftsHelp: 'Unlock on days 30, 60, 90 and 119. What\'s inside is a surprise.', surprise: 'Surprise', giftGot: 'Inside the gift:', giftDay: d => `Day ${d}`, giftIn: n => `in ${n} days`, giftReady: 'Ready to open', giftOpen: 'Open',
     questsHelp: 'Do the tasks and claim the reward. Rewards go straight into the pantry, tanks and lockers.', moraleUp: m => `morale +${m}`,
     fresh: 'Fresh (cold room)', dry: 'Dry stores', tanks: 'Tanks', foodDays: n => `Food lasts about ${n} days`, noTea: 'Out of tea, morale is dropping',
@@ -466,7 +466,7 @@ export const STR = {
     accident: n => `${n} got hurt while rushing.`,
     endDay: 'End the day', eventsWaiting: n => `${n} event${n === 1 ? "" : "s"} waiting`, ok: 'OK',
     notifTitle: '120 Days at Anchor', remindSet: 'Ship reminders', remind1: (w, d) => `Day ${d}. ${w} is on deck asking for you, captain.`, remind2: d => `The ship is still at anchor, day ${d}, right where you left it.`, remind3: 'The crew is still aboard. Carry on whenever you are ready, captain.',
-    locs: { deck: 'Deck', corridor: 'Corridor', bridge: 'Bridge', captain: 'Captain\'s cabin', cabins: 'Cabins', mess: 'Mess', engine: 'Engine', hold: 'Hold' }
+    capShort: 'Captain', brShort: 'Bridge', locs: { deck: 'Deck', corridor: 'Corridor', bridge: 'Bridge', captain: 'Captain\'s cabin', cabins: 'Cabins', mess: 'Mess', engine: 'Engine', hold: 'Hold' }
   }
 };
 

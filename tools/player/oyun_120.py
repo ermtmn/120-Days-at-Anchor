@@ -1,0 +1,177 @@
+"""120 Days at Anchor için oynayış (sanal-oyuncu becerisinin robot_web.py aracıyla: --oyun tools/player/oyun_120.py).
+İnsan gibi: yalnız ekranda görüneni kullanır, işareti göremezse parmağıyla etrafına bakar, düğmenin ortasını ıskalar.
+Oyun durumunu (__dbg.S) karar için değil, "dokunuş işledi mi" ölçümü için okur.
+Bekleme: telefonu bırakıp dönmüş gibi saat ileri alınır; toplamı TEMPO satırlarında yazılır.
+Ortam: TIP=ozenli|acemi, GUN=120
+"""
+import json, os, re
+TIP = os.environ.get('TIP', 'ozenli'); GUN = int(os.environ.get('GUN', '120'))
+IGNORE = [r'GPU stall', r'favicon', r'context lost', r'CONTEXT_LOST']
+LOC = dict(water='engine', gen='engine', maint='engine', fish='deck', net='deck', rain='deck', radio='bridge', watch='bridge', clean='hold', paint='deck', cook='mess', bread='mess')
+WHO = dict(gen='riza', maint='riza', water='riza', clean='hamdi', paint='hamdi', cook='yasar', bread='yasar', fish='levan', net='levan', rain='deniz', radio='deniz', watch='deniz')
+AD = dict(riza='Rıza', hamdi='Hamdi', yasar='Yaşar', levan='Levan', deniz='Deniz')
+Z = dict(boot=False, day=1, taps=0, looks=0, wait=0, read=0, ads=0, days=[], find={}, aud=set(), last='', idle=0, done=set(), over=False)
+JS = r"""()=>{ if(window.__o) return; let off=0; const n0=Date.now.bind(Date); Date.now=()=>n0()+off; window.__ileri=ms=>{off+=ms};
+ const vis=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>1&&r.height>1&&s.visibility!=='hidden'&&s.display!=='none'&&+s.opacity>.05&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth};
+ const T='button,a.setrow,select,input,.vstick', nm=e=>(e.innerText||e.getAttribute('aria-label')||e.className||e.id||e.tagName).toString().trim().replace(/\s+/g,' ').slice(0,32);
+ for(const P of [WebGL2RenderingContext.prototype]) for(const k of ["drawElements","drawArrays"]){const f=P[k];P[k]=function(){if(window.__ciz!==false)return f.apply(this,arguments)}}
+ window.__o={vis,hit(sel,fx,fy){const L=[...document.querySelectorAll(sel)].filter(vis);if(!L.length)return null;const e=L[0],r=e.getBoundingClientRect(),x=r.left+r.width*fx,y=r.top+r.height*fy,h=document.elementFromPoint(x,y),k=h&&(h.closest(T)||h);
+   return{x,y,ok:!!h&&(h===e||e.contains(h)||k===e),by:h?nm(k)+' <'+(k.className||k.tagName)+'>':'ekran dışı',dis:!!e.disabled,inn:x>0&&y>0&&x<innerWidth&&y<innerHeight}},
+ cak(){const B=[...document.querySelectorAll(T)].filter(vis).filter(e=>{const r=e.getBoundingClientRect(),h=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return h&&(e===h||e.contains(h))}),o=[];
+   for(let i=0;i<B.length;i++)for(let j=i+1;j<B.length;j++){if(B[i].contains(B[j])||B[j].contains(B[i]))continue;const p=B[i].getBoundingClientRect(),q=B[j].getBoundingClientRect(),w=Math.min(p.right,q.right)-Math.max(p.left,q.left),h=Math.min(p.bottom,q.bottom)-Math.max(p.top,q.top);if(w>4&&h>4&&w*h>.18*Math.min(p.width*p.height,q.width*q.height))o.push(nm(B[i])+' × '+nm(B[j]))}
+   const t=document.body.innerText.split('\n').filter(x=>/undefined|NaN|\[object|\{\w+\}|\bnull\b/.test(x));return[o,t]}}}"""
+def S(r, e): return r.page.evaluate("()=>{const S=window.__dbg&&window.__dbg.S;if(!S)return null;return " + e + "}")
+def has(r, s): return r.page.evaluate("s=>[...document.querySelectorAll(s)].some(__o.vis)", s)
+def txt(r, s):
+    t = r.page.evaluate("s=>{const e=document.querySelector(s);return e?e.innerText:''}", s); Z['read'] += len(t); return t
+def ciz(r, on):   # ekran kartı yok: 3D yalnız görüntü alınırken çizilir (oyun mantığı aynen işler)
+    if Z['boot']: r.page.evaluate('v=>{window.__ciz=v}', on); r.wait(.9 if on else 0)
+def shot(r, n): ciz(r, True); r.shot(n); ciz(r, False)
+def bekle(r, sel, sn=3):
+    for _ in range(int(sn * 5)):
+        if has(r, sel): return True
+        r.wait(.2)
+    return False
+def aud(r, n):
+    if n in Z['aud']: return
+    Z['aud'].add(n); ciz(r, True); r.wait(.3); r.audit(r.page.evaluate(CL)); r.shot('o_' + n); ciz(r, False); o, t = r.page.evaluate("()=>__o.cak()")
+    if o: r.log('ÇAKIŞMA', n + ': ' + ' · '.join(o[:6]))
+    if t: r.log('HATA', 'bozuk yazı, ' + n + ': ' + ' / '.join(t[:3]))
+def tap(r, sel, what, chk=None):
+    f = [sel, r.rng.uniform(.27, .73), r.rng.uniform(.3, .7)]; h = None
+    for _ in range(8):      # insan, kayarak gelen karta durunca basar
+        q = h; h = r.page.evaluate('([s,x,y])=>__o.hit(s,x,y)', f)
+        if q and h and abs(q['y'] - h['y']) < 1 and abs(q['x'] - h['x']) < 1: break
+        r.page.wait_for_timeout(70)
+    if not h: r.log('YOK', 'düğme görünmüyor: ' + what); shot(r, 'yok_' + what); return False
+    if not h['inn']: r.log('TAŞMA', 'düğme ekran dışında: ' + what)
+    elif not h['ok'] and not h['dis']:
+        Z.setdefault('ort', {}).setdefault(what + ' ← ' + h['by'], 0); Z['ort'][what + ' ← ' + h['by']] += 1; r.log('ÖRTÜLÜ', f"{what} düğmesinin üstünde: {h['by']}"); shot(r, 'ortulu_' + what)
+    b = r.js(chk) if chk else None; r.tap(h['x'], h['y']); Z['taps'] += 1; r.wait(r.rng.uniform(.2, .4))
+    if chk and h['ok'] and r.js(chk) == b:
+        r.wait(.8)
+        if r.js(chk) == b: Z.setdefault('olu', {}).setdefault(what, 0); Z['olu'][what] += 1; r.log('ÖLÜ', 'dokunuş işlemedi: ' + what); shot(r, 'olu_' + what); return False
+    return True
+def clear(r):
+    for _ in range(8):
+        if has(r, '.fakead'): Z['ads'] += 1; r.wait(3.2); tap(r, '.fakead button', 'reklamı kapat')
+        elif has(r, '#coach .cok'):
+            n = r.js("document.querySelector('#coach').dataset.id"); aud(r, 'rehber_' + n); txt(r, '#coach'); r.log('AKIŞ', f"rehber adımı: {n} ({Z['day']}. gün)"); tap(r, '#coach .cok', 'rehber Tamam ' + n); r.wait(.25)
+        else: return
+def tab(r, t):
+    if not has(r, f'#tabbar [data-tab={t}].on'): tap(r, f'#tabbar [data-tab={t}]', 'sekme ' + t, "document.querySelector('#tabbar .on')?.dataset.tab"); r.wait(.15); clear(r)
+    aud(r, 'sekme_' + t)
+def go(r, l):
+    if r.page.evaluate("l=>document.querySelector('#locbar .on')?.dataset.loc===l", l): return
+    for _ in range(6):
+        q = r.page.evaluate("l=>{const e=document.querySelector(`#locbar [data-loc=${l}]`);if(!e)return null;const r=e.getBoundingClientRect();return[r.left,r.right,r.top+r.height/2]}", l)
+        if not q: return
+        if q[0] >= 0 and q[1] <= r.w: break
+        dx = -190 if q[1] > r.w else 190; r.swipe(r.w / 2 - dx / 2, q[2], r.w / 2 + dx / 2, q[2], .2); Z['looks'] += 1; r.wait(.5)
+    tap(r, f'#locbar [data-loc={l}]', 'bölüm ' + l, '__dbg.scene.location'); r.wait(.3); clear(r); aud(r, 'oda_' + l)
+def sc(r, sel): r.page.evaluate("s=>document.querySelector(s).scrollIntoView({block:'center'})", sel); r.wait(.1)
+def give(r, ids):
+    for who in ids:
+        js = [j for j, w in WHO.items() if w == who and j not in ('rain', 'gen')]; r.rng.shuffle(js)
+        if who == 'riza': js = ['gen'] + js
+        if who == 'deniz': js = ['rain'] + js
+        if who == 'levan' and TIP == 'ozenli': js = ['fish', 'net']
+        for j in js:
+            tab(r, 'deck'); sel = f'#marks [data-job={j}].ready'
+            if j in ('gen', 'rain') and not S(r, "S.gen==='off'&&S.res.u>0" if j == 'gen' else "S.weather==='rain'"): continue   # ekranda: jeneratör/yağmur zaten görünür
+            go(r, LOC[j]); r.wait(.25)
+            if not r.page.evaluate("s=>!!document.querySelector(s)", sel): continue
+            n = 0
+            while n < 9:
+                h = r.page.evaluate("s=>__o.hit(s,.5,.5)", sel)
+                if h and h['inn'] and h['ok']: break
+                r.swipe(r.w * .72, r.h * .42, r.w * .3, r.h * .42, .18); Z['looks'] += 1; n += 1; r.wait(.7)
+            if n >= 9: Z.setdefault('kayip', {}).setdefault(j, 0); Z['kayip'][j] += 1; r.log('YOK', f'"{j}" iş işareti tam tur dönünce de dokunulamıyor'); shot(r, 'kayip_' + j); continue
+            Z['find'].setdefault(j, []).append(n)
+            if not tap(r, sel, 'iş işareti ' + j): continue
+            if not bekle(r, '#sheet.on [data-act=start]'): r.log('ÖLÜ', 'iş işareti kartı açmadı: ' + j); shot(r, 'kart_yok_' + j); continue
+            aud(r, 'is_karti'); txt(r, '#sheet')
+            if tap(r, '#sheet [data-act=start]', 'işi başlat', '__dbg.S.jobs.length'): break
+        clear(r)
+def tempo(r):
+    for n, a, b in (('1. gün', 1, 1), ('2-3. gün', 2, 3), ('4-30. gün', 4, 30), ('31+', 31, 999)):
+        L = [d for d in Z['days'] if a <= d['d'] <= b]
+        if L:
+            m = lambda k: sum(d[k] for d in L) / len(L)
+            r.log('TEMPO', f"{n} ({len(L)} gün): dokunuş {m('taps'):.0f}, etrafa bakma {m('looks'):.1f}, bekleme {m('wait') / 60:.1f} dk, okuma {m('read'):.0f} harf, reklam {m('ads'):.1f}, elde ≈{(m('taps') * 1.6 + m('looks') * 1.2 + m('read') / 18) / 60:.1f} dk")
+    for j, v in sorted(Z['find'].items(), key=lambda q: -sum(q[1]) / len(q[1])): r.log('ARAMA', f'"{j}" işareti: {len(v)} kez arandı, ortalama {sum(v) / len(v):.1f} kaydırma')
+    for k, t in (('ort', 'ÖRTÜLÜ'), ('olu', 'ÖLÜ'), ('kayip', 'KAYIP')):
+        for m, n in sorted(Z.get(k, {}).items(), key=lambda q: -q[1])[:10]: r.log('TOPLAM', f'{n}× {t}: {m}')
+CL = None
+def play(r):
+    global CL
+    if 'w0' not in Z:   # 5. günden sonra düğmeler arası oyalanma kısalır (reklam süresi hariç), 120 gün makul sürede bitsin
+        Z['w0'] = r.wait; r.wait = lambda sn: Z['w0'](sn if sn >= 3 or Z['day'] <= 5 else sn * .4)
+    import __main__; CL = __main__.COLLECT; r.js(JS)
+    if Z['over']: r.t0 = -1e9; return True            # bitti: ana döngü dursun
+    if not Z['boot']:
+        aud(r, 'giris')
+        if r.a.dil.startswith('en') and not has(r, '[data-l=en].on'): r.log('HATA', 'telefon İngilizce ama oyun Türkçe açıldı')
+        tap(r, '#cap', 'ad kutusu'); r.page.keyboard.type('Ermet', delay=50); r.page.keyboard.press('Enter'); tap(r, '#go', 'Başla')
+        r.page.wait_for_function('()=>window.__dbg&&window.__dbg.scene&&window.__dbg.scene.ready', timeout=60000); r.wait(1.5); Z['boot'] = True; Z['c0'] = {k: Z[k] for k in ('taps', 'looks', 'wait', 'read', 'ads')}; return True
+    clear(r); st = S(r, "({d:S.day,p:S.phase,c:S.clock,e:S.events.length,j:S.jobs.length,n:S.nightCard,s:S.report&&S.report.seen,k:S.stats.cards})")
+    if has(r, '.journalv'):
+        aud(r, 'son_ekrani'); r.log('MAÇ', 'SON: ' + r.page.inner_text('.jhead').replace('\n', ' · ')[:230]); shot(r, 'son_ust'); r.page.evaluate("()=>document.querySelector('.journalv').scrollTo(0,9999)"); shot(r, 'son_alt'); tempo(r); Z['over'] = True; return True
+    if st is None: return False
+    if st['d'] != Z['day']:
+        now = {k: Z[k] for k in Z['c0']}; Z['days'].append({k: now[k] - Z['c0'][k] for k in now} | dict(d=Z['day'])); Z['c0'] = now; Z['day'] = st['d']
+        if st['d'] % 10 == 0 or st['d'] == 5: r.log('MAÇ', f"{st['d']}. gün " + S(r, "Object.entries(S.res).map(([k,v])=>k+Math.round(v)).join(' ')+' | '+Object.entries(S.crew).map(([k,p])=>k+(p.onboard?' '+[p.trust,p.morale,p.health].map(Math.round).join('/'):' GİTTİ')).join(', ')"))
+        if st['d'] > GUN: tempo(r); Z['over'] = True; return True
+    key = json.dumps(st) + str(Z['wait']) + str(len(Z['done'])); Z['idle'] = Z['idle'] + 1 if key == Z['last'] else 0; Z['last'] = key
+    if Z['idle'] == 8: r.log('HATA', 'oyun ilerlemiyor: ' + key); shot(r, f"takildi_{st['d']}")
+    if Z['idle'] > 18: tempo(r); Z['over'] = True; return True
+    d, one = st['d'], lambda n: (n, st['d']) not in Z['done'] and not Z['done'].add((n, st['d']))
+    if not has(r, '#tabbar'): return False
+    tab(r, 'deck')
+    if has(r, '#sheet.on'):
+        txt(r, '#sheet')
+        if has(r, '#sheet [data-act=report]'): aud(r, 'sabah_raporu'); tap(r, '#sheet [data-act=report]', 'rapor Tamam')
+        elif has(r, '#sheet [data-side]'):
+            aud(r, 'gece_karti' if st['p'] == 'night' else 'olay_karti'); sd = r.rng.choice(['left', 'right'])
+            if r.page.evaluate("s=>document.querySelector(`#sheet [data-side=${s}]`).disabled", sd): sd = 'left' if sd == 'right' else 'right'
+            tap(r, f'#sheet [data-side={sd}]', 'karar ' + sd, '__dbg.S.stats.cards')
+        elif has(r, '#sheet [data-m]'): aud(r, 'aksam_payi'); m = 'equal' if TIP == 'ozenli' else r.rng.choice(['equal', 'half', 'workers']); tap(r, f'#sheet [data-m={m}]', 'akşam payı', '__dbg.S.phase')
+        elif has(r, '#sheet [data-act=testunlock]'): aud(r, 'satin_alma'); r.log('AKIŞ', f'satın alma ekranı {d}. günün akşamında'); tap(r, '#sheet [data-act=testunlock]', 'test kilidi')
+        else: tap(r, '#sheet [data-act=close]', 'kartı kapat')
+        return True
+    if st['p'] == 'day' and st['s'] and TIP == 'ozenli' and one('konus'):
+        tab(r, 'crew')
+        for w in AD:
+            q = f'[data-talk={w}]'
+            if not r.page.evaluate("s=>!!document.querySelector(s)", q) or (d > 3 and r.rng.random() < .4): continue
+            sc(r, q)
+            if not tap(r, q, 'konuş'): continue
+            bekle(r, '[data-topic]', 2); t = r.rng.choice(['ask', 'family', 'ask']); q = f'[data-topic={t}][data-who={w}]'
+            if r.page.evaluate("s=>!!document.querySelector(s)", q): sc(r, q); aud(r, 'konusma'); r.wait(.2); tap(r, q, 'konu', 'JSON.stringify(__dbg.S.talks)'); aud(r, 'konusma_cevap'); txt(r, '.reply')
+        tab(r, 'hold'); txt(r, '.scards')
+        if d % 2 == 0 and has(r, '[data-boat]'): sc(r, '[data-boat]'); tap(r, '[data-boat]', 'erzak teknesi'); r.wait(.3); clear(r)
+        return True
+    if st['p'] == 'day' and (st['c'] or 0) >= 1080 and TIP == 'ozenli' and one('odul'):
+        tab(r, 'log')
+        for _ in range(6):
+            if not r.page.evaluate("()=>!!document.querySelector('[data-claim],[data-gift]')"): break
+            sc(r, '[data-claim],[data-gift]'); r.wait(.2); tap(r, '[data-claim],[data-gift]', 'ödülü al', '__dbg.S.log.length')
+        if d == 2: tab(r, 'settings')
+        return True
+    act = r.page.evaluate("()=>{const e=document.querySelector('#endday');return e&&__o.vis(e)?e.dataset.act:null}")
+    if act == 'jobs':
+        aud(r, 'bekleme'); q = re.findall(r'(?:(\d+):)?(\d+):(\d\d)', r.page.inner_text('#endday')); sec = (int(q[-1][0] or 0) * 3600 + int(q[-1][1]) * 60 + int(q[-1][2]) + 1) if q else 60
+        if TIP == 'ozenli' and sec > 240 and one('hizli') and has(r, '#timers .tmr'):
+            tap(r, '#timers .tmr', 'süre sayacı')
+            if has(r, '#sheet [data-act=boost]:not([disabled])'): aud(r, 'hizlandir'); tap(r, '#sheet [data-act=boost]', 'reklamla hızlandır'); r.wait(.2); clear(r)
+            if has(r, '#sheet [data-act=close]'): tap(r, '#sheet [data-act=close]', 'kartı kapat')
+            return True
+        Z['wait'] += sec; r.page.evaluate('ms=>__ileri(ms)', sec * 1000); r.wait(1.1); return True
+    if act == 'crew':
+        aud(r, 'is_bekleyen'); t = r.page.inner_text('#endday'); ids = [k for k, v in AD.items() if v in t] if '+' not in t else r.js("__dbg.S?Object.keys(__dbg.S.crew):[]")
+        if one('x') and d == 1: tap(r, '#endday', 'Görev bekliyor'); r.wait(.4); aud(r, 'gorev_bekliyor'); tab(r, 'deck')
+        give(r, ids); return True
+    if act == 'advance' and one('is'): give(r, list(AD)); return True
+    if act: tap(r, '#endday', {'advance': 'Zamanı ilerlet', 'event': 'olay', 'evening': 'Akşam yemeği', 'sleep': 'Sabahı bekle'}.get(act, act)); r.wait(.25)
+    else: r.wait(.5)
+    return True

@@ -112,6 +112,8 @@ function foodDelta(s, df, kind) {
 function spoil(s, rate) {
   // Soğuk oda kapalıyken balık tuzlanırsa (tuz varsa) daha geç bozulur
   const salted = rate > 0.1 && (s.pantry.salt || 0) > 0 && (s.pantry.fish || 0) > 0;
+  // Soğuk odaya 25 kg balık sığar; fazlasının dörtte biri her gün bozulur
+  if ((s.pantry.fish || 0) > 25) s.pantry.fish = 25 + (s.pantry.fish - 25) * 0.75;
   if (salted) s.pantry.salt = Math.max(0, s.pantry.salt - 0.08);
   for (const id of ['fish', 'eggs', 'potato', 'onion']) s.pantry[id] = Math.max(0, (s.pantry[id] || 0) * (1 - rate * (id === 'fish' ? (salted ? 0.45 : 1.2) : id === 'eggs' ? 0.6 : 0.4)));
   syncFood(s);
@@ -430,16 +432,25 @@ function startDay(s, before, left, forced = []) {
 }
 
 // ---------- Etkiler ----------
+// Azalan getiri: değer yükseldikçe kazanç küçülür (60'a kadar tam, 100'e yakın beşte bir). Yoksa birkaç günde her şey
+// 100'e çakılıyor, kararların ağırlığı kalmıyordu (sanal oyuncu ölçümü).
+const gain = (cur, v) => v <= 0 || cur <= 60 ? v : v * Math.max(0.2, (110 - cur) / 50);
+// Ekranda gösterilecek gerçek etki (konuşma seçenekleri): nominal değil, o kişide ne kadar değişeceği
+export function shownFx(s, id, fx) {
+  const o = { ...fx }; for (const [k, f] of [['t', 'trust'], ['mo', 'morale'], ['hp', 'health']]) if (fx[k]?.[id]) { const v = gain(s.crew[id][f], fx[k][id]); o[k] = { ...fx[k], [id]: k === 't' ? SO.trustScale(s, id, v) : v }; }
+  return o;
+}
+const WEAR = { 1: 2, 2: 3, 3: 4 }, GLOOM = { 1: 3, 2: 4.5, 3: 6 };      // evreye göre günlük: gövde yıpranması, moral aşınması
 export function applyFx(s, fx, now = Date.now(), fromCard = false) {
-  for (const k of RES) if (fx[k]) { if (k === 'f') foodDelta(s, fx.f, fx.fKind); else s.res[k] = clamp(s.res[k] + fx[k]); }
+  for (const k of RES) if (fx[k]) { if (k === 'f') foodDelta(s, fx.f, fx.fKind); else s.res[k] = clamp(s.res[k] + (k === 'h' ? gain(s.res.h, fx.h) : fx[k])); }
   if (fx.sup) for (const [id, q] of Object.entries(fx.sup)) addSupply(s, id, q);
-  if (fx.m) for (const id of onboard(s)) s.crew[id].morale = clamp(s.crew[id].morale + fx.m);
+  if (fx.m) for (const id of onboard(s)) s.crew[id].morale = clamp(s.crew[id].morale + gain(s.crew[id].morale, fx.m));
   for (const [key, field] of [['t', 'trust'], ['mo', 'morale'], ['hp', 'health']]) {
     const map = fx[key]; if (!map) continue;
     for (const [who, v] of Object.entries(map)) {
       const ids = who === 'all' ? onboard(s) : [who];
       for (const id of ids) if (s.crew[id]?.onboard) {
-        const dv = field === 'trust' ? SO.trustScale(s, id, v) : v;
+        const dv = field === 'trust' ? SO.trustScale(s, id, gain(s.crew[id].trust, v)) : gain(s.crew[id][field], v);
         s.crew[id][field] = clamp(s.crew[id][field] + dv);
         if (fromCard && field === 'trust' && who !== 'all') { if (v >= 6) SO.remember(s, id, 'helped'); else if (v <= -5) SO.remember(s, id, 'hurt'); }
       }
@@ -683,11 +694,12 @@ function endOfDay(s) {
   if (s.res.f < 20 || s.res.w < 20) applyFx(s, { m: -4 });
   for (const id of onboard(s)) { const p = s.crew[id]; if (p.morale < 25) p.trust = clamp(p.trust - 3); }
   // Uzun bekleyiş: aylar geçtikçe moral kendiliğinden aşınır (evreye göre); karnı tok olan iyileşir
-  const st = stage(s);
+  const st = stage(s); s.res.h = clamp(s.res.h - WEAR[st]);
   for (const id of onboard(s)) {
     const p = s.crew[id];
-    p.morale = clamp(p.morale - st);
-    if (s.res.f > 10 && s.res.w > 10) p.health = clamp(p.health + (s.gen === 'on' ? 2 : 1));
+    p.morale = clamp(p.morale - GLOOM[st]);
+    if (p.morale < 30) p.health = clamp(p.health - 1);
+    if (s.res.f > 10 && s.res.w > 10) p.health = clamp(p.health + gain(p.health, s.gen === 'on' ? 2 : 1));
   }
   useSupplies(s, onboard(s).length + 1);
   SO.dailySocial(s, () => rng(s));

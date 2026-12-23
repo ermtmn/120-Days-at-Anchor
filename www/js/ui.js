@@ -12,7 +12,7 @@ import { createScene } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.36.0';
+const VERSION = '0.37.0';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -290,7 +290,7 @@ function renderLocbar() {
   const t = T(), cur = scene.location === 'hold2' ? 'hold' : scene.location;
   const evAt = new Set(S.phase === 'day' ? S.events.map(id => eventLoc(CARD_BY_ID[id])) : []);
   for (const j of S.jobs) evAt.add('job:' + JOB_LOC[j.id][0]);
-  bar.innerHTML = LOCS.map(k => `<button data-loc="${k}" class="${k === cur ? 'on' : ''}">${icon(LOC_ICON[k])}<span>${t.locs[k]}</span>${evAt.has(k) ? '<i class="dot2">!</i>' : evAt.has('job:' + k) ? '<i class="dot3"></i>' : ''}</button>`).join('');
+  bar.innerHTML = LOCS.map(k => `<button data-loc="${k}" class="${k === cur ? 'on' : ''}">${icon(LOC_ICON[k])}<span>${k === 'captain' ? t.capShort : k === 'bridge' ? t.brShort : t.locs[k]}</span>${evAt.has(k) ? '<i class="dot2">!</i>' : evAt.has('job:' + k) ? '<i class="dot3"></i>' : ''}</button>`).join('');
   bar.querySelectorAll('[data-loc]').forEach(b => b.onclick = () => { haptic(); sheet = null; goLoc(b.dataset.loc); renderSheet(); });
   bar.querySelector('.on')?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
 }
@@ -365,7 +365,7 @@ function drawMarks(t) {
     for (const j of S.jobs) { const bEl = tb.querySelector(`[data-job="${j.id}"] b`), v = fmt(E.remaining(j, t)); if (bEl && bEl.textContent !== v) bEl.textContent = v; }
   }
   // Var olan düğümleri koru, yalnızca konum ve metni güncelle (dokunma kaybolmasın)
-  const seen = new Set(), doors = [];
+  const seen = new Set(), doors = [], near = [];
   for (const it of items) {
     seen.add(it.key);
     let el = box.querySelector(`[data-k="${it.key}"]`);
@@ -375,7 +375,7 @@ function drawMarks(t) {
       el.onclick = () => onMark(el);
     } else {
       // içerik yalnız gerçekten değişince yazılır: her karede yeniden yazmak dokunuşu yutuyordu (birkaç kez basmak gerekiyordu)
-      if (el.className !== it.cls) el.className = it.cls;
+      if (el._c !== it.cls) { el._c = it.cls; el.className = it.cls; }
       if (el._h !== it.html) { el.innerHTML = it.html; el._h = it.html; }
     }
     if (it.fixed) { const W2 = box.clientWidth || innerWidth, H2 = box.clientHeight || innerHeight; el.style.visibility = '';
@@ -383,15 +383,37 @@ function drawMarks(t) {
       el.style.transform = it.fixed === 'right' ? `translate(${W2 - 16}px, ${H2 - 96}px) translate(-100%, -100%)` : `translate(16px, ${H2 - (scene.fpActive ? 132 : 96)}px) translate(0, -100%)`; continue; }   // solda joystick varsa onun üstünde
     const p = scene.anchorOf(it.at);
     if (!p) { el.style.visibility = 'hidden'; continue; }
+    if (it.key.startsWith('ev-') || it.key.startsWith('job-')) { near.push({ el, p, it }); continue; }
     el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
     el.style.visibility = p.behind ? 'hidden' : '';
     if (!p.behind && it.cls.includes('door')) doors.push({ el, x: p.x, y: p.y, d: p.d });
   }
+  placeMarks(near, box);
   // Kapı etiketleri çakışmasın: yakındaki kapının etiketi kalır, arkasında kalan uzak etiket gizlenir (yaklaşınca görünür)
   doors.sort((a, b) => a.d - b.d); const placed = [];
   for (const o of doors) { const w = o.el.offsetWidth || 90, h = o.el.offsetHeight || 34, r = { l: o.x - w / 2 - 3, r: o.x + w / 2 + 3, t: o.y - h - 2, b: o.y + 2 };
     if (placed.some(q => r.l < q.r && r.r > q.l && r.t < q.b && r.b > q.t)) { o.el.style.visibility = 'hidden'; continue; } placed.push(r); }
   for (const el of [...box.children]) if (!seen.has(el.dataset.k)) el.remove();
+}
+
+// Olay ve iş işaretleri her zaman dokunulabilir: görüş dışındakiler, hangi yana dönülecekse o kenarda okla bekler;
+// üst şeridin ve alttaki düğmelerin altında kalmaz, üst üste binmez.
+function placeMarks(list, box) {
+  const W2 = box.clientWidth || innerWidth, H2 = box.clientHeight || innerHeight, bar = $('#locbar'), wt = box.getBoundingClientRect().top;
+  const top = (bar ? bar.getBoundingClientRect().bottom - wt : 120) + 46, tm = $('#timers'), topR = tm && tm.childElementCount ? tm.getBoundingClientRect().bottom - wt + 46 : top, bot = H2 - 236;
+  const put = [], edge = { '-1': top + 60, 1: Math.max(topR, top + 60) };
+  list.sort((a, b) => a.p.d - b.p.d);
+  for (const { el, p, it } of list) {
+    const act = it.cls.includes('ev') || it.cls.includes('ready') || it.cls.includes('running');   // yapılmış/meşgul işler kenarda yer tutmaz
+    let { x, y } = p; const out = p.behind || x < 14 || x > W2 - 14;
+    if (out && !act) { el.style.visibility = 'hidden'; continue; }
+    const sd = p.behind ? p.side : x < W2 / 2 ? -1 : 1;
+    if (out) { x = sd < 0 ? 30 : W2 - 30; y = edge[sd]; edge[sd] += 48; }
+    else { x = Math.max(26, Math.min(W2 - 26, x)); y = Math.max(x > W2 - 130 ? topR : top, Math.min(bot, y));
+      for (let k = 0; k < 6; k++) { const q = put.find(q => Math.abs(q.x - x) < 42 && Math.abs(q.y - y) < 40); if (!q) break; y = q.y + 42; } }
+    put.push({ x, y }); el.classList.toggle('edgeL', out && sd < 0); el.classList.toggle('edgeR', out && sd > 0);
+    el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`; el.style.visibility = '';
+  }
 }
 
 function onMark(el) {
@@ -452,7 +474,7 @@ function edState() {
   if ((S.clock ?? E.DAY_START) < E.EVENING_AT) return { cls: '', html: `${icon('clock')}${t.advance}<small>${hhmm(S.clock ?? E.DAY_START)}</small>`, act: 'advance' };
   const b = E.endBlock(S);
   if (b === 'jobs') return { cls: 'wait off', html: `${icon('clock')}${t.jobsRunning(fmt(Math.max(...S.jobs.map(j => E.remaining(j, now())))))}`, act: 'jobs' };
-  if (b === 'crew') return { cls: 'wait', html: `${icon('crew')}${t.needJobs(E.idleCrew(S).map(id => t.crew[id][0]).join(', '))}`, act: 'crew' };
+  if (b === 'crew') return { cls: 'wait', html: `${icon('crew')}${t.needJobs(((l) => l.length > 2 ? `${l[0]} +${l.length - 1}` : l.join(', '))(E.idleCrew(S).map(id => t.crew[id][0])))}`, act: 'crew' };
   return { cls: '', html: `${icon('bowl')}${t.supper}`, act: 'evening' };
 }
 function updateEndday(sheetOpen) {
@@ -498,7 +520,7 @@ function cardSheet(c, night) {
     <div class="who"><b>${esc(who[0] || '?')}${E.CREW.includes(c.speaker) ? `<img class="ph" src="img/crew/${c.speaker}.jpg" alt="" onerror="this.remove()">` : ''}</b><div><strong>${esc(who)}</strong><small>${esc(role)}</small></div>
       ${night ? '' : `<button class="x" data-act="close" aria-label="${T().close}">×</button>`}</div>
     <p class="txt">${fill(c.text[lang])}</p>
-    <div class="acts">${['left', 'right'].map(sd => { const ok = E.canPay(S, c, sd); return `<button data-side="${sd}" ${ok ? '' : 'disabled'}>${fill(c[sd].label[lang])}${ok ? '' : `<small>${T().noCash}</small>`}</button>`; }).join('')}</div></div>`;
+    <div class="acts">${['left', 'right'].map(sd => { const ok = E.canPay(S, c, sd); return `<button data-side="${sd}" ${ok ? '' : 'disabled'}>${fill(c[sd].label[lang])}${ok ? '' : `<small>${T().noCash}</small>`}${c[sd].fx.leave ? `<small class="warn">${T().willLeave(c[sd].fx.leave.map(id => T().crew[id][0]).join(', '))}</small>` : c[sd].fx.end ? `<small class="warn">${T().willEnd}</small>` : ''}</button>`; }).join('')}</div></div>`;
 }
 
 function jobSheet(id) {
@@ -589,7 +611,7 @@ function tabbarHtml() {
 function bindTabbar() {
   app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
     if (tab === b.dataset.tab) return;
-    tab = b.dataset.tab; confirmRestart = false; haptic(); render();
+    tab = b.dataset.tab; confirmRestart = false; haptic(); render(); $('#tabc').scrollTop = 0;   // yeni sekme hep baştan açılsın
   });
 }
 
@@ -629,7 +651,7 @@ function crewView() {
     const mems = []; for (const m of [...(S.mem?.[id] || [])].reverse()) { if (S.day - m.d > 14 || mems.some(x => x.k === m.k && x.o === m.o)) continue; mems.push(m); if (mems.length >= 3) break; }
     const memHtml = mems.length ? `<div class="mems"><h4>${t.memTitle}</h4>${mems.map(m => { const v = t.memShort[m.k], o = m.o && t.crew[m.o] ? t.crew[m.o][0] : ''; return `<p class="${SO.isBad(m) ? 'bad' : 'good'}"><span>${t.agoTxt(S.day - m.d)}</span>${esc(typeof v === 'function' ? v(o) : v)}</p>`; }).join('')}</div>` : '';
     const topics = talkOpen === id ? `<div class="topics">${E.TALK_TOPICS.map(tp => {
-        const fx = E.talkPreview(S, id, tp), dis = tp === 'share' && S.res.f < 2;
+        const fx = E.shownFx(S, id, E.talkPreview(S, id, tp)), dis = tp === 'share' && S.res.f < 2;
         const f = tp === 'scold' ? E.faultOf(S, id) : null, sub = tp === 'scold' ? (f ? t.scoldHasWhy(t.scoldWhy[f.why] || '') : t.scoldNoWhy) : t.topics[tp][1];
         return `<button class="topic${tp === 'scold' && !f ? ' unfair' : ''}" data-topic="${tp}" data-who="${id}" ${dis ? 'disabled' : ''}><b>${t.topics[tp][0]}</b><small>${sub}</small><span class="fxs">${fxChips(fx)}</span></button>`;
       }).join('')}</div>` : '';
@@ -773,7 +795,7 @@ function bindTab() {
   });
   app.querySelectorAll('[data-talk]').forEach(b => b.onclick = () => { talkOpen = talkOpen === b.dataset.talk ? null : b.dataset.talk; talkRes = null; haptic(); render(); });
   app.querySelectorAll('[data-topic]').forEach(b => b.onclick = () => {
-    const id = b.dataset.who, r = E.talk(S, id, b.dataset.topic); if (!r) return;
+    const id = b.dataset.who, sf = E.shownFx(S, id, E.talkPreview(S, id, b.dataset.topic)), r = E.talk(S, id, b.dataset.topic); if (!r) return; r.fx = sf;
     talkRes = { id, topic: b.dataset.topic, ...r }; talkOpen = null; E.save(S); haptic(); render();
   });
   app.querySelectorAll('[data-boat]').forEach(b => b.onclick = () => { haptic(); watchAd(() => { if (E.supplyBoat(S)) { E.save(S); Audio.sfx('coin'); toast(T().boatCame); render(); } }); });

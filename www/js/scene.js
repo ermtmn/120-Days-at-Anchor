@@ -2089,13 +2089,14 @@ export function createScene(canvas) {
 
   // Ekran koordinatı (işaretler için). key: mürettebat id'si ya da bölümün bir noktası
   const v = new THREE.Vector3();
+  const _av = new THREE.Vector3();
   function anchorOf(key) {
     const L = LOC[active];
     if (crew[key]) { if (crew[key].userData.loc !== active) return null; v.copy(crew[key].position).add(new THREE.Vector3(0, crew[key].userData.mode === 'sleep' ? 0.9 : 1.75, 0)); }
     else if (L.spots && L.spots[key]) v.copy(L.spots[key]).add(new THREE.Vector3(0, active === 'deck' ? 0.5 : 0, 0));
     else return null;
-    v.applyMatrix4(L.root.matrixWorld); const d = v.distanceTo(camera.position); v.project(camera);
-    return { x: (v.x * 0.5 + 0.5) * canvas.clientWidth, y: (-v.y * 0.5 + 0.5) * canvas.clientHeight, behind: v.z > 1, d };
+    v.applyMatrix4(L.root.matrixWorld); const d = v.distanceTo(camera.position), side = _av.copy(v).applyMatrix4(camera.matrixWorldInverse).x < 0 ? -1 : 1; v.project(camera);
+    return { x: (v.x * 0.5 + 0.5) * canvas.clientWidth, y: (-v.y * 0.5 + 0.5) * canvas.clientHeight, behind: v.z > 1, d, side };
   }
 
   // Dokunma: güvertede tek parmak döndürür; odalarda tek parmak odada gezdirir (sağa-sola kaydırma, yukarı-aşağı eğim).

@@ -176,6 +176,19 @@ npm run simulate     # denge testi (Node gerekir)
 
 1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
 
+### 0.37.0 (sanal oyuncu)
+Oyun, `tools/player/oyun_120.py` ile telefonda oynar gibi denenir (sanal-oyuncu becerisinin `robot_web.py` aracıyla):
+`TIP=ozenli GUN=120 python3 robot_web.py www --oyun tools/player/oyun_120.py --out /tmp/rapor --sure 7000 [--ekran se|ipad] [--dil en-US]`
+
+| Bulgu | Düzeltme |
+|---|---|
+| İş işareti görüş dışında kalıyor, tam tur dönünce bile bulunamıyor | İşaretler ekran kenarında okla bekler, hep dokunulabilir |
+| Bölüm şeridi günde 8–9 kez kaydırılıyor | 7 bölüm kaydırmasız sığar |
+| Moral, sağlık, gövde 5. günden sonra 97–100'de sabit | Azalan getiri (`gain`), evreye göre günlük aşınma |
+| Tayfayı gönderen / oyunu bitiren seçim bunu söylemiyor | Seçimin altında "… gemiden ayrılır" / "Oyun burada biter" |
+| Kumanya ve Görevler sayfası ortadan açılıyor | Sekme hep baştan açılır |
+| "Görev bekliyor" düğmesi joystick'e biniyor; reklam düğmesinde yazılar bitişik; sayaç ve rehber düğmeleri küçük; rehber metni eski | Düzeltildi |
+
 ### 0.36.0
 - Başarım: görünmeyen yerleşik gölgeler kapatıldı ve durağan parçalar birleştirildi (`batch.js`): güvertede ~1.040 → ~100, odalarda ~400–870 → ~15–40 çizim. Hareket eden/gizlenen parça kendiliğinden birleşimden çıkar. Manzara gölgelendiricileri arka planda derlenir.
 - Görüntü: fotoğraf dokuları (ahşap, metal, boya, saç…) ilk kez gerçekten görünüyor (geç yüklenen doku türetilmiş malzemeye takılmıyordu; `tex.js` parlaklığı dengeler). `shade.js`: yükseklik haritasından yumuşak gölge, köşe koyulaşması, tavan lambalarının yakın ışığı; kişilerin ayağında temas gölgesi; yuvarlak parçalar pürüzsüz. Gölgeler yalnız Yüksek ayarda.

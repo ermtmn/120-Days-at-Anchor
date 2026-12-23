@@ -554,3 +554,27 @@ details.credits { color: var(--mute); font-size: 12px; padding: 4px 6px 10px; } 
 /* Kart/rapor açıkken joystick gizlenir: sol karar düğmesinin üstüne binip dokunuşu alıyordu */
 #sheet.on ~ .vstick { display: none !important; }
 .card2 .acts button:disabled { opacity: .55; }
+
+/* Görüş dışındaki işaretler: ekranın kenarında, dönülecek yönü gösteren okla */
+.mk.edgeL::before, .mk.edgeR::before { content: ''; position: absolute; top: 50%; width: 9px; height: 9px; margin-top: -6px; border: solid var(--brass); border-width: 2.5px 2.5px 0 0; }
+.mk.edgeL::before { left: -7px; transform: rotate(-135deg); } .mk.edgeR::before { right: -7px; transform: rotate(45deg); }
+.mk.ev.edgeL::after, .mk.ev.edgeR::after { display: none; }
+/* Dokunma alanı: görünüşü değiştirmeden işaretin çevresi de basılır */
+.mk.ev, .mk.job { min-height: 38px; min-width: 38px; }
+.tmr { min-height: 36px; }
+#coach .cbtn button { min-height: 44px; padding: 6px 12px; }
+.intro .shipinfo span { white-space: normal; }
+.setwrap .stlink { min-height: 40px; }
+
+.sh .acts .adbtn { flex-direction: row; } .sh .acts .adbtn span { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.ration b { color: var(--ink); }
+.card2 .acts button small.warn { color: #a3341f; font-weight: 600; } .card2.nightc .acts button small.warn { color: #f0a08c; }
+#endday { max-width: calc(100% - 140px); }
+
+/* Bölüm şeridi: yedi bölüm de kaydırmadan görünür (simge üstte, ad altta) */
+#app.deckmode .locbar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; padding-left: 8px; padding-right: 8px; overflow: visible; }
+#app.deckmode .locbar button { flex-direction: column; justify-content: center; gap: 2px; height: 46px; padding: 0 1px; border-radius: 13px; font-size: 10.5px; letter-spacing: -.01em; }
+#app.deckmode .locbar button span { white-space: nowrap; }
+@media (min-width: 700px) { #app.deckmode .locbar button { font-size: 13px; } }
+.timers { top: calc(var(--st) + 116px); } #app.deckmode .toast { top: calc(var(--st) + 120px); }
+.jdec h4 { gap: 10px; } .jdec h4 span { white-space: nowrap; }
