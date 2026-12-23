@@ -244,7 +244,12 @@ function build() {
   $('#endday').onclick = () => {
     const st = edState(); if (!st) return;
     const t = T();
-    if (st.act === 'sleep') { haptic('medium'); Audio.sfx('bell'); undoSnap = null; E.sleep(S); render(); return; }
+    if (st.act === 'sleep') { haptic('medium'); Audio.sfx('bell'); undoSnap = null;
+      // Geçiş reklamı yalnız gece → sabah arasında, dokunuşun hemen ardından: kart açıkken gelip yanlış dokunuşa yol açmasın.
+      // Yalnız ücretsiz bölümde, rehber günlerinden sonra, en fazla 3 günde bir
+      S.monet = S.monet || {}; const ad = !M.isFull() && S.day > 3 && S.day <= M.FREE_DAYS && S.day - (S.monet.lastInter || 0) >= 3;
+      if (ad) S.monet.lastInter = S.day;
+      E.sleep(S); render(); if (ad && S.phase !== 'end') M.interstitial(); return; }
     if (st.act === 'event') {
       // Bekleyen ilk olayın bölümüne git ve kartı aç
       haptic(); const id = S.events[0]; goLoc(eventLoc(CARD_BY_ID[id])); sheet = { type: 'event', id }; renderSheet(); return;
@@ -259,9 +264,6 @@ function build() {
     if (st.act === 'crew') { haptic(); toast(t.needJobsHelp); tab = 'crew'; render(); return; }
     if (S.day >= M.FREE_DAYS && !M.isFull()) { haptic(); sheet = { type: 'pay' }; M.price().then(p => { payPrice = p; if (sheet?.type === 'pay') renderSheet(); }); renderSheet(); return; }
     haptic('medium'); Audio.sfx('bell'); sheet = null; undoSnap = null; E.endDay(S); render();
-    // Geçiş reklamı: yalnız ücretsiz bölümde, rehber günlerinden sonra, en fazla 3 günde bir
-    S.monet = S.monet || {};
-    if (!M.isFull() && S.day > 3 && S.day <= M.FREE_DAYS && S.day - (S.monet.lastInter || 0) >= 3) { S.monet.lastInter = S.day; E.save(S); setTimeout(() => M.interstitial(), 900); }
   };
   requestAnimationFrame(loop);
 }
