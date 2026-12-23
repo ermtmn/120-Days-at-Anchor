@@ -188,6 +188,7 @@ Oyun, `tools/player/oyun_120.py` ile telefonda oynar gibi denenir (sanal-oyuncu 
 | Tayfayı gönderen / oyunu bitiren seçim bunu söylemiyor | Seçimin altında "… gemiden ayrılır" / "Oyun burada biter" |
 | Kumanya ve Görevler sayfası ortadan açılıyor | Sekme hep baştan açılır |
 | "Görev bekliyor" düğmesi joystick'e biniyor; reklam düğmesinde yazılar bitişik; sayaç ve rehber düğmeleri küçük; rehber metni eski | Düzeltildi |
+| Geçiş reklamı akşam kartı açıkken, dokunuşun üstüne geliyor | Gece → sabah arasında, dokunuşun hemen ardından (0.37.1) |
 
 ### 0.36.0
 - Başarım: görünmeyen yerleşik gölgeler kapatıldı ve durağan parçalar birleştirildi (`batch.js`): güvertede ~1.040 → ~100, odalarda ~400–870 → ~15–40 çizim. Hareket eden/gizlenen parça kendiliğinden birleşimden çıkar. Manzara gölgelendiricileri arka planda derlenir.

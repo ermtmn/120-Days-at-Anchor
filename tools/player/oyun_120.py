@@ -134,6 +134,9 @@ def play(r):
         elif has(r, '#sheet [data-side]'):
             aud(r, 'gece_karti' if st['p'] == 'night' else 'olay_karti'); sd = r.rng.choice(['left', 'right'])
             if r.page.evaluate("s=>document.querySelector(`#sheet [data-side=${s}]`).disabled", sd): sd = 'left' if sd == 'right' else 'right'
+            o = 'left' if sd == 'right' else 'right'; q = r.page.evaluate("()=>Object.fromEntries([...document.querySelectorAll('#sheet [data-side]')].map(b=>[b.dataset.side,[b.innerText,b.disabled]]))")
+            if TIP == 'ozenli' and re.search(r'biter|ayrılır|ends|leaves', q[sd][0]) or re.search(r'oyun.*biter|game ends', q[sd][0]):   # okuyan insan uyarıyı görür
+                if not q[o][1]: sd = o
             tap(r, f'#sheet [data-side={sd}]', 'karar ' + sd, '__dbg.S.stats.cards')
         elif has(r, '#sheet [data-m]'): aud(r, 'aksam_payi'); m = 'equal' if TIP == 'ozenli' else r.rng.choice(['equal', 'half', 'workers']); tap(r, f'#sheet [data-m={m}]', 'akşam payı', '__dbg.S.phase')
         elif has(r, '#sheet [data-act=testunlock]'): aud(r, 'satin_alma'); r.log('AKIŞ', f'satın alma ekranı {d}. günün akşamında'); tap(r, '#sheet [data-act=testunlock]', 'test kilidi')
@@ -155,7 +158,7 @@ def play(r):
         tab(r, 'log')
         for _ in range(6):
             if not r.page.evaluate("()=>!!document.querySelector('[data-claim],[data-gift]')"): break
-            sc(r, '[data-claim],[data-gift]'); r.wait(.2); tap(r, '[data-claim],[data-gift]', 'ödülü al', '__dbg.S.log.length')
+            sc(r, '[data-claim],[data-gift]'); r.wait(.2); tap(r, '[data-claim],[data-gift]', 'ödülü al', 'JSON.stringify([__dbg.S.gifts,__dbg.S.log.length])')
         if d == 2: tab(r, 'settings')
         return True
     act = r.page.evaluate("()=>{const e=document.querySelector('#endday');return e&&__o.vis(e)?e.dataset.act:null}")
