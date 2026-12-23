@@ -12,7 +12,7 @@ import { createScene } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.35.3';
+const VERSION = '0.36.0';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -20,7 +20,7 @@ const TS = NATIVE ? 1 : Math.max(1, Number(new URLSearchParams(location.search).
 const T0 = Date.now();
 const now = () => TS === 1 ? Date.now() : T0 + (Date.now() - T0) * TS;
 
-const PREF0 = { haptics: true, music: true, ambience: true };
+const PREF0 = { haptics: true, music: true, ambience: true, remind: true };
 let S = E.load();
 M.check().then(() => { if (S && tab === 'settings') render(); });
 let lang = S?.lang || defaultLang();
@@ -66,7 +66,21 @@ async function restoreBackup() {
   if (!FSys || S) return;
   try { const r = await FSys.readFile({ ...BK, encoding: 'utf8' }); if (S || !r?.data) return; S = E.restoreSave(r.data); if (S) { lang = S.lang || lang; render(); } } catch (e) {}
 }
+// Uzun süre girilmezse nazik hatırlatma: 1, 3 ve 7 gün sonra birer kez (oyuna dönünce silinir, Ayarlar'dan kapatılır)
+const REMIND_ID = [201, 202, 203];
+async function scheduleReminders() {
+  if (!Notif || !prefs.remind || !S || S.phase === 'end') return;
+  try {
+    if ((await Notif.checkPermissions()).display !== 'granted') return;      // yalnız izin zaten verilmişse; burada izin istenmez
+    const t = T(), low = E.onboard(S).slice().sort((a, b) => S.crew[a].trust + S.crew[a].morale - S.crew[b].trust - S.crew[b].morale)[0];
+    const who = low ? t.crew[low][0] : '', body = [t.remind1(who, S.day), t.remind2(S.day), t.remind3];
+    await Notif.schedule({ notifications: [1, 3, 7].map((d, i) => { const at = new Date(Date.now() + d * 864e5); if (at.getHours() < 10) at.setHours(10, 0); if (at.getHours() > 20) at.setHours(20, 0);
+      return { id: REMIND_ID[i], title: t.notifTitle, body: body[i], schedule: { at } }; }) });
+  } catch (e) {}
+}
+async function cancelReminders() { if (Notif) try { await Notif.cancel({ notifications: REMIND_ID.map(id => ({ id })) }); } catch (e) {} }
 async function cancelAllNotifs() {
+  cancelReminders();
   if (!Notif) return;
   try { await Notif.cancel({ notifications: Object.values(NOTIF_ID).map(id => ({ id })) }); } catch (e) {}
 }
@@ -79,7 +93,7 @@ function fmt(ms) {
   const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`;
 }
-function fmtDur(sec) { const m = Math.round(sec / 60); return lang === 'tr' ? `${m} dk` : `${m} min`; }
+function fmtDur(sec) { if (sec < 90) return lang === 'tr' ? `${sec} sn` : `${sec} s`; const m = Math.round(sec / 60); return lang === 'tr' ? `${m} dk` : `${m} min`; }
 
 // ---------- Gelir: reklam, satın alma, geri alma ----------
 // Web'de (tarayıcı testi) sahte reklam: 3 sn'lik kart
@@ -494,11 +508,11 @@ function jobSheet(id) {
   if (run) {
     foot = `<div class="timer" id="jobtimer">${fmt(E.remaining(run, now()))}</div>
       <div class="acts one"><button data-act="boost" class="adbtn" ${run.boosted ? 'disabled' : ''}>${icon('play')}<span><b>${t.boost[0]}</b><small>${t.boost[1]}</small></span></button></div>`;
-  } else if (st === 'ready') foot = `<button class="cta" data-act="start">${t.start2} · ${fmtDur(def.dur)}</button>`;
+  } else if (st === 'ready') foot = `<button class="cta" data-act="start">${t.start2} · ${fmtDur(E.jobDur(S, id))}</button>`;
   else foot = `<p class="muted">${t.state[st] || ''}</p>`;
   return `<div class="sh"><div class="shh">${icon(def.icon)}<b>${name}</b><button class="x" data-act="close" aria-label="${t.close}">×</button></div>
     <p>${desc}</p>
-    <div class="chips"><span class="chip">${icon('crew')}${who}</span><span class="chip">${icon('sun')}${fmtDur(def.dur)}</span></div>${foot}</div>`;
+    <div class="chips"><span class="chip">${icon('crew')}${who}</span><span class="chip">${icon('sun')}${fmtDur(E.jobDur(S, id))}</span></div>${foot}</div>`;
 }
 
 function eveningSheet() {
@@ -738,6 +752,7 @@ function settingsView() {
     <div class="pane slim">
       <div class="set"><span>${t.language}</span><div class="seg">${['tr', 'en'].map(l => `<button data-l="${l}" class="${lang === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</div></div>
       <div class="set"><span>${t.gfx}</span><div class="seg">${['high', 'mid', 'low'].map(q => `<button data-gfx="${q}" class="${(prefs.gfx || 'high') === q ? 'on' : ''}">${t.gfxOpt[q]}</button>`).join('')}</div></div>
+      <button class="setrow" data-tg="remind"><span>${t.remindSet}</span><b>${prefs.remind ? t.on : t.off}</b></button>
       <button class="setrow" id="tutagain"><span>${t.coachAgain}</span><b>›</b></button>
     </div>
     <h4 class="sethd">${t.setMore}</h4>
@@ -932,8 +947,8 @@ async function shareJournal(J, title) {
 
 // Uygulama arka plandan dönünce süreleri hemen güncelle
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { Audio.pause(); flushBackup(); return; }
-  Audio.resume();
+  if (document.hidden) { Audio.pause(); flushBackup(); scheduleReminders(); return; }
+  Audio.resume(); cancelReminders();
   if (!S || S.phase === 'end' || !built) return;
   const done = E.tick(S, now());
   for (const d of done) toast(T().jobDone[d.id]);
@@ -941,5 +956,6 @@ document.addEventListener('visibilitychange', () => {
 });
 
 Audio.arm(prefs);
+cancelReminders();
 render();
 restoreBackup();

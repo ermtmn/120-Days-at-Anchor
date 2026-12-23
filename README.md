@@ -176,6 +176,11 @@ npm run simulate     # denge testi (Node gerekir)
 
 1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
 
+### 0.36.0
+- Başarım: görünmeyen yerleşik gölgeler kapatıldı ve durağan parçalar birleştirildi (`batch.js`): güvertede ~1.040 → ~100, odalarda ~400–870 → ~15–40 çizim. Hareket eden/gizlenen parça kendiliğinden birleşimden çıkar. Manzara gölgelendiricileri arka planda derlenir.
+- Görüntü: fotoğraf dokuları (ahşap, metal, boya, saç…) ilk kez gerçekten görünüyor (geç yüklenen doku türetilmiş malzemeye takılmıyordu; `tex.js` parlaklığı dengeler). `shade.js`: yükseklik haritasından yumuşak gölge, köşe koyulaşması, tavan lambalarının yakın ışığı; kişilerin ayağında temas gölgesi; yuvarlak parçalar pürüzsüz. Gölgeler yalnız Yüksek ayarda.
+- Bağlılık: kaçak takasta habersiz son yerine uyarı ve riskli seçim kartı; ilk 3 gün işler kısa (%20/%35/%65); 1, 3 ve 7 gün sonra hatırlatma (Ayarlar'dan kapanır).
+
 ### 0.35.3 (denetim)
 - Kurgu: gemiden ayrılan tayfanın adı geçen kartlar artık gelmez; `d_idle` en erken 12 günde bir; "idare et" türü kararların sonucu (jeneratör arızası, fırtına) her seferinde gelir (1. gün arızası bunları kalıcı olarak kapatıyordu); kartla verilen emir kişi meşgulse sıraya girer; ayrılanın dostlarına ceza iki kez uygulanmaz; oylama ve kavga metinleri düzeltildi.
 - Arayüz: kart açıkken joystick gizli (sol düğmenin dokunuşunu alıyordu); Gövde ve Nakit Kumanya'da görünür; parası yetmeyen seçenek kapalı.

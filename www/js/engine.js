@@ -448,6 +448,7 @@ export function applyFx(s, fx, now = Date.now(), fromCard = false) {
   if (fx.r) for (const [k, v] of Object.entries(fx.r)) { const [a, b] = k.split('|'); SO.bump(s, a, b, v); }
   if (fx.pair && s.pair) pairFx(s, fx.pair);
   if (fx.end) s.pendingEnd = fx.end;
+  if (fx.risk && rng(s) < fx.risk.p) s.pendingEnd = fx.risk.end;
   if (fx.leave) for (const id of fx.leave) if (s.crew[id]?.onboard) { s.crew[id].onboard = false; s.crew[id].leftDay = s.day; SO.onLeave(s, id); s.leftNow = [...(s.leftNow || []), id]; s.events = s.events.filter(e => castOk(s, CARD_BY_ID[e])); }
   if (fx.gen) s.gen = fx.gen;
   if (fx.set) s.flags[fx.set] = (s.flags[fx.set] || 0) + 1;
@@ -521,10 +522,13 @@ export function jobState(s, id) {
   if (!def.avail(s)) return 'unavailable';
   return 'ready';
 }
+// İlk günler tempo hızlı: işler 1. gün beşte bir, 2. gün üçte bir, 3. gün üçte iki sürede biter; 4. günden sonra tam süre
+const PACE = { 1: 0.2, 2: 0.35, 3: 0.65 };
+export const jobDur = (s, id) => Math.max(45, Math.round(JOBS[id].dur * (PACE[s.day] || 1) / 15) * 15);
 export function startJob(s, id, now = Date.now(), force = false) {
   const st = jobState(s, id);
   if (st !== 'ready' && !(force && st === 'doneToday')) return null;
-  const j = { id, start: now, end: now + JOBS[id].dur * 1000, boosted: false, rushed: false };
+  const j = { id, start: now, end: now + jobDur(s, id) * 1000, boosted: false, rushed: false };
   s.jobs.push(j);
   if (s.phase === 'night') applyFx(s, { mo: { [JOBS[id].who]: -2 } });   // kaptan gece uyandırdı
   s.log.push({ day: s.day, job: id, start: true });
@@ -561,7 +565,7 @@ export function tick(s, now = Date.now()) {
   const done = [];
   for (const j of [...s.jobs]) {
     // Telefonun saati geri alındıysa iş saatlerce takılmasın: kalan süre işin kendi süresini aşamaz
-    if (j.end - now > JOBS[j.id].dur * 1000) j.end = now + JOBS[j.id].dur * 1000;
+    { const mx = (j.end - j.start > 0 ? Math.min(j.end - j.start, JOBS[j.id].dur * 1000) : JOBS[j.id].dur * 1000); if (j.end - now > mx) { j.start = now; j.end = now + mx; } }
     if (j.end > now) continue;
     const def = JOBS[j.id];
     s.jobs = s.jobs.filter(x => x !== j);
@@ -699,7 +703,7 @@ function endOfDay(s) {
   if (s.res.h <= 0) return finish(s, 'storm');
   if (ids.some(id => s.crew[id].health <= 0)) return finish(s, 'evacuation');
   if (ids.length && (avgTrust(s) < 15 || SO.faction(s).length >= 2)) return finish(s, 'mutiny');
-  if (s.flags.smuggled >= 1 && s.flags.hidCourt && !s.flags.bmCheck) { s.flags.bmCheck = 1; if (rng(s) < 0.25) return finish(s, 'blackmarket'); }
+  if (s.flags.smuggled >= 1 && s.flags.hidCourt && !s.flags.bmCheck) { s.flags.bmCheck = 1; s.chains.push({ id: 'c_bm_warn', day: s.day + 2 }); }   // önce uyarı kartı; son ancak oyuncu saklamayı seçerse gelir
   if (!ids.length) return finish(s, 'alone');
   if (s.day >= FULL_DAYS) {
     // 120. gün: kim kaldı, sana ne kadar güveniyorlar, gemi satıldı mı?

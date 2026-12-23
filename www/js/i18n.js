@@ -231,7 +231,7 @@ export const STR = {
     state: { busy: 'Şu an başka bir işte', doneToday: 'Bugün yapıldı', unavailable: 'Şu an gerekmiyor', nocrew: 'Gemide değil', night: 'Gece yapılmaz' },
     accident: n => `${n} acele ederken yaralandı.`,
     endDay: 'Günü bitir', eventsWaiting: n => `${n} olay bekliyor`, ok: 'Tamam',
-    notifTitle: '120 Days at Anchor',
+    notifTitle: '120 Days at Anchor', remindSet: 'Gemiyi hatırlat', remind1: (w, d) => `${d}. gün. ${w} güvertede seni soruyor, kaptan.`, remind2: d => `Gemi hâlâ demirde, ${d}. gün bıraktığın yerde duruyor.`, remind3: 'Mürettebat hâlâ gemide. Hazır olduğunda devam edebilirsin, kaptan.',
     locs: { deck: 'Güverte', corridor: 'Koridor', bridge: 'Köprüüstü', captain: 'Kaptan kamarası', cabins: 'Kamaralar', mess: 'Salon', engine: 'Makine', hold: 'Ambar' }
   },
   en: {
@@ -465,7 +465,7 @@ export const STR = {
     state: { busy: 'Busy with another job', doneToday: 'Done today', unavailable: 'Not needed now', nocrew: 'Not aboard', night: 'Not at night' },
     accident: n => `${n} got hurt while rushing.`,
     endDay: 'End the day', eventsWaiting: n => `${n} event${n === 1 ? "" : "s"} waiting`, ok: 'OK',
-    notifTitle: '120 Days at Anchor',
+    notifTitle: '120 Days at Anchor', remindSet: 'Ship reminders', remind1: (w, d) => `Day ${d}. ${w} is on deck asking for you, captain.`, remind2: d => `The ship is still at anchor, day ${d}, right where you left it.`, remind3: 'The crew is still aboard. Carry on whenever you are ready, captain.',
     locs: { deck: 'Deck', corridor: 'Corridor', bridge: 'Bridge', captain: 'Captain\'s cabin', cabins: 'Cabins', mess: 'Mess', engine: 'Engine', hold: 'Hold' }
   }
 };

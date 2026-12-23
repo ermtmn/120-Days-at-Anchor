@@ -4,6 +4,17 @@ import { K } from './cards_s1.js';
 const D = n => ({ onDay: n, chainOnly: true });
 
 export const CARDS_DAYS = [
+  // Kaçak takasın sonucu: önce uyarı, sonra açıkça riskli bir seçim (habersiz oyun sonu yok)
+  K('c_bm_warn', 'radio', { chainOnly: true }, [
+    'Sahil güvenlik telsizde: "Geminizden kaçak malzeme takası yapıldığına dair ihbar aldık. Üç gün içinde denetime geleceğiz." Herkes duydu, herkes sana bakıyor.',
+    'Coast guard on the radio: "We have a report of illegal trading from your ship. We will come to inspect within three days." Everyone heard. Everyone is looking at you.'],
+    ['Şimdi itiraf et, mazotun bir kısmını teslim et', 'Confess now, hand over some of the fuel', { u: -12, t: { all: 2 }, m: -2 }],
+    ['"Bizde kaçak yok" de', 'Say "Nothing illegal here"', { m: -3, chain: { id: 'c_bm_raid', in: 3 } }]),
+  K('c_bm_raid', 'radio', { chainOnly: true }, [
+    'Denetim botu bordaya yanaştı. Bulurlarsa hepinizi götürürler ve bu iş burada biter.',
+    'The inspection boat is alongside. If they find it they will take you all, and this ends here.'],
+    ['Her şeyi teslim et, cezayı kabul et', 'Hand everything over, accept the fine', { u: -20, c: -10, t: { all: -3 }, m: -3 }],
+    ['Sakla: bulurlarsa oyun biter', 'Hide it: if they find it, the game ends', { m: -4, risk: { end: 'blackmarket', p: 0.5 } }]),
   K('dd_03', 'yasar', D(3), [
     'Yaşar salonun duvarına bir menü asmış: "Pazartesi mercimek, salı mercimek, çarşamba sürpriz (mercimek)." Herkes gülüyor.',
     'Yaşar has pinned a menu to the mess wall: "Monday lentils, Tuesday lentils, Wednesday surprise (lentils)." Everyone laughs.'],

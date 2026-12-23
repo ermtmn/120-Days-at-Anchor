@@ -9,8 +9,10 @@ import { SHIP } from './ship.js';
 import { buildInteriors, initRoomEnv, VIEWS } from './interiors.js';
 import { wearStage, roomWear, deckWear, tintTree } from './wear.js';
 import { RoomEnvironment } from '../vendor/addons/RoomEnvironment.js';
-import { texMat, enableShadows } from './tex.js';
+import { texMat, texReady } from './tex.js';
 import { kindOf, detailPatch, bevelBoxes } from './detail.js';
+import { batchStatic, smoothRounds } from './batch.js';
+import { mkShadeU, SHADE_PARS, heightMap } from './shade.js';
 import { Sky } from '../vendor/addons/Sky.js';
 import { createSkyLayers, createOcean } from './cc_env.js';
 import { flagEmoji, countryName } from './countries.js';
@@ -101,6 +103,7 @@ export function diagClear() { try { localStorage.removeItem('anchor120.diag'); }
 
 export function createScene(canvas) {
   const offAll = new AbortController();
+  let gfx = 'high';
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -113,7 +116,9 @@ export function createScene(canvas) {
   } catch (e) {}
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.9;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+  // Yerleşik gölge haritası kapalı: malzemelerimiz ışığı kendisi hesaplıyor, bu gölgeler hiç görünmediği hâlde
+  // sahneyi her karede yeniden çizdiriyordu. Gölge shade.js'teki yükseklik haritasından gelir.
+  renderer.shadowMap.enabled = false;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 5000);
@@ -1130,7 +1135,6 @@ export function createScene(canvas) {
   props.spark = new THREE.Object3D(); props.spark.intensity = 0; props.spark.position.set(1.6, DECK + 1.2, 12.3); props.gen.add(props.spark);
   props.gen.visible = false; ship.add(props.gen);
 
-  enableShadows(ship);
   applySky('day');
 
   // ---------- Catch & Capital gökyüzü ve okyanusu ----------
@@ -1154,29 +1158,34 @@ export function createScene(canvas) {
 
   // Grafik kalitesi: high = tüm malzemeler; mid = normal haritası ve özel shader olmadan Standard;
   // low = Lambert (en sade). Işık saçan (emissive) ve iskeletli malzemelere dokunulmaz.
-  let gfx = 'high'; const convCache = new Map();
+  const convCache = new Map();
   // Orta: three.js ışık kodunu kullanmadan, normalden güneş + gök ışığını kendimiz hesaplarız (bazı iPhone'larda
   // yerleşik ışık hesabı belirli yüzeyleri karartıyor). Işık değerleri her karede ruh hâline göre güncellenir.
   const liteU = { uSunDir: { value: new THREE.Vector3(-0.5, 0.62, 0.42).normalize() }, uSun: { value: new THREE.Color(0.45, 0.43, 0.4) },
-    uAmb: { value: new THREE.Color(0.5, 0.52, 0.55) }, uSky: { value: new THREE.Color(0.12, 0.13, 0.15) } };
+    uAmb: { value: new THREE.Color(0.5, 0.52, 0.55) }, uSky: { value: new THREE.Color(0.12, 0.13, 0.15) }, ...mkShadeU() };
   // Odalar için ayrı ışık: tavan lambaları (jeneratör açıkken) + pencerelerden gün ışığı; kapalıyken kırmızı acil ışığı
   const roomU = { uSunDir: { value: new THREE.Vector3(0.25, 0.9, 0.35).normalize() }, uSun: { value: new THREE.Color(0.5, 0.48, 0.44) },
-    uAmb: { value: new THREE.Color(0.55, 0.55, 0.56) }, uSky: { value: new THREE.Color(0.1, 0.1, 0.11) } };
-  function liteMat(base, flat, orig = null, U = null, det = null) {
+    uAmb: { value: new THREE.Color(0.55, 0.55, 0.56) }, uSky: { value: new THREE.Color(0.1, 0.1, 0.11) }, ...mkShadeU() };
+  function liteMat(base, flat, orig = null, U = null, det = null, batch = false) {
     const m = new THREE.MeshBasicMaterial({ ...base, toneMapped: false, color: flat ? new THREE.Color(0x0f3a57) : base.color });
+    const shd = !flat && gfx === 'high';      // yumuşak gölge yalnız Yüksek ayarda
     const ob = orig && orig.onBeforeCompile, ok = orig && orig.customProgramCacheKey ? orig.customProgramCacheKey() : '';
     m.onBeforeCompile = sh => {
       if (ob) ob(sh);
       const bump = det ? detailPatch(sh, det) : false;
       Object.assign(sh.uniforms, U || liteU);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWN;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_SKINNING\nvWN = normalize(mat3(modelMatrix) * objectNormal);\n#else\nvWN = normalize(mat3(modelMatrix) * normal);\n#endif');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWN; uniform vec3 uSunDir, uSun, uAmb, uSky;')
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWN; varying vec3 vSW;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_SKINNING\nvWN = normalize(mat3(modelMatrix) * objectNormal);\n#else\nvWN = normalize(mat3(modelMatrix) * normal);\n#endif')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvSW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWN; uniform vec3 uSunDir, uSun, uAmb, uSky;' + (shd ? SHADE_PARS : ''))
+        .replace('#include <color_fragment>', batch ? 'diffuseColor.rgb *= vColor.rgb * vColor.rgb;' : '#include <color_fragment>')
         .replace('#include <opaque_fragment>', `vec3 wn = normalize(vWN) * (gl_FrontFacing ? 1.0 : -1.0);${bump ? '\n        wn = detBump(wn);' : ''}
-        outgoingLight *= uAmb + uSun * max(dot(wn, uSunDir), 0.0) + uSky * (0.5 + 0.5 * wn.y);
+        ${!shd ? 'outgoingLight *= uAmb + uSun * max(dot(wn, uSunDir), 0.0) + uSky * (0.5 + 0.5 * wn.y);'
+          : `float crn; float sh = shadeK(wn, crn);
+        outgoingLight *= (uAmb * (1.0 - 0.62 * sh) + (uSun * max(dot(wn, uSunDir), 0.0) + lampL(wn)) * (1.0 - 0.9 * sh) + uSky * (0.5 + 0.5 * wn.y) * (1.0 - 0.6 * sh)) * crn;`}
         #include <opaque_fragment>`);
     };
-    m.customProgramCacheKey = () => 'lite' + (flat ? 'f' : '') + (U === roomU ? 'r' : '') + ok + (det ? 'd' + det : '');
+    m.customProgramCacheKey = () => 'lite' + (flat ? 'f' : '') + (U === roomU ? 'r' : '') + ok + (det ? 'd' + det : '') + (batch ? 'b' : '') + (shd ? 's' : '');
     return m;
   }
   function convMat(m, q, flat = false, room = false) {
@@ -1187,7 +1196,7 @@ export function createScene(canvas) {
       : q === 'high' ? liteMat(base, flat, flat ? null : m)
       : q === 'mid' ? liteMat(base, flat)
       : new THREE.MeshBasicMaterial({ ...base, vertexColors: !flat, toneMapped: false, color: flat ? new THREE.Color(0x0d3550) : m.color });
-    convCache.set(key, c); return c;
+    convCache.set(key, c); (m.userData.lites = m.userData.lites || []).push(c); return c;
   }
   function applyGfx(root, room = false) {
     root.traverse(o => {
@@ -1234,7 +1243,7 @@ export function createScene(canvas) {
   const crewLiteCache = new Map();
   function crewLite(g, on) {
     g.traverse(o => {
-      if (!o.isMesh) return;
+      if (!o.isMesh || o.userData.blob) return;
       if (!o.userData.cmat0) o.userData.cmat0 = o.material;
       const m0 = o.userData.cmat0;
       if (Array.isArray(m0)) { o.material = m0; return; }
@@ -1248,9 +1257,57 @@ export function createScene(canvas) {
   function setGfx(q) {
     gfx = ['high', 'mid', 'low'].includes(q) ? q : 'high';
     applyGfx(ship); applyGfx(sea); applyGfx(farSea); applyGfx(port);
+    for (const L of Object.values(LOC)) if (L.batch) { L.batch.undo(); L.batch = null; }
     for (const [k, L] of Object.entries(LOC)) if (k !== 'deck') applyGfx(L.scene, true);
+    if (Object.values(crew).some(g => g.userData.person)) { crewLiteCache.clear(); for (const g of Object.values(crew)) if (g.userData.person) crewLite(g, g.userData.loc === 'deck'); }
     if (wearStageNow >= 0) applyWear(wearStageNow, true);
-    diagLog('gfx ' + gfx);
+    diagLog('gfx ' + gfx); prepAll();
+  }
+
+  // ---------- Hazırlık: gölge haritası + parça birleştirme (her bölüm için bir kez, arka planda) ----------
+  let texOk = false; texReady().then(() => { texOk = true; prepAll(); });
+  const _bx = new THREE.Box3();
+  function prepLoc(k) {
+    const L = LOC[k]; if (!L || L.batch || !texOk) return;
+    const deck = k === 'deck', root = deck ? ship : L.root;
+    if (gfx === 'high' && !L.shade) {
+      if (deck) L.shade = [heightMap(renderer, ship, [-3.4, -21.6, 3.4, 20.2], DECK - 0.1, DECK + 6.2, 1024, Object.values(props))];
+      else if (L.scene.userData.box) { const b = L.scene.userData.box; L.shade = (L.floors || [0]).map(y => heightMap(renderer, L.scene, [-b.w / 2, -b.d / 2, b.w / 2, b.d / 2], y - 0.02, y + b.h - 0.28, 640)); }
+      if (!deck) {   // tavan lambaları: parlayan malzemeli, tavana yakın parçalar
+        const b = L.scene.userData.box; L.lampAt = [];
+        L.scene.traverse(o => { const m = o.material; if (!o.isMesh || !m?.emissive || m.emissive.getHex() === 0 || m.emissive.r < 0.7 || m.emissive.g < 0.6) return;
+          _bx.setFromObject(o); const c = _bx.getCenter(new THREE.Vector3()), fl = (L.floors || [0]).filter(y => c.y > y + (b?.h || 1.6) * 0.62 && c.y <= y + (b?.h || 1.6) + 0.1); if (fl.length) L.lampAt.push([c, fl[0]]); });
+      }
+      if (k === active) useShade();
+    }
+    L.batch = batchStatic(root, { kindOf, room: !deck, chunk: deck ? 14 : 0, skip: o => notCrew(o) || Object.values(props).includes(o),
+      makeMat: ({ side, kind }) => gfx === 'low' ? lowBatchMat(side) : liteMat({ color: new THREE.Color(0xffffff), side, vertexColors: true }, false, null, deck ? null : roomU, kind, true) });
+  }
+  function lowBatchMat(side) {
+    const m = new THREE.MeshBasicMaterial({ side, vertexColors: true, toneMapped: false });
+    m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= vColor.rgb * vColor.rgb;'); };
+    m.customProgramCacheKey = () => 'lowb'; return m;
+  }
+  let prepT = 0, viewsWarm = false;
+  function prepAll() {
+    clearTimeout(prepT); if (!texOk) return;
+    const step = () => { if (!running) { prepT = setTimeout(step, 800); return; }   // sıradaki bölüm; önce ekrandaki
+      const k = [active, ...Object.keys(LOC)].find(x => LOC[x] && !LOC[x].batch);
+      if (!k) {   // pencere manzarası ayrı hedefe çizilir ve kendi gölgelendiricilerini ister: köprüüstüne ilk girişte değil şimdi derlensin
+        if (!viewsWarm) { viewsWarm = true; try { renderer.setRenderTarget(viewRT.front); renderer.compileAsync(scene, vcam.front).catch(() => {}); } catch (e) {} renderer.setRenderTarget(null); } return; }
+      try { prepLoc(k); if (k !== active && ready) renderer.compileAsync(LOC[k].scene, camera).catch(() => {}); } catch (e) { diagLog('prep ' + k + ' ' + e.message); LOC[k].batch = { check() {}, recolor() {}, undo() {} }; }
+      prepT = setTimeout(step, 180); };
+    prepT = setTimeout(step, 60);
+  }
+  function useShade() {
+    const L = LOC[active], deck = active === 'deck', U = deck ? liteU : roomU, fi = deck ? 0 : Math.min(L.floor || 0, (L.shade?.length || 1) - 1), sh = L.shade?.[fi];
+    U.uHK.value = sh ? (deck ? 1.35 : 1.9) : 0; if (!sh) { U.uCorn.value = 0; U.uLP.value.forEach(v => v.set(0, 0, 0, 0)); return; }
+    U.uHM.value = sh.tex; U.uHB.value.copy(sh.box); U.uHY.value.copy(sh.y);
+    if (deck) return;
+    const b = L.scene.userData.box, y0 = (L.floors || [0])[fi]; U.uHInv.value.identity(); U.uCorn.value = 1;
+    U.uBoxA.value.set(-b.w / 2 + 0.04, y0, -b.d / 2 + 0.04); U.uBoxB.value.set(b.w / 2 - 0.04, y0 + b.h - 0.04, b.d / 2 - 0.04);
+    const ls = (L.lampAt || []).filter(([, y]) => y === y0).slice(0, 4), w = ls.length ? 1.5 / Math.sqrt(ls.length) : 0;
+    U.uLP.value.forEach((v, i) => ls[i] ? v.set(ls[i][0].x, ls[i][0].y - 0.05, ls[i][0].z, w) : v.set(0, 0, 0, 0));
   }
 
   // ---------- Bölümler: güverte (dış sahne) + gemi içi odalar ----------
@@ -1279,11 +1336,12 @@ export function createScene(canvas) {
     if (interiorsBuilt) return; interiorsBuilt = true;
     initRoomEnv(renderer, RoomEnvironment, NOENV);
     const ins = buildInteriors(cargo);
+    for (const v of Object.values(ins)) smoothRounds(v.scene);
     for (const v of Object.values(ins)) bevelBoxes(v.scene);   // eşya kenarları hafif yuvarlak (wear'dan önce)
     for (const [k, v] of Object.entries(ins)) { v.root = v.scene.children.find(c => c.isGroup) || v.scene; v.cam.yaw0 = v.cam.yaw; if (v.exit) { v.spots = v.spots || {}; v.spots.door_exit = v.exit.at; } LOC[k] = v;
       const bx = v.scene.userData.box, cfg = WEAR_CFG[k] || WEAR_CFG[k.startsWith('cabin_') ? 'cabin' : 'room'];
       if (bx) v.wear = roomWear(v.root, bx, { seed: k.length * 31 + k.charCodeAt(0), levels: v.floors || [0], ...cfg }); applyGfx(v.scene, true); }
-    wearStageNow = -1;
+    wearStageNow = -1; texOk = false; texReady().then(() => { texOk = true; prepAll(); });
   }
   let active = 'deck';
   let cam = deckLoc.cam;
@@ -1307,6 +1365,7 @@ export function createScene(canvas) {
       deckW = deckWear(ship, pts, DECK, 11); }
     deckW.set(stage); tintTree(ship, stage / 7 * 0.22, 0x5a3e2c, notCrew);
     for (const [k, L] of Object.entries(LOC)) if (L.wear) { L.wear.set(stage); const cfg = WEAR_CFG[k] || WEAR_CFG[k.startsWith('cabin_') ? 'cabin' : 'room']; tintTree(L.root, stage / 7 * (cfg.tint ?? 0.2), cfg.dirt ?? 0x4a3a2a, notCrew); }
+    for (const L of Object.values(LOC)) L.batch?.recolor();
   }
 
   // ---------- Mürettebat ----------
@@ -1321,13 +1380,21 @@ export function createScene(canvas) {
     g.userData = { loc: 'deck', target: IDLE[id].clone(), phase: Math.random() * 6, face: FACE_CAM, mode: 'idle', job: null, person: null, dest: null, path: [] };
     ship.add(g); crew[id] = g;
   }
+  // Ayak altında yumuşak temas gölgesi (kişiler havada durmasın)
+  let blobM = null;
+  function blobShadow() {
+    if (!blobM) { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, 'rgba(0,0,0,.62)'); g.addColorStop(0.45, 'rgba(0,0,0,.34)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+      blobM = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3 }); }
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.5), blobM); m.rotation.x = -Math.PI / 2; m.position.y = 0.018; m.renderOrder = 3; m.userData.blob = true; return m;
+  }
   createCrew(Object.keys(CREW_COLORS)).then(people => {
     for (const [id, person] of Object.entries(people)) {
       const g = crew[id]; if (!g) continue;
       g.children.forEach(c => { c.visible = false; });
       g.add(person.root); g.userData.person = person;
       if (id === 'yasar') dressChef(g);
-      crewLite(g, g.userData.loc === 'deck');
+      g.add(blobShadow()); crewLite(g, g.userData.loc === 'deck');
     }
   }).catch(e => console.warn('mürettebat modelleri yüklenemedi', e));
 
@@ -1540,7 +1607,7 @@ export function createScene(canvas) {
   }
   function setLocation(k) {
     if (!LOC[k]) return;
-    active = k; cam = LOC[k].cam; camFit(cam);
+    active = k; cam = LOC[k].cam; camFit(cam); prepLoc(k); useShade();
     if (!cam.base) cam.base = { target: cam.target.clone(), pitch: cam.pitch, yaw: cam.yaw };
     if (k !== 'deck') { cam.yaw = cam.yaw0 ?? 0; cam.target.copy(cam.base.target); cam.pitch = cam.base.pitch; cam.zoom = 1; cam.yawFree = Math.PI; cam.pitchR = [0.05, 1.45];
       if (LOC[k].scene?.userData?.box) roomStart(k); }
@@ -1644,7 +1711,7 @@ export function createScene(canvas) {
   // Koridor gibi iki katlı yerlerde kat değiştir: kamera o katın kutusuna geçer
   function setFloor(n) {
     const L = LOC[active]; if (!L?.floors) return;
-    L.floor = Math.max(0, Math.min(L.floors.length - 1, n)); L.scene.userData.box.y0 = L.floors[L.floor];
+    L.floor = Math.max(0, Math.min(L.floors.length - 1, n)); L.scene.userData.box.y0 = L.floors[L.floor]; useShade();
     cam.gEye = fpEyeDefault(active); cam.eye.copy(cam.gEye); cam.gYaw = cam.yaw = cam.yaw0 ?? 0;
   }
   function roomStart(k) {
@@ -1704,7 +1771,9 @@ export function createScene(canvas) {
     if (active !== 'deck') {   // oda ışığı: lambalar (lightK) + pencereden gün ışığı (gece azalır)
       const day = mood === 'night' ? 0.15 : mood === 'dusk' ? 0.55 : 1, on = lightK;
       roomU.uAmb.value.setRGB(0.24 + 0.34 * on + 0.14 * day + (1 - on) * 0.04, 0.2 + 0.36 * on + 0.14 * day, 0.2 + 0.36 * on + 0.15 * day);
-      roomU.uSun.value.setRGB(0.18 + 0.42 * on + 0.1 * day, 0.15 + 0.4 * on + 0.1 * day, 0.15 + 0.36 * on + 0.1 * day);
+      const lampK = roomU.uCorn.value ? 1 : 0, sk = 0.42 - 0.2 * lampK;     // lamba ışığı varsa genel ışıktan düşülür
+      roomU.uSun.value.setRGB(0.18 + sk * on + 0.1 * day, 0.15 + (sk - 0.02) * on + 0.1 * day, 0.15 + (sk - 0.06) * on + 0.1 * day);
+      roomU.uLC.value.setRGB(0.52 * on, 0.48 * on, 0.4 * on);
       roomU.uSky.value.setRGB(0.1 * day, 0.11 * day, 0.13 * day);
     }
     if (active === 'deck') {
@@ -1826,6 +1895,7 @@ export function createScene(canvas) {
     if (active === 'deck' && props.fish.visible) fishStep(t, dt);
     cigUpdate(dt);
     if (active === 'deck' && radarSpin) radarSpin.rotation.y += dt * 1.4;
+    L.batch?.check(); if (active === 'deck') liteU.uHInv.value.copy(ship.matrixWorld).invert();
     if (ready || active !== 'deck') { renderer.render(L.scene, camera); if (!firstFrame) { firstFrame = true; try { canvas.dispatchEvent(new Event('sceneready')); } catch (e) {} } }
     if (++frameNo % 30 === 0 && frameNo < 3000) guardShaders(L.scene);
   }
