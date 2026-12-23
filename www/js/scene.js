@@ -1539,7 +1539,7 @@ export function createScene(canvas) {
     if (k !== 'deck') { cam.yaw = cam.yaw0 ?? 0; cam.target.copy(cam.base.target); cam.pitch = cam.base.pitch; cam.zoom = 1; cam.yawFree = Math.PI; cam.pitchR = [0.05, 1.45];
       if (LOC[k].scene?.userData?.box) roomStart(k); }
     else if (deckWalk) deckWalkStart();
-    syncGoal(cam); vel.yaw = vel.pitch = 0; stick = null; stickEl.style.display = 'none';
+    syncGoal(cam); vel.yaw = vel.pitch = 0; if (stick) stickEnd();
     camera.fov = k === 'deck' ? 38 : 72; camera.near = k === 'deck' ? (deckWalk ? 0.05 : 0.5) : 0.04; camera.far = k === 'deck' ? 5000 : 80; camera.updateProjectionMatrix();   // odada yakın duvarlar kırpılmasın
   }
   function deckWalkStart() {
@@ -1618,6 +1618,7 @@ export function createScene(canvas) {
       cam.yaw += (cam.gYaw - cam.yaw) * k; cam.pitch += (cam.gPitch - cam.pitch) * k; cam.zoom = zoomOf(cam) + (cam.gZoom - zoomOf(cam)) * k;
       cam.target.lerp(cam.gTarget, k);
     }
+    { const on = fpOn(); if (stickEl._on !== on) { stickEl._on = on; stickEl.style.display = on ? '' : 'none'; if (!on && stick) stickEnd(); (canvas.closest('#app') || document.body).classList.toggle('fpmode', on); } }
     if (fpOn() && cam.eye) {
       // sanal joystick: ileri/geri ve yana yürü (bakılan yöne göre); yürürken hafif baş sallantısı
       let walking = 0;
@@ -1934,12 +1935,24 @@ export function createScene(canvas) {
   // Dokunma: güvertede tek parmak döndürür; odalarda tek parmak odada gezdirir (sağa-sola kaydırma, yukarı-aşağı eğim).
   // İki parmak: parmakların arasındaki noktaya doğru yakınlaştırır ve kaydırır. Çift dokunuş görünümü sıfırlar.
   let drag = null; const touches = new Map(); let pinch = null, lastTap = 0;
-  // Sanal joystick (sol alt bölge): parmağın değdiği yerde belirir, iteni yöne yürür
+  // Sanal joystick: sol altta sabit durur (kullanılmazken yarı saydam); topuzu ittiğin yöne yürürsün
   let stick = null, bobT = 0, bobA = 0;
-  const stickEl = document.createElement('div'); stickEl.className = 'vstick'; stickEl.innerHTML = '<i></i>'; stickEl.style.display = 'none';
-  document.body.appendChild(stickEl);
-  const STICK_R = 52;
-  const inStickZone = e => { const r = canvas.getBoundingClientRect(); return e.clientX - r.left < r.width * 0.45 && e.clientY - r.top > r.height * 0.45; };
+  const stickEl = document.createElement('div'); stickEl.className = 'vstick'; stickEl.innerHTML = '<i></i>';
+  (canvas.parentElement || document.body).appendChild(stickEl);
+  const STICK_R = 44;
+  stickEl.addEventListener('pointerdown', e => {
+    e.preventDefault(); e.stopPropagation(); const r = stickEl.getBoundingClientRect();
+    stick = { id: e.pointerId, x0: r.left + r.width / 2, y0: r.top + r.height / 2, fx: 0, fy: 0 }; stickEl.classList.add('on');
+    try { stickEl.setPointerCapture(e.pointerId); } catch (er) {}
+    stickMove(e);
+  });
+  function stickMove(e) {
+    let dx = e.clientX - stick.x0, dy = e.clientY - stick.y0; const d = Math.hypot(dx, dy); if (d > STICK_R) { dx *= STICK_R / d; dy *= STICK_R / d; }
+    const dz = 0.14, n = Math.hypot(dx, dy) / STICK_R, f = n < dz ? 0 : (n - dz) / (1 - dz);
+    stick.fx = n ? dx / (n * STICK_R) * f : 0; stick.fy = n ? -dy / (n * STICK_R) * f : 0;   // yukarı = ileri
+    stickEl.firstChild.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+  }
+  function stickEnd() { stick = null; stickEl.classList.remove('on'); stickEl.firstChild.style.transform = 'translate(-50%,-50%)'; }
   const vel = { yaw: 0, pitch: 0 };
   const zoomOf = c => c.zoom || 1;
   // Güverte: geniş uzaklaşma; odalar: içeri yaklaşma ve odanın tamamını görecek kadar uzaklaşma
@@ -1979,11 +1992,6 @@ export function createScene(canvas) {
     if (!cam.base) cam.base = { target: cam.target.clone(), pitch: cam.pitch, yaw: cam.yaw };
     if (cam.gYaw == null) syncGoal(cam);
     vel.yaw = vel.pitch = 0;
-    if (fpOn() && !stick && inStickZone(e)) {   // yürüme parmağı: bakış ve sıkıştırma hareketlerine karışmaz
-      stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, fx: 0, fy: 0 };
-      stickEl.style.display = 'block'; stickEl.style.left = e.clientX + 'px'; stickEl.style.top = e.clientY + 'px'; stickEl.firstChild.style.transform = 'translate(-50%,-50%)';
-      return;
-    }
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (touches.size === 2) {
       const [a, b] = [...touches.values()];
@@ -1997,12 +2005,7 @@ export function createScene(canvas) {
   });
   canvas.addEventListener('wheel', e => { e.preventDefault(); setZoom((cam.gZoom ?? zoomOf(cam)) * (1 + e.deltaY * 0.001), e.clientX, e.clientY); }, { passive: false });
   window.addEventListener('pointermove', e => {
-    if (stick && e.pointerId === stick.id) {
-      let dx = e.clientX - stick.x0, dy = e.clientY - stick.y0; const d = Math.hypot(dx, dy); if (d > STICK_R) { dx *= STICK_R / d; dy *= STICK_R / d; }
-      const dz = 0.14, n = Math.hypot(dx, dy) / STICK_R, f = n < dz ? 0 : (n - dz) / (1 - dz);
-      stick.fx = n ? dx / (n * STICK_R) * f : 0; stick.fy = n ? -dy / (n * STICK_R) * f : 0;   // yukarı = ileri
-      stickEl.firstChild.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`; return;
-    }
+    if (stick && e.pointerId === stick.id) { stickMove(e); return; }
     if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch && touches.size === 2) {
       const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
@@ -2032,7 +2035,7 @@ export function createScene(canvas) {
     drag.lx = e.clientX; drag.ly = e.clientY; drag.lt = now;
   });
   const up = e => {
-    if (stick && e.pointerId === stick.id) { stick = null; stickEl.style.display = 'none'; return; }
+    if (stick && e.pointerId === stick.id) { stickEnd(); return; }
     touches.delete(e.pointerId);
     if (drag && performance.now() - drag.lt > 90) vel.yaw = vel.pitch = 0;   // parmak durup bırakıldıysa savrulma yok
     vel.yaw = Math.max(-4, Math.min(4, vel.yaw)); vel.pitch = Math.max(-2, Math.min(2, vel.pitch));
@@ -2067,7 +2070,7 @@ export function createScene(canvas) {
   frame();
 
   return {
-    setState, resize, anchorOf, setLocation, locOfCrew, setGfx, setFloor, exitHere: () => LOC[active]?.exit || null, setDeckWalk, get deckWalk() { return deckWalk; }, focusJob, get floor() { return LOC[active]?.floor ?? 0; }, doorsHere: () => { const L = LOC[active]; return L?.doors ? Object.entries(L.doors).filter(([, d]) => d.floor === (L.floor || 0)) : []; },
+    setState, resize, anchorOf, setLocation, locOfCrew, setGfx, setFloor, exitHere: () => LOC[active]?.exit || null, get fpActive() { return fpOn(); }, setDeckWalk, get deckWalk() { return deckWalk; }, focusJob, get floor() { return LOC[active]?.floor ?? 0; }, doorsHere: () => { const L = LOC[active]; return L?.doors ? Object.entries(L.doors).filter(([, d]) => d.floor === (L.floor || 0)) : []; },
     get location() { return active; },
     get ready() { return firstFrame; },
     get gpu() { try { const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); return (ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) + ' · WebGL' + (renderer.capabilities.isWebGL2 ? '2' : '1') + ' · ' + renderer.capabilities.precision; } catch (e) { return ''; } },

@@ -176,6 +176,12 @@ npm run simulate     # denge testi (Node gerekir)
 
 1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
 
+### 0.34.1
+- Joystick sol altta sabit (kullanılmazken yarı saydam); "Günü bitir/olay" düğmesi yürürken sağa kayar, sol alttaki "Koridor/Aşağı in" düğmeleri joystick'in üstünde; ambar seçici sağ altta.
+- Ekranın sağının kayması düzeltildi: uzun bildirim tek satırda taşıp sahne katmanını kaydırıyordu (bildirim artık çok satırlı, katman kaydırılamaz).
+- Giriş ekranı: İngilizce alt başlık iki satıra sığıyor; cinsiyet seçiminde erkek/kadın figürleri.
+- İngilizce "1 event waiting" tekil/çoğul düzeltmesi.
+
 ### 0.34.0
 - Kaptanın gözünden yürüyüş: güverte dahil her yerde birinci şahıs. Sol alttan parmağı sürükleyince sanal joystick çıkar ve yürünür (hafif adım sallantısıyla); ekranın geri kalanında sürüklemek etrafa baktırır, iki parmak yakınlaştırır. Güvertede ambar kapakları, direk köşkleri ve küpeşteler geçilmez. Güvertede sağ altta "Kuşbakışı / Yürü" geçişi var.
 - Güvertedeki işe dokununca (yürüme modunda) kaptan işin yanına gelip ona bakar.

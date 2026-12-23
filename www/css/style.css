@@ -166,7 +166,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .hdr { position: relative; z-index: 3; }
 .hdr.plain { padding-bottom: 0; }
 .main.game { padding: 0; }
-#world { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+#world { position: relative; flex: 1; min-height: 0; overflow: hidden; overflow: clip; }   /* clip: iOS taşan içeriği kaydıramasın */
 #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 .tabc { flex: 1; min-height: 0; padding: 4px 16px 16px; }
 #marks { position: absolute; inset: 0; pointer-events: none; }
@@ -221,7 +221,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .card2.nightc .acts button { background: #1a2a3b; border-color: #2c4258; color: var(--ink); }
 .toast { position: absolute; left: 50%; top: 12px; transform: translate(-50%, -20px); opacity: 0; transition: .25s; pointer-events: none;
   background: rgba(16, 30, 44, .94); border: 1px solid var(--ok); color: #bff0d5; padding: 10px 16px; border-radius: 14px; font-weight: 700; font-size: 14px;
-  white-space: nowrap; box-shadow: 0 8px 20px rgba(0,0,0,.4); }
+  white-space: normal; text-align: center; width: max-content; max-width: calc(100% - 32px); box-sizing: border-box; box-shadow: 0 8px 20px rgba(0,0,0,.4); }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 
 /* ---------- Bölüm şeridi (gemi içi geçiş) ---------- */
@@ -537,10 +537,17 @@ details.credits { color: var(--mute); font-size: 12px; padding: 4px 6px 10px; } 
 .intro .cta.go { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 18px; box-shadow: 0 6px 18px rgba(224,170,70,.35); }
 .intro .cta.go svg { width: 24px; height: 24px; }
 
-/* sanal joystick (birinci şahıs yürüyüş) */
-.vstick { position: fixed; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; z-index: 30; pointer-events: none;
-  background: radial-gradient(circle, rgba(255,255,255,.10), rgba(255,255,255,.04)); border: 2px solid rgba(255,255,255,.28); }
-.vstick i { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; border-radius: 50%; background: rgba(233,185,73,.85); box-shadow: 0 4px 12px rgba(0,0,0,.35); }
+/* sanal joystick (birinci şahıs yürüyüş): sol altta sabit, kullanılmazken yarı saydam */
+.vstick { position: absolute; left: 16px; bottom: 14px; width: 104px; height: 104px; border-radius: 50%; z-index: 7; touch-action: none;
+  background: radial-gradient(circle, rgba(10,20,32,.35), rgba(10,20,32,.55)); border: 2px solid rgba(255,255,255,.35); opacity: .5; transition: opacity .2s; }
+.vstick.on { opacity: 1; }
+.vstick i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; border-radius: 50%; transform: translate(-50%,-50%); pointer-events: none;
+  background: radial-gradient(circle at 40% 35%, #f3d27a, #c9952c); box-shadow: 0 4px 12px rgba(0,0,0,.4); }
+.fpmode .endday { left: auto; right: 16px; transform: none; }
 .walkhint { position: fixed; left: 18px; z-index: 6; pointer-events: none; color: rgba(255,255,255,.75); font-size: 12px; display: flex; align-items: center; gap: 8px; }
 .walkhint b { width: 44px; height: 44px; border-radius: 50%; border: 2px dashed rgba(255,255,255,.4); display: grid; place-items: center; font-size: 18px; }
 .intro .turn.still { background: #6f8796 url(../img/ship_still.jpg) center 38% / cover no-repeat; cursor: default; }
+
+.intro .ititle p { white-space: normal; overflow: visible; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.25; }
+.intro .gsel button { display: grid; place-items: center; width: 46px; }
+.intro .gsel button svg { width: 26px; height: 26px; }

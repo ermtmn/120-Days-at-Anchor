@@ -12,7 +12,7 @@ import { createScene } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.34.0';
+const VERSION = '0.34.1';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -289,6 +289,7 @@ function loop() {
 }
 
 function drawMarks(t) {
+  { const w = $('#world'); if (w && (w.scrollLeft || w.scrollTop)) w.scrollLeft = w.scrollTop = 0; }   // iOS taşmadan kaydırmışsa geri al
   if (!prefs.walkHint && S && S.phase !== 'end') { prefs.walkHint = 1; savePrefs(); setTimeout(() => toast(T().walkHint), 1800); }
   const box = $('#marks'); if (!box) return;
   const items = [];
@@ -351,8 +352,8 @@ function drawMarks(t) {
       if (el._h !== it.html) { el.innerHTML = it.html; el._h = it.html; }
     }
     if (it.fixed) { const W2 = box.clientWidth || innerWidth, H2 = box.clientHeight || innerHeight; el.style.visibility = '';
-      if (it.fixed === 'h1' || it.fixed === 'h2') { el.style.transform = `translate(${W2 / 2 + (it.fixed === 'h1' ? -4 : 4)}px, ${H2 - 158}px) translate(${it.fixed === 'h1' ? '-100%' : '0'}, -100%)`; continue; }
-      el.style.transform = it.fixed === 'right' ? `translate(${W2 - 16}px, ${H2 - 96}px) translate(-100%, -100%)` : `translate(16px, ${H2 - 96}px) translate(0, -100%)`; continue; }
+      if (it.fixed === 'h1' || it.fixed === 'h2') { const w2 = it.fixed === 'h2' ? 0 : (box.querySelector('[data-k="hsel2"]')?.offsetWidth || 120) + 8; el.style.transform = `translate(${W2 - 16 - w2}px, ${H2 - 96}px) translate(-100%, -100%)`; continue; }   // sağ altta yan yana
+      el.style.transform = it.fixed === 'right' ? `translate(${W2 - 16}px, ${H2 - 96}px) translate(-100%, -100%)` : `translate(16px, ${H2 - (scene.fpActive ? 132 : 96)}px) translate(0, -100%)`; continue; }   // solda joystick varsa onun üstünde
     const p = scene.anchorOf(it.at);
     if (!p) { el.style.visibility = 'hidden'; continue; }
     el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`;
@@ -791,7 +792,7 @@ function introView() {
         <span><i>${t.sType}</i>${SHIP.type}</span><span><i>${t.sPort}</i>${SHIP.port}</span><span><i>AIS</i>${SHIP.ais}</span></div></div>
     <div class="irow">
       <input id="cap" maxlength="20" value="${esc(form.captain)}" placeholder="${t.captainName}" aria-label="${t.captainName}" autocomplete="off" autocapitalize="words" enterkeyhint="done">
-      <div class="gsel" role="radiogroup" aria-label="${t.gender}"><button data-g="m" class="${form.gender === 'm' ? 'on' : ''}" aria-label="${t.male}">♂</button><button data-g="f" class="${form.gender === 'f' ? 'on' : ''}" aria-label="${t.female}">♀</button></div>
+      <div class="gsel" role="radiogroup" aria-label="${t.gender}"><button data-g="m" class="${form.gender === 'm' ? 'on' : ''}" aria-label="${t.male}">${icon('man')}</button><button data-g="f" class="${form.gender === 'f' ? 'on' : ''}" aria-label="${t.female}">${icon('woman')}</button></div>
       <label class="fsel" aria-label="${t.flagLabel}"><span>${flagEmoji(form.flag)}</span><select id="flag">${sortedCountries(lang).map(o => `<option value="${o.c}" ${o.c === form.flag ? 'selected' : ''}>${flagEmoji(o.c)}  ${esc(o.n)}</option>`).join('')}</select></label>
     </div>
     <div class="ibtns">${saved && saved.phase !== 'end' ? `<button class="cta ghost" id="cont">${t.cont}</button>` : ''}

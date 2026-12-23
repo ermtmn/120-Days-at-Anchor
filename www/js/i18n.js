@@ -464,7 +464,7 @@ export const STR = {
     rush: ['Rush it', 'Halves the time, risk of injury'], boost: ['Watch an ad', 'Halves the remaining time'],
     state: { busy: 'Busy with another job', doneToday: 'Done today', unavailable: 'Not needed now', nocrew: 'Not aboard', night: 'Not at night' },
     accident: n => `${n} got hurt while rushing.`,
-    endDay: 'End the day', eventsWaiting: n => `${n} events waiting`, ok: 'OK',
+    endDay: 'End the day', eventsWaiting: n => `${n} event${n === 1 ? "" : "s"} waiting`, ok: 'OK',
     notifTitle: '120 Days at Anchor',
     locs: { deck: 'Deck', corridor: 'Corridor', bridge: 'Bridge', captain: 'Captain\'s cabin', cabins: 'Cabins', mess: 'Mess', engine: 'Engine', hold: 'Hold' }
   }
