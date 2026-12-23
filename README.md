@@ -176,6 +176,10 @@ npm run simulate     # denge testi (Node gerekir)
 
 1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
 
+### 0.33.1
+- Giriş ekranı tek ekranda, kaydırmasız: üstte başlık ve dil seçimi (sol üst logo kaldırıldı), ortada büyük dönen gemi ve kısa künye, altta tek satırda kaptan adı · cinsiyet (♂/♀) · ülke (bayrak), altta büyük "Başla" düğmesi.
+- Dönen gemi akıcı: 96 kare (3,75°) iki sayfada, tuvale çiziliyor ve komşu kareler harmanlanıyor; geminin tamamı her açıda görünüyor.
+
 ### 0.33.0
 - Onaylanan oda önerileri oyunda:
   - Kamaralar: sol duvar boyunca yalpa tahtalı ranza (çekmece, okuma lambası, perde), çelik dolap, enine masa ve sandalye, aynalı lavabo, askıda tulum ve çizme, pirinç lomboz; battaniye/perde rengi kişiye göre, kişisel eşyalar korunuyor.

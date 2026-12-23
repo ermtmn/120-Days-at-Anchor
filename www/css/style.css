@@ -486,9 +486,9 @@ details.credits { color: var(--mute); font-size: 12px; padding: 4px 6px 10px; } 
 /* 0.30 giriş: uygulama logosu ve dönen gemi */
 .intro { position: relative; }
 .applogo { position: absolute; left: 20px; top: calc(14px + var(--st)); width: 46px; height: 46px; border-radius: 11px; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
-.turn { position: relative; width: 100%; aspect-ratio: 16/9; background: #0d1b26 url(../img/ship_turn.jpg) 0 0 / 900% 800% no-repeat; touch-action: pan-y; cursor: grab; }
+.turn { position: relative; width: 100%; aspect-ratio: 16/9; background: #0d1b26; touch-action: pan-y; cursor: grab; }
 .turn.dragging { cursor: grabbing; }
-.turnb { position: absolute; inset: 0; background: url(../img/ship_turn.jpg) 0 0 / 900% 800% no-repeat; pointer-events: none; }
+.turnb { display: none; }
 .turnhint { position: absolute; right: 8px; bottom: 6px; font-size: 11px; color: #fff; background: rgba(10,20,30,.55); padding: 3px 8px; border-radius: 10px; pointer-events: none; }
 .mk.door.stairs { height: 46px; padding: 0 16px 0 12px; border-radius: 23px; font-size: 16px; font-weight: 700; background: var(--brass); color: #1b1406; border-color: #fff3cf; box-shadow: 0 6px 18px rgba(0,0,0,.45); }
 .mk.door.stairs .ic { width: 24px; height: 24px; color: #1b1406; }
@@ -507,3 +507,32 @@ details.credits { color: var(--mute); font-size: 12px; padding: 4px 6px 10px; } 
 .sh .acts .adbtn small { color: #3b2a0c; }
 .sh .acts .adbtn[disabled] { opacity: .45; }
 .topic.unfair small { color: #e7a08f; }
+
+/* ---- Giriş ekranı (tek ekran, kaydırmasız) ---- */
+.intro { overflow: hidden; height: 100%; padding: calc(10px + var(--st)) 16px calc(12px + var(--sb)); display: flex; flex-direction: column; gap: 10px; }
+.intro .itop { display: flex; align-items: center; gap: 10px; }
+.intro .ititle { flex: 1; min-width: 0; }
+.intro .ititle h1 { margin: 0; font-size: 24px; letter-spacing: .2px; white-space: nowrap; }
+.intro .ititle p { margin: 2px 0 0; color: var(--mute); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.intro .shipcard { flex: 1 1 auto; min-height: 0; margin: 0; display: flex; flex-direction: column; }
+.intro .turn { position: relative; flex: 1 1 auto; min-height: 180px; aspect-ratio: auto; background: #3a4a55; touch-action: none; cursor: grab; }
+.intro .turn canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.intro .turnb { display: none; }
+.intro .shipname { position: absolute; left: 12px; top: 10px; font-weight: 800; font-size: 17px; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.55); }
+.intro .turnhint { z-index: 1; }
+.intro .shipinfo { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 10px; padding: 10px 12px; font-size: 12.5px; }
+.intro .shipinfo span { display: flex; flex-direction: column; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.intro .shipinfo i { font-style: normal; color: var(--mute); font-size: 11px; }
+.intro .irow { display: flex; gap: 8px; align-items: stretch; height: 50px; }
+.intro .irow input { flex: 1; min-width: 0; height: 100%; background: var(--panel); border: 1px solid var(--line); color: var(--ink); border-radius: 14px; padding: 0 14px; font: inherit; font-size: 16px; outline: none; }
+.intro .irow input:focus { border-color: var(--brass); }
+.intro .gsel { display: flex; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 3px; gap: 3px; }
+.intro .gsel button { width: 42px; border-radius: 11px; font-size: 22px; line-height: 1; color: var(--mute); }
+.intro .gsel button.on { background: var(--brass); color: #1d1406; }
+.intro .fsel { position: relative; width: 58px; display: flex; align-items: center; justify-content: center; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; font-size: 26px; }
+.intro .fsel select { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; font-size: 16px; }
+.intro .ibtns { display: flex; gap: 8px; }
+.intro .ibtns .cta { margin: 0; min-height: 56px; border-radius: 28px; }
+.intro .ibtns .cta.ghost { flex: 0 0 auto; width: auto; padding: 0 18px; }
+.intro .cta.go { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 18px; box-shadow: 0 6px 18px rgba(224,170,70,.35); }
+.intro .cta.go svg { width: 24px; height: 24px; }
