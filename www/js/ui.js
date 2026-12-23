@@ -12,7 +12,7 @@ import { createScene } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.35.1';
+const VERSION = '0.35.2';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır

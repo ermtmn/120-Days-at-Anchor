@@ -176,6 +176,11 @@ npm run simulate     # denge testi (Node gerekir)
 
 1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
 
+### 0.35.2
+- Birinci şahısta parmakla bakış düzeltildi: parmak sağa → sağa, yukarı → yukarı bakılır (önceden ters dönüyordu). Kuşbakışı görünüm aynı.
+- Güvertenin her yeri yürünebilir: ana güverte, baş kasara (iki yanda yeni merdivenle), köşkün 1. katı (önü, iki yan geçidi, arkası), köprüüstü kanatları (dış merdivenlerle) ve kıç güverte (1. kat arkasından iki yanda yeni dik iskeleyle; palamar ırgatı ve babaların yanı). Merdivenlerde göz yüksekliği basamaklarla yükselir; kat kenarından düşülmez, duvarlar ve donanım geçilmez.
+- Baş kasara kapıları merdivenlere yer açmak için içe alındı; 1. kat arka trabzanında iskele ağızları açıldı.
+
 ### 0.35.1
 - Sigara görünür oldu: Catch & Capital'deki sigara (beyaz gövde, turuncu filtre, kızaran kor ve kül) sağ elde işaret ve orta parmak arasında; el ağza gidince sigara ileri döner, nefes çekerken kor parlar. Kordan ince duman yükselir, ara ara ağızdan duman üflenir. Sigara içme hareketi yapan herkes (güverte, köprü kanadı, odalar, olta molası) sigarayı taşır.
 

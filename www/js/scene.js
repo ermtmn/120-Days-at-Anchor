@@ -628,7 +628,7 @@ export function createScene(canvas) {
   // Baş kasara trabzanı (pruva hattı boyunca)
   { const fp = []; for (let i = 0; i <= 12; i++) { const z = -13.4 + (Z_BOW + 0.6 + 13.4) * (i / 12); fp.push([halfBreadth(z, DECK + 1.2) - 0.12, z]); } for (let i = 12; i >= 0; i--) { const z = -13.4 + (Z_BOW + 0.6 + 13.4) * (i / 12); fp.push([-(halfBreadth(z, DECK + 1.2) - 0.12), z]); } rail(fp, DECK + 1.22); }
   // Köşk katları ve kıç trabzanları
-  rail([[-2.75, 11.85], [-2.75, 18.95], [2.75, 18.95], [2.75, 11.85]], DECK + 2.17);
+  rail([[-2.75, 11.85], [-2.75, 18.95], [-2.18, 18.95]], DECK + 2.17); rail([[-1.62, 18.95], [1.62, 18.95]], DECK + 2.17); rail([[2.18, 18.95], [2.75, 18.95], [2.75, 11.85]], DECK + 2.17);   // arkada kıç iskelesi ağızları açık
   rail([[-2.0, 11.85], [2.0, 11.85]], DECK + 2.17);   // 1. kat ön kenarı (merdiven ağızları açık)
   rail([[-2.55, 12.85], [-2.55, 18.35], [2.55, 18.35], [2.55, 12.85]], DECK + 4.17);
   rail([[-3.66, 12.15], [-3.66, 14.85], [-2.45, 14.85]], DECK + 4.21, 0.0001);
@@ -750,6 +750,8 @@ export function createScene(canvas) {
     for (const sx of [-1, 1]) {
       stair(sx * 2.4, DECK, DECK + 2.17, 10.2, 11.9);
       stairX(12.45, sx * 0.45, sx * 2.9, DECK + 2.17, DECK + 4.17);
+      stair(sx * 1.8, DECK, DECK + 1.22, -11.8, -13.25);                 // ana güverteden baş kasaraya
+      stair(sx * 1.9, topY(19.45), DECK + 2.17, 19.45, 18.9);            // 1. kat arkasından kıç güverteye (dik iskele)
       const land = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.12, 0.85), mat(0xe9ecee)); land.position.set(sx * 3.05, DECK + 4.15, 12.55); ship.add(land);
     }
   }
@@ -934,11 +936,11 @@ export function createScene(canvas) {
     {
       const ty = topY(19.3);
       for (const sx of [-1, 1]) {
-        for (const dz of [-0.17, 0.17]) CY(blackP, 0.1, 0.12, 0.34, sx * 2.25, ty + 0.17, 19.3 + dz, 'y', 12);
+        for (const dz of [-0.17, 0.17]) CY(blackP, 0.1, 0.12, 0.34, sx * 2.42, ty + 0.17, 19.3 + dz, 'y', 12);
         const hb = halfBreadth(19.7, ty) - 0.12;
         BX(blackP, 0.42, 0.2, 0.08, sx * (hb - 0.3), ty + 0.75, 19.78); CY(steel, 0.06, 0.06, 0.36, sx * (hb - 0.3), ty + 0.75, 19.78, 'x', 10);   // makaralı loça
-        const coil = new THREE.TorusGeometry(0.26, 0.07, 6, 16); coil.rotateX(Math.PI / 2); coil.translate(sx * 1.35, ty + 0.07, 19.25); put(mat(0xb79a6a), coil);
-        const coil2 = new THREE.TorusGeometry(0.18, 0.06, 6, 14); coil2.rotateX(Math.PI / 2); coil2.translate(sx * 1.35, ty + 0.17, 19.25); put(mat(0xb79a6a), coil2);
+        const coil = new THREE.TorusGeometry(0.26, 0.07, 6, 16); coil.rotateX(Math.PI / 2); coil.translate(sx * 1.25, ty + 0.07, 19.25); put(mat(0xb79a6a), coil);
+        const coil2 = new THREE.TorusGeometry(0.18, 0.06, 6, 14); coil2.rotateX(Math.PI / 2); coil2.translate(sx * 1.25, ty + 0.17, 19.25); put(mat(0xb79a6a), coil2);
       }
       // köşk arkasında palamar ırgatı (çift tamburlu)
       BX(darkS, 1.5, 0.08, 0.5, 0, ty + 0.04, 19.25);
@@ -951,7 +953,7 @@ export function createScene(canvas) {
     for (const sx of [-1, 1]) {
       addDoor(sx * 2.41, DECK + 2.17, 13.3, sx * Math.PI / 2, 0.6, 1.45);   // 1. kat kapısı yan duvarda
       addDoor(sx * 2.41, DECK + 4.12, 13.6, sx * Math.PI / 2, 0.62, 1.45);
-      addDoor(sx * 1.6, DECK, -13.13, 0, 0.6, 0.95);     // baş kasara kapısı (ambar ve baş depoya iniş)
+      addDoor(sx * 1.15, DECK, -13.13, 0, 0.6, 0.95);    // baş kasara kapısı (ambar ve baş depoya iniş)
     }
     for (const [m, list] of parts) ship.add(new THREE.Mesh(mergeGeometries(list), m));
   }
@@ -1567,7 +1569,7 @@ export function createScene(canvas) {
   const fpOn = () => active === 'deck' ? deckWalk : !!LOC[active]?.scene?.userData?.box;
   // Güvertede yürünebilir alan: baş kasarası ile köşk arası, küpeştelerin içi; ambar kapakları ve direk köşkleri engel
   const DECK_BLOCK = [[-2.45, -11.65, 2.45, -3.8], [-2.45, -0.65, 2.45, 8.55], [-0.95, -12.95, 0.95, -11.65], [-0.95, -2.85, 0.95, -1.55]];
-  function deckClamp(P) {
+  function deckClampMain(P) {                            // ana güvertede en yakın serbest noktaya it (başlangıç / iş odağı)
     P.z = Math.max(-12.85, Math.min(11.7, P.z));
     const hb = halfBreadth(P.z, DECK) - 0.38; P.x = Math.max(-hb, Math.min(hb, P.x));
     for (const [x0, z0, x1, z1] of DECK_BLOCK) {
@@ -1578,6 +1580,53 @@ export function createScene(canvas) {
     }
     P.y = DECK + EYE_H;
   }
+  // Güvertenin her yeri: ana güverte, baş kasara, köşk 1. katı (önü, yanları, arkası), köprüüstü kanatları,
+  // kıç güverte; aralarında merdivenler. Her bölge bir alan + zemin yüksekliği; bir adımda en çok WALK_STEP
+  // yükseklik farkı aşılır (merdivenler eğimli bölge), böylece kat kenarından düşülmez ya da duvara tırmanılmaz.
+  const L1Y = DECK + 2.17, WGY = DECK + 4.21, FCY = DECK + 1.22, WALK_STEP = 0.3;
+  const inR = (x, z, r) => x > r[0] && x < r[2] && z > r[1] && z < r[3];
+  const mirror = r => [[r[0], r[1], r[2], r[3]], [-r[2], r[1], -r[0], r[3]]];
+  const ST1 = mirror([2.1, 10.2, 2.7, 11.95]), STF = mirror([1.55, -13.3, 2.05, -11.75]), STK = mirror([1.66, 18.7, 2.14, 19.47]), STX = mirror([0.42, 12.17, 2.92, 12.73]);
+  const ramp = (r, a0, a1, y0, y1, axis) => ({ c: (x, z) => inR(x, z, r), y: (x, z) => { const v = axis === 'z' ? z : Math.abs(x); const k = Math.max(0, Math.min(1, (v - a0) / (a1 - a0))); return y0 + (y1 - y0) * k; } });
+  const MAIN_BLOCK = [...DECK_BLOCK, ...mirror([1.15, 9.35, 1.65, 9.85]), ...ST1, ...STF];
+  const FC_BLOCK = [[-1.6, -16.75, 1.6, -15.6], ...mirror([0.55, -18.0, 1.2, -17.1]), ...mirror([0.8, -19.05, 1.45, -18.45])];
+  const L1_BLOCK = [[-2.45, 12.95, 2.45, 18.27], ...mirror([0.42, 12.17, 2.3, 12.73])];   // merdivenin yüksek ucunun altından yan geçide geçilir
+  const ST_BLOCK = [[-0.9, 18.98, 0.9, 19.52], ...mirror([0.88, 18.98, 1.6, 19.55]), ...STK];
+  const WING_BLOCK = [...mirror([2.93, 13.1, 3.47, 13.5]), ...STX];
+  const WALK = [
+    { c: (x, z) => z > -12.9 && z < 11.75 && Math.abs(x) < halfBreadth(z, DECK) - 0.38 && !MAIN_BLOCK.some(r => inR(x, z, r)), y: () => DECK },
+    { c: (x, z) => z > -19.0 && z < -13.18 && Math.abs(x) < halfBreadth(z, FCY) - 0.36 && !FC_BLOCK.some(r => inR(x, z, r)), y: () => FCY },
+    { c: (x, z) => z > 11.92 && z < 18.78 && Math.abs(x) < 2.6 && !L1_BLOCK.some(r => inR(x, z, r)), y: () => L1Y },
+    { c: (x, z) => z > 18.9 && z < 19.55 && Math.abs(x) < 2.25 && !ST_BLOCK.some(r => inR(x, z, r)), y: (x, z) => topY(z) },
+    { c: (x, z) => Math.abs(x) > 2.5 && Math.abs(x) < 3.55 && z > 12.22 && z < 14.75 && !WING_BLOCK.some(r => inR(x, z, r)), y: () => WGY },
+    ...ST1.map(r => ramp(r, 10.2, 11.95, DECK, L1Y, 'z')),
+    ...STF.map(r => ramp(r, -11.8, -13.25, DECK, FCY, 'z')),
+    ...STK.map(r => ramp(r, 19.45, 18.9, topY(19.45), L1Y, 'z')),
+    ...STX.map(r => ramp(r, 0.45, 2.9, L1Y, WGY - 0.04, 'x'))
+  ];
+  function floorAt(x, z, cur) {                         // bu noktada, şu anki zemine yakın en yüksek zemin (yoksa null)
+    let best = null;
+    for (const W of WALK) if (W.c(x, z)) { const y = W.y(x, z); if (Math.abs(y - cur) <= WALK_STEP && (best == null || y > best)) best = y; }
+    return best;
+  }
+  const deckPos = { x: 0, z: 0, f: DECK, ok: false };
+  function deckClamp(P, reset) {
+    if (reset || !deckPos.ok || Math.hypot(P.x - deckPos.x, P.z - deckPos.z) > 0.8) {   // yeni başlangıç: ana güverteye yerleş
+      deckClampMain(P); Object.assign(deckPos, { x: P.x, z: P.z, f: DECK, ok: true }); return;
+    }
+    // küçük adımlarla ilerle; engelde duvar boyunca kay
+    const n = Math.max(1, Math.ceil(Math.hypot(P.x - deckPos.x, P.z - deckPos.z) / 0.04));
+    const dx = (P.x - deckPos.x) / n, dz = (P.z - deckPos.z) / n;
+    for (let i = 0; i < n; i++) {
+      const x = deckPos.x, z = deckPos.z; let f;
+      if ((f = floorAt(x + dx, z + dz, deckPos.f)) != null) { deckPos.x = x + dx; deckPos.z = z + dz; }
+      else if ((f = floorAt(x + dx, z, deckPos.f)) != null) deckPos.x = x + dx;
+      else if ((f = floorAt(x, z + dz, deckPos.f)) != null) deckPos.z = z + dz;
+      else break;
+      deckPos.f = f;
+    }
+    P.x = deckPos.x; P.z = deckPos.z; P.y = deckPos.f + EYE_H;
+  }
   function fpEyeDefault(k) {
     if (k === 'deck') return new THREE.Vector3(-2.72, DECK + EYE_H, 10.4);   // iskele geçidinde, köşkün önünde, pruvaya bakarak
     if (LOC[k].eye0 && !(LOC[k].floors && LOC[k].floor)) return LOC[k].eye0.clone();   // odaya özel başlangıç noktası
@@ -1587,7 +1636,7 @@ export function createScene(canvas) {
     return new THREE.Vector3(tx, (bx.y0 || 0) + Math.min(bx.h - 0.2, bx.h * 0.78), tz);
   }
   function fpClamp(P) {
-    if (active === 'deck') return deckClamp(P);
+    if (active === 'deck') { if (P === cam.gEye) deckClamp(P); return; }
     const bx = LOC[active].scene.userData.box, m = 0.22;
     P.x = Math.max(-bx.w / 2 + m, Math.min(bx.w / 2 - m, P.x)); P.z = Math.max(-bx.d / 2 + m, Math.min(bx.d / 2 - m, P.z)); const y0 = bx.y0 || 0; P.y = Math.max(y0 + 0.5, Math.min(y0 + bx.h - 0.15, P.y));
   }
@@ -2009,7 +2058,7 @@ export function createScene(canvas) {
   function focusJob(id) {
     const f = FOCUS[id]; if (!f || active !== 'deck') return;
     const c = deckLoc.cam;
-    if (deckWalk) { c.gEye.set(f[0] * 0.55, DECK + EYE_H, f[1] + 2.6); deckClamp(c.gEye); c.gYaw = Math.atan2(c.gEye.x - f[0], c.gEye.z - f[1]); c.gPitch = 0.12; return; } c.gTarget = (c.gTarget || new THREE.Vector3()).set(f[0] * 0.9, DECK + 0.8, f[1] + 3); c.gYaw = f[2]; c.gPitch = 0.55; c.gZoom = 0.37;
+    if (deckWalk) { c.gEye.set(f[0] * 0.55, DECK + EYE_H, f[1] + 2.6); deckClamp(c.gEye, true); c.gYaw = Math.atan2(c.gEye.x - f[0], c.gEye.z - f[1]); c.gPitch = 0.12; return; } c.gTarget = (c.gTarget || new THREE.Vector3()).set(f[0] * 0.9, DECK + 0.8, f[1] + 3); c.gYaw = f[2]; c.gPitch = 0.55; c.gZoom = 0.37;
   }
   function syncGoal(c) { c.gYaw = c.yaw; c.gPitch = c.pitch; c.gZoom = zoomOf(c); c.gTarget = (c.gTarget || new THREE.Vector3()).copy(c.target); }
   function clampYaw(y) { if (active === 'deck' || !cam.yawFree || cam.yawFree >= Math.PI) return y; const y0 = cam.yaw0 ?? 0; return Math.max(y0 - cam.yawFree, Math.min(y0 + cam.yawFree, y)); }
@@ -2072,7 +2121,7 @@ export function createScene(canvas) {
     }
     if (!drag) return;
     // tek parmak: bir ekran genişliği ≈ 200° dönüş; dikey sürükleme eğim
-    const fp = fpOn(), sg = fp ? -1 : 1;                 // odada: sahneyi tutup çeker gibi (sağa sürükle → sola bak)
+    const fp = fpOn(), sg = 1;                          // birinci şahıs ve kuşbakışı: parmak sağa → sağa bak, yukarı → yukarı bak
     const ky = (fp ? 2.4 : 3.5) / W(), kp = (fp ? 1.8 : 2.2) / W();
     cam.gYaw = clampYaw(drag.yaw - sg * (e.clientX - drag.x) * ky);
     cam.gPitch = Math.max(cam.pitchR[0], Math.min(cam.pitchR[1], drag.pitch + sg * (e.clientY - drag.y) * kp));
