@@ -65,13 +65,15 @@ function backdrop() {
 
 // Gemi odası ayrıntıları: postalar (dikey takviyeler), süpürgelik, kablo tavası, havalandırma ızgarası,
 // su geçirmez kapı, yangın tüpü, çıkış levhası. Her odada aynı gemi dili, odanın ölçüsüne göre.
-function shipDetails(g, w, d, h, wallCol, { door = true, gB = g, gL = g, gR = g } = {}) {
+const DOOR_HALF = 0.5;   // kapı kasasının yarı genişliği + pay
+function shipDetails(g, w, d, h, wallCol, { door = true, doorZ = null, winX = null, gB = g, gL = g, gR = g } = {}) {
+  const hasDoor = door && d > 2.1, dz = doorZ ?? -d / 2 + 0.75, inDoor = z => hasDoor && Math.abs(z - dz) < DOOR_HALF;   // kapının ve tabelanın önünden kaburga geçmez
   const dark = new THREE.Color(wallCol).multiplyScalar(0.78).getHex();
   const frameM = texMat('paint', dark, 1, 2, { metalness: 0.3 }), steel = M(0x7d868c, { metalness: 0.6, roughness: 0.45 });
-  for (let x = -w / 2 + 0.9; x < w / 2 - 0.3; x += 1.1) gB.add(box(0.07, h, 0.05, frameM, x, h / 2, -d / 2 + 0.065));
-  for (let z = -d / 2 + 0.9; z < d / 2 - 0.3; z += 1.1) { gL.add(box(0.05, h, 0.07, frameM, -w / 2 + 0.065, h / 2, z)); gR.add(box(0.05, h, 0.07, frameM, w / 2 - 0.065, h / 2, z)); }
+  for (let x = -w / 2 + 0.9; x < w / 2 - 0.3; x += 1.1) if (winX == null || Math.abs(x - winX) > 0.45) gB.add(box(0.07, h, 0.05, frameM, x, h / 2, -d / 2 + 0.065));
+  for (let z = -d / 2 + 0.9; z < d / 2 - 0.3; z += 1.1) { if (!inDoor(z)) gL.add(box(0.05, h, 0.07, frameM, -w / 2 + 0.065, h / 2, z)); gR.add(box(0.05, h, 0.07, frameM, w / 2 - 0.065, h / 2, z)); }
   const base = M(0x2a2f33, { roughness: 0.6 });
-  gB.add(box(w, 0.09, 0.03, base, 0, 0.045, -d / 2 + 0.055)); gL.add(box(0.03, 0.09, d, base, -w / 2 + 0.055, 0.045, 0)); gR.add(box(0.03, 0.09, d, base, w / 2 - 0.055, 0.045, 0));
+  gB.add(box(w, 0.09, 0.022, base, 0, 0.045, -d / 2 + 0.05)); gL.add(box(0.022, 0.09, d, base, -w / 2 + 0.05, 0.045, 0)); gR.add(box(0.022, 0.09, d, base, w / 2 - 0.05, 0.045, 0));   // kapı kasasıyla aynı düzlemde olmasın (titreme)
   // kablo tavası + kablolar
   g.add(box(w - 0.3, 0.03, 0.16, steel, 0, h - 0.16, -d / 2 + 0.14));
   const cab = M(0x1a1a1a, { roughness: 0.7 });
@@ -81,8 +83,9 @@ function shipDetails(g, w, d, h, wallCol, { door = true, gB = g, gL = g, gR = g 
   const vent = box(0.42, 0.24, 0.03, steel, w / 2 - 0.55, h - 0.45, -d / 2 + 0.06); g.add(vent);
   for (let i = 0; i < 5; i++) g.add(box(0.38, 0.018, 0.035, M(0x3b4247), w / 2 - 0.55, h - 0.54 + i * 0.045, -d / 2 + 0.075));
   // su geçirmez kapı (sol duvarda): yuvarlak köşeli kasa, kollar
-  if (door && d > 2.1) {
-    const dz = -d / 2 + 0.75, dh = Math.min(1.3, h - 0.25);
+  if (hasDoor) {
+    for (const s of [-1, 1]) if (Math.abs(dz + s * (DOOR_HALF - 0.02)) < d / 2 - 0.1) gL.add(box(0.05, h, 0.06, frameM, -w / 2 + 0.065, h / 2, dz + s * (DOOR_HALF - 0.02)));   // kapının iki yanında dikme
+    const dh = Math.min(1.3, h - 0.25);
     const dm = texMat('paint', 0x8c9aa3, 1, 2, { metalness: 0.4 });
     gL.add(box(0.06, dh + 0.12, 0.84, steel, -w / 2 + 0.07, dh / 2 + 0.05, dz));
     gL.add(box(0.05, dh, 0.7, dm, -w / 2 + 0.1, dh / 2 + 0.08, dz));
@@ -97,20 +100,21 @@ function shipDetails(g, w, d, h, wallCol, { door = true, gB = g, gL = g, gR = g 
 }
 
 // ---------- Dış görünüm (pencereler) ----------
-// scene.js güverte sahnesini pencere yönünden küçük bir hedefe çizer; burada o doku güverte pozlamasıyla gösterilir.
-export const VIEWS = { front: { value: null }, side: { value: null }, exp: { value: 0.42 } };
-function viewMat(which, over = null) {
-  return new THREE.ShaderMaterial({
-    uniforms: { uTex: VIEWS[which], uExp: VIEWS.exp, uOver: { value: over } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform sampler2D uTex; uniform sampler2D uOver; uniform float uExp; varying vec2 vUv;
-      vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
-      void main(){ vec3 c = aces(texture2D(uTex, vUv).rgb * uExp * 1.6);
-        ${over ? 'vec4 o = texture2D(uOver, vUv); c = mix(c, o.rgb, o.a);' : ''}
-        gl_FragColor = vec4(c, 1.0);
-        #include <colorspace_fragment>
-      }`
-  });
+// Camlar gerçek açıklık gibi çalışır: scene.js önce güverte sahnesini oyuncunun gözünden (gemideki yerinden) çizer, sonra odayı
+// üstüne çizer. windowGlass'ın ilk ağı yalnız derinliğe yazar; o bölgede duvar çizilmez ve arkadaki canlı gemi görünür.
+// İkinci ağ camın kendisi: hafif parıltı ve yağmurda süzülen damlalar.
+function windowGlass(geo, over = null) {
+  const grp = new THREE.Group(); grp.userData.noWear = true;
+  const vs = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+  const hole = new THREE.Mesh(geo, new THREE.ShaderMaterial({ colorWrite: false, vertexShader: vs, fragmentShader: 'varying vec2 vUv; void main(){ gl_FragColor = vec4(0.0); }' }));
+  hole.renderOrder = -10; hole.name = 'window'; hole.userData.noWear = true;
+  const pane = new THREE.Mesh(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uOver: { value: over } }, vertexShader: vs,
+    fragmentShader: `uniform sampler2D uOver; varying vec2 vUv;
+      void main(){ float s = smoothstep(0.35, 0.5, fract(vUv.x * 0.9 + vUv.y * 0.6)) * smoothstep(0.75, 0.55, fract(vUv.x * 0.9 + vUv.y * 0.6));
+        vec4 c = vec4(vec3(0.85, 0.92, 0.95), 0.03 + s * 0.05);
+        ${over ? 'vec4 o = texture2D(uOver, vUv); c = vec4(mix(c.rgb, o.rgb, o.a), max(c.a, o.a));' : ''}
+        gl_FragColor = c; }` }));
+  pane.position.z = 0.003; pane.userData.noWear = true; grp.add(hole, pane); return grp;
 }
 
 // ---------- Gerçekçi yapı taşları ----------
@@ -156,7 +160,7 @@ function porthole(g, x, y, z, r, ry = 0, curtain = null) {
   const grp = new THREE.Group(); grp.position.set(x, y, z); grp.rotation.y = ry; g.add(grp);
   const brass = M(0xb08a4a, { metalness: 0.85, roughness: 0.35 });
   const rim = new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.16, 10, 28), brass); grp.add(rim);
-  const gl = new THREE.Mesh(new THREE.CircleGeometry(r, 28), viewMat('side')); gl.position.z = -0.01; grp.add(gl);
+  grp.add(windowGlass(new THREE.CircleGeometry(r, 28)));
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, b = box(0.03, 0.03, 0.04, brass, Math.cos(a) * r * 1.25, Math.sin(a) * r * 1.25, 0); grp.add(b); }
   if (curtain) for (const sx of [-1, 1]) { const c = box(r * 0.75, r * 2.8, 0.03, texMat('cloth', curtain, 1, 2), sx * r * 1.35, -r * 0.2, 0.05); grp.add(c); }
   return grp;
@@ -212,7 +216,7 @@ function grime(m, kind, w, d, amt) {
   return m;
 }
 
-function shell(w, d, h, { floor = 0x4a4f52, wall = 0xd9dcd6, ceil = false, floorTex = 'concrete', wallTex = 'paint', dirt = 0.6, back = true, old = false, floorB = null, seed = 1, ceilColor = null } = {}) {
+function shell(w, d, h, { floor = 0x4a4f52, wall = 0xd9dcd6, ceil = false, floorTex = 'concrete', wallTex = 'paint', dirt = 0.6, back = true, old = false, floorB = null, seed = 1, ceilColor = null, doorZ = null, winX = null } = {}) {
   const scene = new THREE.Scene();
   scene.background = backdrop();
   const g = new THREE.Group(); scene.add(g);
@@ -238,7 +242,7 @@ function shell(w, d, h, { floor = 0x4a4f52, wall = 0xd9dcd6, ceil = false, floor
   {
     const dk = new THREE.Color(wall).multiplyScalar(0.78).getHex(), fm = texMat('paint', dk, 1, 2, { metalness: 0.3 });
     for (let x = -w / 2 + 0.9; x < w / 2 - 0.3; x += 1.1) gF.add(box(0.07, h, 0.05, fm, x, h / 2, d / 2 - 0.065));
-    gF.add(box(w, 0.09, 0.03, M(0x2a2f33, { roughness: 0.6 }), 0, 0.045, d / 2 - 0.055));
+    gF.add(box(w, 0.09, 0.022, M(0x2a2f33, { roughness: 0.6 }), 0, 0.045, d / 2 - 0.05));
     const plan = planSign(); plan.position.set(w / 2 - 0.55, h * 0.66, d / 2 - 0.05); plan.rotation.y = Math.PI; gF.add(plan);
     gF.add(box(0.66, 0.44, 0.02, M(0x8a8f92, { metalness: 0.5 }), w / 2 - 0.55, h * 0.66, d / 2 - 0.035));
     gF.add(box(0.08, 0.12, 0.02, M(0xf2f2ee), w / 2 - 0.12, 0.72, d / 2 - 0.05));   // ışık anahtarı
@@ -248,10 +252,10 @@ function shell(w, d, h, { floor = 0x4a4f52, wall = 0xd9dcd6, ceil = false, floor
     const dif = box(0.36, 0.02, 0.36, M(0xe6e8e6, { metalness: 0.3 }), -w / 4, h - 0.05, d / 4); gC.add(dif);
     for (let i = 0; i < 4; i++) gC.add(box(0.3, 0.012, 0.018, M(0x6a7074), -w / 4, h - 0.062, d / 4 - 0.12 + i * 0.08));
   }
-  shipDetails(back ? g : new THREE.Group(), w, d, h, wall, { gB: back ? gB : new THREE.Group(), gL, gR });
+  shipDetails(back ? g : new THREE.Group(), w, d, h, wall, { doorZ, winX, gB: back ? gB : new THREE.Group(), gL, gR });
   // kesit kenarı (koyu çerçeve)
   const frame = M(0x1d2b3a);
-  g.add(box(w + 0.2, 0.12, 0.12, frame, 0, -0.06, d / 2), box(0.12, h + 0.2, 0.12, frame, -w / 2 - 0.04, h / 2, d / 2), box(0.12, h + 0.2, 0.12, frame, w / 2 + 0.04, h / 2, d / 2));
+  g.add(box(w + 0.2, 0.12, 0.12, frame, 0, -0.07, d / 2), box(0.12, h + 0.2, 0.12, frame, -w / 2 - 0.04, h / 2, d / 2), box(0.12, h + 0.2, 0.12, frame, w / 2 + 0.04, h / 2, d / 2));
   if (ceil) g.add(box(w + 0.2, 0.12, 0.12, frame, 0, h + 0.04, d / 2));
   const hemi = new THREE.HemisphereLight(0xdde7f0, 0x20262c, 0.25); scene.add(hemi);
   scene.environment = roomEnv();
@@ -271,9 +275,10 @@ function rig(target, dist, pitch = 0.32, yawR = 0.28, fitW = 5) { return { targe
 
 // ---------- Köprüüstü ----------
 function bridge() {
-  const W = 6.2, D = 3.2, H = 1.95, R = shell(W, D, H, { floor: 0x5a3a28, wall: 0x9a7556, old: true, seed: 91, ceilColor: 0xb89878, back: false, ceil: true });   // diğer odalar gibi eski doku, kahverengi tonda
-  const { scene, g } = R;
-  // ön camlar: dışarıda deniz ve gökyüzü
+  const BDZ = 0.2;   // kapı: konsolun ve telsiz rafının arkasında, önü açık
+  const W = 6.2, D = 3.2, H = 1.95, R = shell(W, D, H, { floor: 0x5a3a28, wall: 0x9a7556, old: true, seed: 91, ceilColor: 0xb89878, back: false, ceil: true, doorZ: BDZ });   // diğer odalar gibi eski doku, kahverengi tonda
+  const { scene, g } = R; scene.userData.view = { p: V(0, 1.38, -D / 2), ry: 0, at: V(0, 5.3, 9.6) };
+  // ön camlardaki yağmur damlaları
   const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
   // Dış manzara hava ve saate göre çizilir; yağmurda camdan süzülen damlalar
   const PAL = {
@@ -306,11 +311,10 @@ function bridge() {
   // ön perde: 6 büyük yuvarlak köşeli cam
   const holes = []; for (let i = 0; i < 6; i++) holes.push([-W / 2 + 0.6 + i * ((W - 1.2) / 5), 1.38, 0.78, 0.7, 0.14]);
   const fw = windowWall(W, H, holes, oldWallMat('#9a7556', 1 / 2.4, 1 / 1.6, 93)); fw.position.set(0, 0, -D / 2 - 0.02); g.add(fw);
-  const vplane = new THREE.Mesh(new THREE.PlaneGeometry(W, 1.0), viewMat('front', view)); vplane.position.set(0, 1.35, -D / 2 - 0.06); g.add(vplane);
   for (const [cx, cy] of holes) {
-    const fr = new THREE.Mesh(new THREE.ShapeGeometry(rrect(0.86, 0.78, 0.18)), mahD); fr.position.set(cx, cy, -D / 2 + 0.051); g.add(fr);
-    const inner = new THREE.Mesh(new THREE.ShapeGeometry(rrect(0.76, 0.68, 0.13)), viewMat('front', view)); inner.position.set(cx, cy, -D / 2 + 0.053); g.add(inner);
-    const uvs = inner.geometry.attributes.uv, pos = inner.geometry.attributes.position; for (let i = 0; i < uvs.count; i++) uvs.setXY(i, (pos.getX(i) + cx + W / 2) / W, (pos.getY(i) + cy - 0.85) / 1.0);
+    const fr = new THREE.Mesh(new THREE.ShapeGeometry(rrect(0.86, 0.78, 0.18)), mahD); fr.position.set(cx, cy, -D / 2 + 0.056); g.add(fr);
+    const ig = new THREE.ShapeGeometry(rrect(0.76, 0.68, 0.13)), inner = windowGlass(ig, view); inner.position.set(cx, cy, -D / 2 + 0.059); g.add(inner);
+    const uvs = ig.attributes.uv, pos = ig.attributes.position; for (let i = 0; i < uvs.count; i++) uvs.setXY(i, (pos.getX(i) + cx + W / 2) / W, (pos.getY(i) + cy - 0.85) / 1.0);
     for (const dx of [-0.43, 0.43]) g.add(box(0.03, 0.03, 0.04, brass, cx + dx, cy, -D / 2 + 0.07));     // pirinç mandal
   }
   // pencere altı pervaz ve maun konsol (boydan boya), üstünde pirinç kenar
@@ -329,7 +333,7 @@ function bridge() {
     y.lineWidth = 4; y.beginPath(); y.moveTo(64, 64); y.lineTo(kind === 'tel' ? 64 : 64, kind === 'tel' ? 22 : 24); if (kind === 'clock') { y.moveTo(64, 64); y.lineTo(94, 70); } y.stroke();
     const tx = new THREE.CanvasTexture(c2); tx.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshStandardMaterial({ map: tx, roughness: 0.4 }); };
   for (const [x, k] of [[-W / 2 + 0.25, 'clock'], [-W / 2 + 0.25, 'baro']]) {
-    const zz = k === 'clock' ? -0.55 : -0.05, face = new THREE.Mesh(new THREE.CircleGeometry(0.15, 24), dialTex(k)); face.position.set(x - 0.2, 1.55, zz); face.rotation.y = Math.PI / 2; g.add(face);
+    const zz = k === 'clock' ? -0.88 : -0.5, face = new THREE.Mesh(new THREE.CircleGeometry(0.15, 24), dialTex(k)); face.position.set(x - 0.2, 1.55, zz); face.rotation.y = Math.PI / 2; g.add(face);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.022, 8, 24), brass); ring.position.copy(face.position); ring.rotation.y = Math.PI / 2; g.add(ring);
   }
   // orta: klasik ahşap dümen (maun jant, 8 kollu, pirinç göbek) ve dümen kaidesi
@@ -365,10 +369,10 @@ function bridge() {
     pipe(g, V(vx, 0.1, CZ + 0.26), V(vx, 1.15, CZ + 0.26), 0.03, brass);
     const mouth = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.035, 0.1, 14, 1, true), brass); mouth.position.set(vx, 1.2, CZ + 0.26); g.add(mouth); }
   // sol duvar: VHF telsiz (rafta), eski telefon
-  const radio = box(0.3, 0.26, 0.46, MT(0x3a4148), -W / 2 + 0.2, 1.12, -0.3); g.add(radio);
-  g.add(box(0.32, 0.04, 0.56, mahD, -W / 2 + 0.2, 0.97, -0.3), box(0.06, 0.16, 0.05, blackM, -W / 2 + 0.37, 1.16, -0.05));
-  const radioLed = box(0.02, 0.04, 0.04, new THREE.MeshBasicMaterial({ color: 0x331111 }), -W / 2 + 0.355, 1.2, -0.45); g.add(radioLed);
-  g.add(box(0.06, 0.24, 0.14, M(0x1a1a1a), -W / 2 + 0.06, 1.3, 0.5), box(0.08, 0.06, 0.18, M(0x1a1a1a), -W / 2 + 0.1, 1.4, 0.5));
+  const radio = box(0.3, 0.26, 0.46, MT(0x3a4148), -W / 2 + 0.2, 1.12, -0.64); g.add(radio);
+  g.add(box(0.32, 0.04, 0.56, mahD, -W / 2 + 0.2, 0.97, -0.64), box(0.06, 0.16, 0.05, blackM, -W / 2 + 0.37, 1.16, -0.45));
+  const radioLed = box(0.02, 0.04, 0.04, new THREE.MeshBasicMaterial({ color: 0x331111 }), -W / 2 + 0.355, 1.2, -0.79); g.add(radioLed);
+  g.add(box(0.06, 0.24, 0.14, M(0x1a1a1a), -W / 2 + 0.06, 1.3, 0.9), box(0.08, 0.06, 0.18, M(0x1a1a1a), -W / 2 + 0.1, 1.4, 0.9));
   // onaylanan öneriden: yüksek döner kaptan koltuğu, çekmeceli harita masası (lamba, pergel, cetvel), tavandan gösterge paneli
   { const P = bridgeProposal().group, S = 1 / 1.46;
     const take = (n, x, z, ry) => { const o = P.getObjectByName(n); if (!o) return; o.parent.remove(o); o.position.set(x, o.position.y * S, z); o.scale.setScalar(S); o.rotation.y = ry; g.add(o); return o; };
@@ -381,12 +385,12 @@ function bridge() {
     const fc = [0xc0281e, 0xf2c21b, 0x1f4a8a, 0xffffff, 0x2e8b3e, 0x111111];
     for (let r2 = 0; r2 < 3; r2++) for (let c = 0; c < 5; c++) { g.add(box(0.17, 0.25, 0.01, mahD, fx - 0.4 + c * 0.2, 0.7 + r2 * 0.29, fz - 0.15)); g.add(box(0.12, 0.08, 0.02, M(fc[(r2 * 5 + c) % 6], { roughness: 0.9 }), fx - 0.4 + c * 0.2, 0.67 + r2 * 0.29, fz - 0.16)); }
     g.add(box(0.36, 0.2, 0.16, mahD, fx - 1.0, 1.25, fz)); }
-  const exitAt = V(-W / 2 + 0.15, 1.25, -D / 2 + 0.75);   // koridora çıkış kapısı
+  const exitAt = V(-W / 2 + 0.15, 1.25, BDZ);   // koridora çıkış kapısı
   return {
     exit: { floor: 2, at: exitAt }, scene, cam: rig(V(0, 0.8, 0), 6.4, 0.62, 0.28, 6.2),
     walk: [V(-0.5, 0, 1.0), V(0.9, 0, 0.6), V(2.0, 0, 0.4), V(-1.6, 0, 0.5), V(0.4, 0, 0.6)], fitH: H, fitD: D,
-    spots: { radio: V(-W / 2 + 0.3, 1.45, -0.3), wheel: V(0, 1.5, -0.2) },
-    work: { radio: V(-W / 2 + 0.75, 0, -0.3), watch: V(0.05, 0, 0.45) }, workFace: { radio: -Math.PI / 2, watch: Math.PI },
+    spots: { radio: V(-W / 2 + 0.3, 1.45, -0.64), wheel: V(0, 1.5, -0.2) },
+    work: { radio: V(-W / 2 + 0.75, 0, -0.6), watch: V(0.05, 0, 0.45) }, workFace: { radio: -Math.PI / 2, watch: Math.PI },
     idle: { deniz: V(0.05, 0, 0.5), riza: V(1.0, 0, 0.6), hamdi: V(1.8, 0, 0.5), levan: V(-1.5, 0, 0.6), yasar: V(-0.9, 0, 0.9) },
     face: { deniz: Math.PI },
     update(t, s, k) {
@@ -408,13 +412,13 @@ function bridge() {
 function captain() {
   // Onaylanan öneri: maun masa (yeşil deri üst, yeşil şapkalı lamba, seyir defteri, telefon), deri döner koltuk,
   // Chesterfield kanepe ve kenar raylı sehpa, pirinç çubuklu kitaplık, barometre ve saat, gemi tablosu, kasa, halı, kenar tahtalı yatak.
-  const W = 3.6, D = 2.6, H = 1.65, R = shell(W, D, H, { floor: 0x5a2a20, wall: 0xdcd6c6, old: true, seed: 61 });
+  const W = 3.6, D = 2.6, H = 1.65, R = shell(W, D, H, { floor: 0x5a2a20, wall: 0xdcd6c6, old: true, seed: 61, doorZ: -0.76, winX: -0.75 });
   const { scene, g } = R;
   const S = 1 / 1.46, P = captainProposal(W / S, D / S, H / S).group; P.scale.setScalar(S); g.add(P);
   P.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  porthole(g, -0.75, 1.15, -D / 2 + 0.06, 0.15, 0, 0x1f4a3a);
+  porthole(g, -0.75, 1.13, -D / 2 + 0.06, 0.2, 0, 0x1f4a3a); scene.userData.view = { p: V(-0.75, 1.13, -D / 2), ry: 0, at: V(1.4, 5.0, 9.6) };
   const Dm = D / S, lampL = new THREE.PointLight(0xffc66b, 0, 3, 2); lampL.position.set(0.4 * S, 1.12 * S, (-Dm / 2 + 0.3) * S); scene.add(lampL);
-  const exitAt = V(-W / 2 + 0.15, 1.2, -D / 2 + 0.75);   // koridora çıkış kapısı
+  const exitAt = V(-W / 2 + 0.15, 1.2, -0.76);   // koridora çıkış kapısı
   return {
     exit: { floor: 2, at: exitAt }, scene, cam: rig(V(0, 0.75, 0), 5.0, 0.62, 0.28, 3.6),
     fitH: H, fitD: D,
@@ -483,7 +487,7 @@ function cabins() {
 
 // ---------- Salon ve kuzine ----------
 function mess() {
-  const W = 5.0, D = 2.8, H = 1.65, R = shell(W, D, H, { floor: 0x6d6a5e, wall: 0xdcd7c8, old: true, seed: 71 });
+  const W = 5.0, D = 2.8, H = 1.65, R = shell(W, D, H, { floor: 0x6d6a5e, wall: 0xdcd7c8, old: true, seed: 71, doorZ: -0.45 });
   const { scene, g } = R;
   // Kuzine ve salon (onaylanan öneri, metre cinsinden çizilip sahne ölçeğine indirilir): solda ocak, davlumbaz, evyeli tezgâh,
   // tabak rafı, buzdolabı; ortada servis pencereli bölme; sağda sabit masa ve döner sandalyeler, televizyon, ilan panosu, saat.
@@ -505,7 +509,7 @@ function mess() {
   // su deposu göstergesi (arka duvarda, cam seviye borulu)
   const tank = box(0.3, 0.9, 0.3, M(0x9fb7c8, { metalness: 0.4, roughness: 0.5 }), -0.25, 0.45, D / 2 - 0.2); g.add(tank);
   const lvl = box(0.05, 1, 0.02, new THREE.MeshBasicMaterial({ color: 0x4fb3ff }), -0.25, 0, D / 2 - 0.36); g.add(lvl);
-  const exitAt = V(-W / 2 + 0.15, 1.2, -D / 2 + 0.75);   // koridora çıkış kapısı
+  const exitAt = V(-W / 2 + 0.15, 1.2, -0.45);   // koridora çıkış kapısı
   return {
     exit: { floor: 1, at: exitAt }, scene, cam: rig(V(0, 0.75, 0), 6.2, 0.62, 0.28, 5.0), eye0: V(0.35, 1.28, 1.22),   // bölmenin ucunda: hem kuzine hem salon görünür
     walk: [V(-1.2, 0, 0.3), V(-0.5, 0, 0.85), V(0.42, 0, 0.9), V(0.42, 0, -0.75), V(-1.5, 0, -0.35)], fitH: H, fitD: D,
@@ -579,13 +583,13 @@ function engine() {
   pipeRun(g, [new THREE.Vector3(-W / 2 + 0.3, 1.9, -D / 2 + 0.2), new THREE.Vector3(1.0, 1.9, -D / 2 + 0.2), new THREE.Vector3(1.0, 1.1, -D / 2 + 0.2), new THREE.Vector3(1.0, 1.1, -0.9)], 0.07, white);
   pipeRun(g, [new THREE.Vector3(-W / 2 + 0.3, 1.72, -D / 2 + 0.16), new THREE.Vector3(W / 2 - 0.3, 1.72, -D / 2 + 0.16)], 0.045, white);
   pipeRun(g, [new THREE.Vector3(-W / 2 + 0.3, 2.02, -D / 2 + 0.3), new THREE.Vector3(W / 2 - 0.3, 2.02, -D / 2 + 0.3)], 0.05, red);
-  pipeRun(g, [new THREE.Vector3(-W / 2 + 0.25, 2.1, -0.6), new THREE.Vector3(-W / 2 + 0.25, 0.3, -0.6), new THREE.Vector3(-1.9, 0.3, -0.6)], 0.08, insul);
-  pipeRun(g, [new THREE.Vector3(-W / 2 + 0.25, 2.1, 0.2), new THREE.Vector3(-W / 2 + 0.25, 0.6, 0.2), new THREE.Vector3(-2.0, 0.6, 0.6), new THREE.Vector3(-2.0, 0.42, 1.05)], 0.06, white);
+  pipeRun(g, [V(-W / 2 + 0.2, 2.1, -D / 2 + 0.16), V(-W / 2 + 0.2, 0.3, -D / 2 + 0.16), V(-1.7, 0.3, -D / 2 + 0.16), V(-1.7, 0.3, -0.75)], 0.08, insul);
+  pipeRun(g, [V(-W / 2 + 0.25, 2.1, 1.2), V(-W / 2 + 0.25, 0.6, 1.2), new THREE.Vector3(-2.0, 0.6, 0.6), new THREE.Vector3(-2.0, 0.42, 1.05)], 0.06, white);
   pipeRun(g, [new THREE.Vector3(W / 2 - 0.25, 2.1, 0.75), new THREE.Vector3(W / 2 - 0.25, 0.42, 0.75), new THREE.Vector3(2.15, 0.42, 0.75)], 0.06, white);
   for (const x of [-1.6, -0.2, 1.4]) pipe(g, new THREE.Vector3(x, 1.72, -D / 2 + 0.16), new THREE.Vector3(x, 2.2, -D / 2 + 0.16), 0.03, greyD);
   for (const [x, y] of [[-0.6, 1.9], [0.4, 1.72]]) { const vw = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.014, 6, 16), red); vw.position.set(x, y, -D / 2 + 0.32); g.add(vw); }
   // elektrik panoları (açık gri) ve uyarı levhaları
-  for (let i = 0; i < 3; i++) { g.add(box(0.06, 0.55, 0.42, PT(0xd8dcda), -W / 2 + 0.09, 1.1, 0.75 - i * 0.48)); g.add(box(0.01, 0.06, 0.06, new THREE.MeshBasicMaterial({ color: i === 1 ? 0x2bd17e : 0xd93a2a }), -W / 2 + 0.125, 1.25, 0.65 - i * 0.48)); }
+  for (let i = 0; i < 3; i++) { g.add(box(0.06, 0.55, 0.42, PT(0xd8dcda), -W / 2 + 0.09, 1.1, 0.85 - i * 0.46)); g.add(box(0.01, 0.06, 0.06, new THREE.MeshBasicMaterial({ color: i === 1 ? 0x2bd17e : 0xd93a2a }), -W / 2 + 0.125, 1.25, 0.75 - i * 0.46)); }
   const lamps = [fluor(g, -1.6, H - 0.1, -D / 2 + 0.45, 0.8), fluor(g, 0.6, H - 0.1, -D / 2 + 0.45, 0.8), fluor(g, 1.9, H - 0.1, 0.4, 0.8, Math.PI / 2)];
   // tezgâh ve el feneri
   g.add(box(1.0, 0.06, 0.45, WD(0x6b5a48), -1.6, 0.78, 1.25), box(0.06, 0.75, 0.4, greyD, -2.05, 0.38, 1.25));
@@ -638,11 +642,11 @@ function engine() {
 function hold(cargo, no = 1) {
   // Uzun, boş ambar (gemi balastta): paslı yan duvarlar ve postalar, enine kaynak dikişli paslı taban saçı,
   // yer yer su birikintisi ve çamur, üstte turuncu mezarna kenarı, köşede dikey merdiven, yukarıdan gün ışığı.
-  const W = no === 1 ? 15.0 : 11.6, D = 4.2, H = 3.2, R = shell(W, D, H, { floor: 0x4e3624, wall: 0x5e2a1e, ceil: false, floorTex: 'metal', wallTex: 'paint', dirt: 1.0 });
+  const HDZ = -0.75, W = no === 1 ? 15.0 : 11.6, D = 4.2, H = 3.2, R = shell(W, D, H, { floor: 0x4e3624, wall: 0x5e2a1e, ceil: false, floorTex: 'metal', wallTex: 'paint', dirt: 1.0, doorZ: HDZ });
   const { scene, g } = R;
   const rustW = grime(PT(0x52261a, 1, 2, { roughness: 0.85 }), 'wall', W, D, 1.0), seam = PT(0x3e2418, 1, 1, { roughness: 0.9 });
   for (let x = -W / 2 + 0.7; x < W / 2 - 0.3; x += 0.75) g.add(box(0.06, H, 0.09, rustW, x, H / 2, -D / 2 + 0.09));
-  for (let i = 0; i < 5; i++) { g.add(box(0.09, H, 0.06, rustW, -W / 2 + 0.09, H / 2, -D / 2 + 0.5 + i * 0.8)); g.add(box(0.09, H, 0.06, rustW, W / 2 - 0.09, H / 2, -D / 2 + 0.5 + i * 0.8)); }
+  for (let i = 0; i < 5; i++) { if (Math.abs(-D / 2 + 0.5 + i * 0.8 - HDZ) > DOOR_HALF) g.add(box(0.09, H, 0.06, rustW, -W / 2 + 0.09, H / 2, -D / 2 + 0.5 + i * 0.8)); g.add(box(0.09, H, 0.06, rustW, W / 2 - 0.09, H / 2, -D / 2 + 0.5 + i * 0.8)); }
   for (let x = -W / 2 + 1.2; x < W / 2; x += 1.8) g.add(box(0.05, 0.022, D - 0.2, seam, x, 0.011, 0));
   g.add(box(W - 0.2, 0.022, 0.05, seam, 0, 0.011, -0.6), box(W - 0.2, 0.022, 0.05, seam, 0, 0.011, 0.9));
   // su birikintileri (parlak, koyu) ve çamur lekeleri
@@ -663,11 +667,11 @@ function hold(cargo, no = 1) {
   // --- Gerçekçilik ekleri: kapak altı (tavan) kirişleri ve kuşaklar, panel aralıklarından sızan gün ışığı, uç perdede ikinci merdiven ---
   {
     const beam = PT(0x6e2f22, 1, 1, { roughness: 0.8 }), gC = R.gC;
-    gC.add(box(W, 0.01, D, PT(0x5a2a1f, 6, 2, { roughness: 0.85 }), 0, H - 0.046, 0));
+    gC.add(box(W, 0.01, D, PT(0x5a2a1f, 6, 2, { roughness: 0.85 }), 0, H - 0.058, 0));
     for (let x = -W / 2 + 0.75; x < W / 2; x += 1.5) gC.add(box(0.14, 0.24, D, beam, x, H - 0.17, 0));
     for (const z of [-D / 4, D / 4]) gC.add(box(W, 0.22, 0.14, beam, 0, H - 0.16, z));
     const leak = new THREE.MeshBasicMaterial({ color: 0xfff6dd, transparent: true, opacity: 0.85 });
-    for (const x of [-3.75, 0, 3.75]) gC.add(box(0.035, 0.008, D - 0.4, leak, x, H - 0.054, 0));
+    for (const x of [-3.75, 0, 3.75]) gC.add(box(0.035, 0.008, D - 0.4, leak, x, H - 0.068, 0));
     const lad2 = PT(0x6a6e72, 1, 1, { metalness: 0.5 });
     g.add(box(0.04, H, 0.04, lad2, W / 2 - 0.22, H / 2, D / 2 - 0.5), box(0.04, H, 0.04, lad2, W / 2 - 0.22, H / 2, D / 2 - 0.9));
     for (let i = 0; i < 10; i++) g.add(box(0.03, 0.03, 0.4, lad2, W / 2 - 0.22, 0.25 + i * 0.3, D / 2 - 0.7));
@@ -684,7 +688,7 @@ function hold(cargo, no = 1) {
     const gr = M(0x3a3e41, { metalness: 0.6, roughness: 0.6 });
     for (const x of [-W / 2 + 0.4, W / 2 - 0.4]) { g.add(box(0.5, 0.012, 0.5, M(0x1a1a1a), x, 0.006, D / 2 - 0.4)); for (let i = 0; i < 6; i++) g.add(box(0.48, 0.02, 0.025, gr, x, 0.016, D / 2 - 0.6 + i * 0.08)); } }
   if (no === 2) { bucket.visible = false; broom.visible = false; }
-  const exitAt = V(-W / 2 + 0.42, 1.6, -D / 2 + 0.38);   // koridora çıkış kapısı
+  const exitAt = V(-W / 2 + 0.2, 1.5, HDZ);   // koridora çıkış kapısı
   if (no === 2) return {
     exit: { floor: 0, at: exitAt }, scene, cam: Object.assign(rig(V(-1.2, 0.6, 0), 8.0, 0.42, 0.28, 4.4), { yaw: Math.PI / 2 }),
     walk: [V(-3, 0, 1.0), V(0, 0, 0.6), V(3, 0, -0.5)], fitH: H, fitD: 3.0, spots: {}, idle: {}, work: {}, face: {}, workFace: {},
@@ -769,7 +773,7 @@ function oldShell(w, d, h, { wall = '#d6d1c2', floorA, floorB, seed = 3 } = {}) 
     const wm = oldWallMat(wall, w / 2.4, 1, seed + 2 + y0), sm = oldWallMat(wall, d / 2.4, 1, seed + 4 + y0);
     gw.add(box(w, h, 0.08, wm, 0, y0 + h / 2, -d / 2), box(w, h, 0.08, wm, 0, y0 + h / 2, d / 2), box(0.08, h, d, sm, -w / 2, y0 + h / 2, 0), box(0.08, h, d, sm, w / 2, y0 + h / 2, 0));
     const base = M(0x2a2622, { roughness: 0.7 });
-    gw.add(box(w, 0.09, 0.03, base, 0, y0 + 0.045, -d / 2 + 0.055), box(w, 0.09, 0.03, base, 0, y0 + 0.045, d / 2 - 0.055), box(0.03, 0.09, d, base, -w / 2 + 0.055, y0 + 0.045, 0), box(0.03, 0.09, d, base, w / 2 - 0.055, y0 + 0.045, 0));
+    gw.add(box(w, 0.09, 0.022, base, 0, y0 + 0.045, -d / 2 + 0.05), box(w, 0.09, 0.022, base, 0, y0 + 0.045, d / 2 - 0.05), box(0.022, 0.09, d, base, -w / 2 + 0.05, y0 + 0.045, 0), box(0.022, 0.09, d, base, w / 2 - 0.05, y0 + 0.045, 0));
   };
   scene.userData.walls = []; scene.userData.box = { w, d, h, y0: 0 };
   return { scene, g, lights, room };
@@ -819,7 +823,7 @@ function corridor() {
   }
   for (const [k, y0] of [[1, FY], [2, 2 * FY]]) {
     g.add(box(0.9, 0.012, 0.9, M(0x0c0d0e), -W / 2 + 0.55, y0 + 0.006, -0.2));          // aşağı inen merdiven ağzı
-    for (let i = 0; i < 3; i++) g.add(box(0.2, 0.04, 0.8, stM, -W / 2 + 0.25 + i * 0.2, y0 - 0.02 - i * 0.165, -0.2));
+    for (let i = 0; i < 3; i++) g.add(box(0.2, 0.04, 0.8, stM, -W / 2 + 0.25 + i * 0.2, y0 - 0.035 - i * 0.165, -0.2));
     railing(g, [[-W / 2 + 0.1, 0.25], [-W / 2 + 1.0, 0.25], [-W / 2 + 1.0, -0.65]], y0, 0.85, rail, 0.018);
     doors['down' + k] = { to: 'down', floor: k }; spots['door_down' + k] = new THREE.Vector3(-W / 2 + 0.55, y0 + 1.0, -0.2);
   }
@@ -861,9 +865,11 @@ function crewCabin(id) {
   const messy = { hamdi: 1, yasar: 0.8, levan: 1, riza: 0.15, deniz: 0.35 }[id], r = rnd(91 + CABIN_IDS.indexOf(id) * 13);
   // Onaylanan öneri: sol duvar boyunca yalpa tahtalı ranza (çekmeceli, okuma lambalı, perdeli), çelik dolap, enine masa ve sandalye,
   // aynalı lavabo, askıda tulum ve çizmeler, pirinç lomboz. Battaniye ve perde rengi kişiye göre.
+  { const i = CABIN_IDS.indexOf(id); scene.userData.view = { p: V(W / 2, 1.03, -0.24), ry: Math.PI / 2, at: V((i - 2) * 1.0, 3.6, 9.2) }; }   // kamara lombozu pruvaya bakar
   const S = 1 / 1.46, Wm = W / S, hex = c => '#' + new THREE.Color(c).getHexString();
   const P = cabinProposal(Wm, D / S, H / S, { blanket: hex(look[3]), stripe: hex(new THREE.Color(look[3]).multiplyScalar(0.6)), curtainC: hex(new THREE.Color(look[3]).multiplyScalar(0.8)) }).group;
   P.scale.setScalar(S); g.add(P); P.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  { const pg = P.getObjectByName('portGlass'); pg.parent.add(windowGlass(pg.geometry)); pg.parent.remove(pg); }
   const bx = (-Wm / 2 + 0.48) * S, bz = -0.1 * S;   // ranza ortası (sol duvar boyunca, baş -z)
   for (let i = 0; i < Math.round(messy * 3); i++) { const wr = box(0.12, 0.04, 0.25 + r() * 0.2, texMat('cloth', look[3], 1, 1, { roughness: 1 }), bx + (r() - 0.5) * 0.4, 0.45, bz + (r() - 0.2) * 0.7); wr.rotation.y = r() * 3; g.add(wr); }
   // ortak küçük eşyalar
@@ -879,7 +885,7 @@ function crewCabin(id) {
   const photo = (x, y, z) => { g.add(box(0.14, 0.18, 0.02, M(0x3a2a1a), x, y, z)); g.add(box(0.11, 0.14, 0.005, M(0xc9b89a), x, y, z + 0.012)); };
   const DX = (Wm / 2 - 0.75) * S, DY = 0.76 * S, DZ = 0.45 * S;           // masa üstü merkezi (öneri masası)
   if (id === 'riza') {
-    for (let i = 0; i < 5; i++) book(DX - 0.25, DY, DZ - 0.15 + i * 0.045, [0x2f4a6b, 0x6b2f2f, 0x3a5a3a, 0x555555, 0x7a6a3a][i]);
+    for (let i = 0; i < 5; i++) book(DX - 0.33 + i * 0.045, DY, DZ - 0.14, [0x2f4a6b, 0x6b2f2f, 0x3a5a3a, 0x555555, 0x7a6a3a][i]);
     g.add(box(0.4, 0.18, 0.2, M(0xb02a22, { metalness: 0.4 }), -0.45, 0.09, 0.95), box(0.3, 0.03, 0.04, M(0x333333), -0.45, 0.2, 0.95));   // alet çantası
     photo(DX + 0.1, DY + 0.09, DZ - 0.15); g.add(cyl(0.03, 0.08, new THREE.MeshStandardMaterial({ color: 0xa8341a, transparent: true, opacity: 0.85 }), DX + 0.25, DY + 0.04, DZ + 0.1, 10));
     g.add(box(0.26, 0.15, 0.1, M(0x2a2a2a), DX + 0.05, DY + 0.075, DZ + 0.15));                                                           // radyo

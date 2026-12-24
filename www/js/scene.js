@@ -6,7 +6,7 @@ import { GLTFLoader } from '../vendor/addons/GLTFLoader.js';
 import { mergeGeometries } from '../vendor/addons/BufferGeometryUtils.js';
 import { CARDS } from './cards.js';
 import { SHIP } from './ship.js';
-import { buildInteriors, initRoomEnv, VIEWS } from './interiors.js';
+import { buildInteriors, initRoomEnv } from './interiors.js';
 import { wearStage, roomWear, deckWear, tintTree } from './wear.js';
 import { RoomEnvironment } from '../vendor/addons/RoomEnvironment.js';
 import { texMat, texReady } from './tex.js';
@@ -81,8 +81,11 @@ function roomWindowMat(hw, hh, depth = 2.0, porthole = false) {
         // perde (yanlarda) ve camdan yansıyan gökyüzü
         float curtain = (r > 0.3 && uPort < 0.5) ? smoothstep(0.62, 0.7, abs(p.x)) : 0.0;
         c = mix(c, mix(vec3(0.05, 0.08, 0.06), vec3(0.55, 0.62, 0.48), on), curtain * 0.9);
-        float fres = 0.18 + 0.25 * pow(1.0 - abs(normalize(vCam - vPos).z), 3.0);
-        c = mix(c, uSky, fres * (1.0 - on * 0.6));
+        vec3 rd = reflect(normalize(vPos - vCam), vec3(0.0, 0.0, 1.0));
+        vec3 refl = mix(uSky * vec3(0.3, 0.42, 0.5), uSky * 1.05, smoothstep(-0.12, 0.1, rd.y));     // yansıyan ufuk: altta deniz, üstte gökyüzü
+        refl += uSky * 0.18 * smoothstep(0.06, 0.0, abs(fract(p.x * 0.35 + p.y * 0.25 + 0.3) - 0.5) - 0.06);   // camdaki parıltı şeridi
+        float fres = 0.5 + 0.35 * pow(1.0 - abs(normalize(vCam - vPos).z), 3.0);
+        c = mix(c, refl, fres * (1.0 - on * 0.7));
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
       }`
@@ -466,7 +469,7 @@ export function createScene(canvas) {
     const B = (key, w, h, d, x, y, z, rx = 0) => { const g = new THREE.BoxGeometry(w, h, d); if (rx) g.rotateX(rx); g.translate(x, y, z); parts[key].push(g); };
     const C = (key, r, len, x, y, z) => { const g = new THREE.CylinderGeometry(r, r, len, 10); g.rotateZ(Math.PI / 2); g.translate(x, y, z); parts[key].push(g); };
     const CH = 0.62, HW = 2.2, CT = DECK + CH;        // mezarna yüksekliği, yarı genişlik, mezarna üstü
-    const hatches = [[-11.45, -4.0, 1], [-0.45, 8.35, 2]];
+    const hatches = [[-10.3, -4.0, 1], [-0.45, 8.35, 2]];
     for (const [z0, z1, no] of hatches) {
       const L = z1 - z0, zc = (z0 + z1) / 2;
       // mezarna duvarları + üst flanş
@@ -489,8 +492,8 @@ export function createScene(canvas) {
         const pz0 = z0 - 0.05 + p * (PL + gap), pc = pz0 + PL / 2;
         B('plate', 2 * HW + 0.2, 0.06, PL, 0, CT + 0.2, pc);                              // üst sac (hafif bombeli görünüm için iki eğik yarım)
         B('plate', 0.06, 0.2, PL, -HW - 0.08, CT + 0.08, pc); B('plate', 0.06, 0.2, PL, HW + 0.08, CT + 0.08, pc);   // etekler
-        B('plate', 2 * HW + 0.2, 0.2, 0.06, 0, CT + 0.08, pz0 + 0.03); B('plate', 2 * HW + 0.2, 0.2, 0.06, 0, CT + 0.08, pz0 + PL - 0.03);
-        B('dark', 2 * HW + 0.22, 0.03, PL - 0.02, 0, CT + 0.01, pc);                         // conta şeridi (koyu)
+        B('plate', 2 * HW + 0.2, 0.2, 0.074, 0, CT + 0.08, pz0 + 0.025); B('plate', 2 * HW + 0.2, 0.2, 0.074, 0, CT + 0.08, pz0 + PL - 0.025);
+        B('dark', 2 * HW + 0.2, 0.03, PL - 0.02, 0, CT + 0.01, pc);                         // conta şeridi (koyu)
         for (const f of [0.22, 0.5, 0.78]) B('rib', 2 * HW + 0.05, 0.07, 0.1, 0, CT + 0.265, pz0 + PL * f);   // enine kuşaklar
         B('rib', 0.08, 0.06, PL - 0.1, 0, CT + 0.26, pc);                                    // orta boyuna kuşak
         for (const sx of [-1, 1]) B('rib', 0.08, 0.05, PL - 0.1, sx * (HW - 0.35), CT + 0.255, pc);
@@ -539,7 +542,7 @@ export function createScene(canvas) {
   const lv2 = new THREE.Mesh(new THREE.BoxGeometry(4.8, 2.0, 5.2), white); lv2.position.set(0, DECK + 3.1, 15.6); ship.add(lv2);
   const br = new THREE.Mesh(new THREE.BoxGeometry(4.8, 1.8, 2.1), white); br.position.set(0, DECK + 5.0, 15.15); ship.add(br);   // ön kısmı içi boş (camlardan köprüüstü görünür)
   // Kat güverteleri: her katın üstünde dışarı taşan saç levha (sundurma)
-  for (const [w, d, y, z] of [[5.6, 7.2, DECK + 2.12, 15.4], [5.2, 5.6, DECK + 4.12, 15.6]]) {
+  for (const [w, d, y, z] of [[5.6, 7.2, DECK + 2.12, 15.4], [5.2, 5.62, DECK + 4.12, 15.6]]) {
     const lip = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, d), steelM); lip.position.set(0, y, z); ship.add(lip);
   }
   // Köprüüstü kanatları: iki yana taşan açık platform, alt destekleri ve kumanda pultları
@@ -618,9 +621,10 @@ export function createScene(canvas) {
   const yellow = texMat('paint', 0xeef0ec, 1, 2, { metalness: 0.2 });       // (eski sarı) artık beyaz direk boyası
   const mastRed = texMat('paint', 0x77352b, 1, 2, { metalness: 0.2, roughness: 0.85 });   // soluk, paslı kırmızı (kapaklarla uyumlu)
   const railM = new THREE.MeshStandardMaterial({ color: 0xf4f6f7, roughness: 0.5, metalness: 0.3 });
+  const thin = [];   // korkuluk, basamak: gölge haritasında basamaklı leke bırakıyordu
   const bar = (a, b, r, m) => {   // iki nokta arasında silindir
     const d = new THREE.Vector3().subVectors(b, a), c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 8), m);
-    c.position.copy(a).addScaledVector(d, 0.5); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); ship.add(c); return c;
+    c.position.copy(a).addScaledVector(d, 0.5); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); ship.add(c); if (r <= 0.06) thin.push(c); return c;
   };
   // Beyaz trabzan: noktalar boyunca dikmeler + iki yatay boru
   function rail(pts, y, h = 0.55) {
@@ -636,9 +640,8 @@ export function createScene(canvas) {
   // Köşk katları ve kıç trabzanları
   rail([[-2.75, 11.85], [-2.75, 18.95], [-2.18, 18.95]], DECK + 2.17); rail([[-1.62, 18.95], [1.62, 18.95]], DECK + 2.17); rail([[2.18, 18.95], [2.75, 18.95], [2.75, 11.85]], DECK + 2.17);   // arkada kıç iskelesi ağızları açık
   rail([[-2.0, 11.85], [2.0, 11.85]], DECK + 2.17);   // 1. kat ön kenarı (merdiven ağızları açık)
-  rail([[-2.55, 12.85], [-2.55, 18.35], [2.55, 18.35], [2.55, 12.85]], DECK + 4.17);
-  rail([[-3.66, 12.15], [-3.66, 14.85], [-2.45, 14.85]], DECK + 4.21, 0.0001);
-  rail([[3.66, 12.15], [3.66, 14.85], [2.45, 14.85]], DECK + 4.21, 0.0001);
+  rail([[-2.55, 14.92], [-2.55, 18.35], [2.55, 18.35], [2.55, 14.92]], DECK + 4.17);   // köprü kanadı boyunca açık: kapının önünden korkuluk geçmez
+  rail([[-3.66, 14.92], [-2.55, 14.92]], DECK + 4.21); rail([[3.66, 14.92], [2.55, 14.92]], DECK + 4.21);   // kanadın arka kenarı
   { const w = halfBreadth(19.7, topY(19.7)) - 0.1; rail([[-w, 19.7], [w, 19.7]], topY(19.7) + 0.7, 0.45); }
   // Ortadaki yükseltilmiş kırmızı mezarna ve üstündeki trabzan (referanstaki gibi)
   const coam = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.55, 3.0), texMat('paint', 0x84352a, 2, 2, { metalness: 0.3, roughness: 0.7 })); coam.position.set(0, DECK + 1.07, -2.2); ship.add(coam);   // ambar kapaklarıyla aynı soluk, paslı ton
@@ -708,14 +711,25 @@ export function createScene(canvas) {
   // (Usturmaça lastikleri kaldırıldı: bu tip kosterlerde bordada lastik olmaz)
   // Kapılar: menteşeden açılan çelik kapılar (mürettebat yaklaşınca açılır). Ana güverte (makine/kuzine),
   // 1. kat (kamaralar), köprüüstü kanadı ve ambar kaportası.
-  const DOORS = [];
-  const doorM = mat(0x55626c), darkIn = new THREE.MeshBasicMaterial({ color: 0x14181b });
+  const DOORS = [], paneM = roomWindowMat(0.1, 0.1, 1.4, true);
+  const doorM = texMat('paint', 0x6d7f88, 1, 2, { metalness: 0.3 }), jambM = texMat('paint', 0x4d5a62, 1, 2, { metalness: 0.4 }), dogM = mat(0xb9c0c4), darkIn = new THREE.MeshBasicMaterial({ color: 0x14181b });
   function addDoor(x, y, z, ry, w = 0.8, h = 1.6) {
     const hole = new THREE.Mesh(new THREE.PlaneGeometry(w, h), darkIn); hole.position.set(x, y + h / 2, z); hole.rotation.y = ry; hole.translateZ(0.006); ship.add(hole);
     const piv = new THREE.Group(); piv.position.set(x, y, z); piv.rotation.y = ry; ship.add(piv);
     const hinge = new THREE.Group(); hinge.position.set(-w / 2, 0, 0.012); piv.add(hinge);
-    const leaf = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.04), doorM); leaf.position.set(w / 2, h / 2, 0.02); hinge.add(leaf);
-    const knob = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.05), mat(0x9aa2a6)); knob.position.set(w - 0.1, h * 0.5, 0.06); hinge.add(knob);
+    const B = (par, bw, bh, bd, m, bx, by, bz) => { const q = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), m); q.position.set(bx, by, bz); par.add(q); return q; };
+    // kasa: iki yan, üst, eşik
+    for (const sx of [-1, 1]) B(piv, 0.07, h + 0.07, 0.07, jambM, sx * (w / 2 + 0.035), h / 2 + 0.035, 0.02);
+    B(piv, w + 0.14, 0.07, 0.07, jambM, 0, h + 0.035, 0.02); B(piv, w, 0.05, 0.08, jambM, 0, 0.025, 0.025);
+    // kanat: gövde, içerlek pano kenarı, menteşeler, kilit kolları, tutamak, küçük lomboz
+    B(hinge, w - 0.01, h - 0.06, 0.04, doorM, w / 2, h / 2 + 0.02, 0.015);
+    for (const sx of [0.07, w - 0.07]) B(hinge, 0.03, h - 0.2, 0.014, jambM, sx, h / 2 + 0.02, 0.04);
+    for (const yy of [0.12, h - 0.08]) B(hinge, w - 0.14, 0.03, 0.014, jambM, w / 2, yy, 0.04);
+    for (const yy of [h * 0.2, h * 0.8]) { const k = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.13, 10), dogM); k.position.set(0.012, yy, 0.05); hinge.add(k); }
+    for (const yy of [h * 0.24, h * 0.72]) { const k = B(hinge, 0.15, 0.028, 0.03, dogM, w - 0.09, yy, 0.062); k.rotation.z = 0.45; }
+    B(hinge, 0.03, 0.17, 0.02, dogM, w - 0.15, h * 0.47, 0.085); for (const e of [-1, 1]) B(hinge, 0.024, 0.02, 0.05, dogM, w - 0.15, h * 0.47 + e * 0.075, 0.06);
+    if (h > 1.2) { const rr = 0.095, rim = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.018, 8, 24), dogM); rim.position.set(w / 2, h * 0.76, 0.042); hinge.add(rim);
+      const gl = new THREE.Mesh(new THREE.CircleGeometry(rr, 24), paneM); gl.position.set(w / 2, h * 0.76, 0.04); hinge.add(gl); }
     const d = { hinge, at: new THREE.Vector3(x, y, z), open: 0 }; DOORS.push(d); return d;
   }
   // gemilerde köşk kapıları iskele ve sancak yanlarındadır: ana güverte kapıları köşkün yan duvarında
@@ -725,7 +739,9 @@ export function createScene(canvas) {
   Object.defineProperty(winMat, 'emissiveIntensity', { set(v) { roomLit.value = Math.min(1, v / 1.4); }, get() { return roomLit.value; } });
   const addWin = (x, y, z, ry = 0) => { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.45), winMat); w.position.set(x, y, z); w.rotation.y = ry; ship.add(w); };
   const frameM = mat(0x8c969e);
-  const addFrame = (x, y, z, ry, w, h) => { const f = new THREE.Mesh(new THREE.PlaneGeometry(w, h), frameM); f.position.set(x, y, z); f.rotation.y = ry; f.translateZ(-0.005); ship.add(f); };
+  const addFrame = (x, y, z, ry, w, h) => { const f = new THREE.Group(); f.position.set(x, y, z); f.rotation.y = ry; ship.add(f);   // cam çevresinde kabartma çerçeve, altta damlalık
+    const q = (bw, bh, bx, by, bd = 0.05) => { const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), frameM); m.position.set(bx, by, bd / 2 - 0.01); f.add(m); };
+    for (const sx of [-1, 1]) q((w - 0.6) / 2 + 0.01, h, sx * (w / 2 - (w - 0.6) / 4), 0); q(w, (h - 0.45) / 2 + 0.01, 0, h / 2 - (h - 0.45) / 4); q(w + 0.06, (h - 0.45) / 2 + 0.01, 0, -h / 2 + (h - 0.45) / 4, 0.08); };
   for (const x of [-1.6, -0.55, 0.55, 1.6]) { addFrame(x, DECK + 3.3, 12.99, Math.PI, 0.72, 0.57); addWin(x, DECK + 3.3, 12.982, Math.PI); }
   for (const x of [-1.6, -0.6, 0.6, 1.6]) { addFrame(x, DECK + 1.5, 11.99, Math.PI, 0.72, 0.57); addWin(x, DECK + 1.5, 11.982, Math.PI); }
   // Yan bordalarda çerçeveli lomboz (alt kat) ve pencere (üst kat)
@@ -735,13 +751,13 @@ export function createScene(canvas) {
     const g = new THREE.Mesh(new THREE.CircleGeometry(0.19, 18), portM); g.position.set(sx * 2.61, DECK + 1.3, z); g.rotation.y = sx * Math.PI / 2; ship.add(g);
   }
   for (const z of [14.0, 15.8, 17.4]) for (const sx of [-1, 1]) { addFrame(sx * 2.41, DECK + 3.3, z, sx * Math.PI / 2, 0.72, 0.57); addWin(sx * 2.415, DECK + 3.3, z, sx * Math.PI / 2); }
-  for (const sx of [-1, 1]) { addWin(sx * 2.415, DECK + 5.15, 14.3, sx * Math.PI / 2); }
+  for (const sx of [-1, 1]) { addFrame(sx * 2.41, DECK + 5.15, 14.5, sx * Math.PI / 2, 0.72, 0.57); addWin(sx * 2.415, DECK + 5.15, 14.5, sx * Math.PI / 2); }
   // Dış merdivenler: ana güverte → 1. kat → 2. kat (iki yanda)
   {
     const stairM = mat(0xdfe3e6);
     const stair = (x, y0, y1, z0, z1) => {
       const n = Math.round((y1 - y0) / 0.25);
-      for (let i = 1; i < n; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.04, Math.min(0.22, Math.abs(z1 - z0) / n * 1.4 + 0.06)), stairM); st.position.set(x, y0 + (y1 - y0) * i / n, z0 + (z1 - z0) * i / n); ship.add(st); }
+      for (let i = 1; i < n; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.04, Math.min(0.22, Math.abs(z1 - z0) / n * 1.4 + 0.06)), stairM); st.position.set(x, y0 + (y1 - y0) * i / n, z0 + (z1 - z0) * i / n); ship.add(st); thin.push(st); }
       for (const dx of [-0.32, 0.32]) bar(new THREE.Vector3(x + dx, y0, z0), new THREE.Vector3(x + dx, y1, z1), 0.03, railM);
       for (const dx of [-0.32, 0.32]) bar(new THREE.Vector3(x + dx, y0 + 0.8, z0), new THREE.Vector3(x + dx, y1 + 0.8, z1), 0.02, railM);
     };
@@ -749,7 +765,7 @@ export function createScene(canvas) {
     // (eski merdiven köprüüstünün ön duvarına dayanıyordu)
     const stairX = (z, x0, x1, y0, y1) => {
       const n = Math.round((y1 - y0) / 0.25);
-      for (let i = 1; i < n; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.6), stairM); st.position.set(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, z); ship.add(st); }
+      for (let i = 1; i < n; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.6), stairM); st.position.set(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, z); ship.add(st); thin.push(st); }
       for (const dz of [-0.32, 0.32]) bar(new THREE.Vector3(x0, y0, z + dz), new THREE.Vector3(x1, y1, z + dz), 0.03, railM);
       for (const dz of [-0.32, 0.32]) bar(new THREE.Vector3(x0, y0 + 0.8, z + dz), new THREE.Vector3(x1, y1 + 0.8, z + dz), 0.02, railM);
     };
@@ -764,7 +780,7 @@ export function createScene(canvas) {
   // Can simitleri (turuncu) trabzanlarda
   {
     const ringM = new THREE.MeshStandardMaterial({ color: 0xf06a1c, roughness: 0.6 }), tape = new THREE.MeshStandardMaterial({ color: 0xf4f4f4, roughness: 0.5 });
-    for (const [x, y, z, ry] of [[2.78, DECK + 2.55, 17.2, Math.PI / 2], [-2.78, DECK + 2.55, 14.0, Math.PI / 2], [0, DECK + 2.55, 18.98, 0], [3.7, DECK + 4.55, 14.2, Math.PI / 2], [1.4, DECK + 1.6, -13.3, 0]]) {
+    for (const [x, y, z, ry] of [[2.78, DECK + 2.55, 17.2, Math.PI / 2], [-2.78, DECK + 2.55, 14.0, Math.PI / 2], [0, DECK + 2.55, 18.98, 0], [3.7, DECK + 4.55, 14.2, Math.PI / 2], [0, DECK + 1.6, -13.3, 0]]) {
       const r = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.07, 8, 20), ringM); r.position.set(x, y, z); r.rotation.y = ry; ship.add(r);
       for (let k = 0; k < 4; k++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.075, 8, 3, 0.18), tape); t.position.copy(r.position); t.rotation.y = ry; t.rotateZ(k * Math.PI / 2); ship.add(t); }
     }
@@ -772,7 +788,7 @@ export function createScene(canvas) {
   // Havalandırma mantarları ve kaz boyunları
   {
     const vm = mat(0xe8ecee);
-    for (const [x, z] of [[-2.3, 11.0], [2.3, 11.0], [-2.4, -12.4], [2.4, -12.4]]) {
+    for (const [x, z] of [[-2.3, 11.0], [2.3, 11.0]]) {
       const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.7, 10), vm); pipe.position.set(x, DECK + 0.35, z); ship.add(pipe);
       const cap = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), vm); cap.position.set(x, DECK + 0.72, z); ship.add(cap);
     }
@@ -808,7 +824,8 @@ export function createScene(canvas) {
   // köprüüstü (saydam camlar ardında iç mekân, kapılar, pusula güvertesi), kıç (palamar donanımı) =====
   {
     const parts = new Map();   // malzeme → geometri listesi; sonunda her malzeme tek parça olur
-    const put = (m, g) => { if (!parts.has(m)) parts.set(m, []); parts.get(m).push(g.index ? g.toNonIndexed() : g); };
+    const put = (m, g) => { if (!parts.has(m)) parts.set(m, []); if (kx !== 1) { g.scale(kx, 1, 1); g.computeVertexNormals(); } parts.get(m).push(g.index ? g.toNonIndexed() : g); };
+    let kx = 1;
     const BX = (m, w, h, d, x, y, z, ry = 0, rx = 0, rz = 0) => { const g = new THREE.BoxGeometry(w, h, d); g.rotateX(rx); g.rotateZ(rz); g.rotateY(ry); g.translate(x, y, z); put(m, g); };
     const CY = (m, r1, r2, len, x, y, z, axis = 'y', seg = 14) => { const g = new THREE.CylinderGeometry(r1, r2, len, seg); if (axis === 'x') g.rotateZ(Math.PI / 2); if (axis === 'z') g.rotateX(Math.PI / 2); g.translate(x, y, z); put(m, g); };
     const TB = (m, a, b, r, seg = 8) => { const d = b.clone().sub(a), g = new THREE.CylinderGeometry(r, r, d.length(), seg); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())); const c = a.clone().addScaledVector(d, 0.5); g.translate(c.x, c.y, c.z); put(m, g); };
@@ -818,21 +835,21 @@ export function createScene(canvas) {
       blackP = mat(0x17191b), whiteP = texMat('paint', 0xf1f3f2, 1, 1), chainM = new THREE.MeshStandardMaterial({ color: 0x3b3632, roughness: 0.8, metalness: 0.5 }), yellowP = mat(0xd9b23a);
 
     // --- Irgat (windlass): kaide, iki zincir göbeği (kaplan), fren tamburları ve volanları, ırgat başları, motor ---
-    const WZ = -16.2;
+    const WZ = -15.0, WK = 0.62; kx = WK;   // dar pruvada iki yanından geçilebilsin diye ince ırgat
     BX(darkS, 2.9, 0.1, 1.0, 0, FD + 0.05, WZ);
     for (const x of [-1.05, 0, 1.05]) BX(green, 0.26, 0.42, 0.75, x, FD + 0.31, WZ);
     CY(steel, 0.08, 0.08, 2.9, 0, FD + 0.55, WZ, 'x');
     BX(green, 0.62, 0.5, 0.62, 0, FD + 0.65, WZ); CY(green, 0.2, 0.2, 0.55, 0, FD + 0.6, WZ + 0.55, 'z'); BX(darkS, 0.2, 0.12, 0.2, 0, FD + 0.96, WZ);
     for (const sx of [-1, 1]) {
-      CY(darkS, 0.3, 0.3, 0.2, sx * 0.62, FD + 0.55, WZ, 'x', 16);                         // zincir göbeği
+      kx = WK; CY(darkS, 0.3, 0.3, 0.2, sx * 0.62, FD + 0.55, WZ, 'x', 16);                         // zincir göbeği
       for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; BX(darkS, 0.22, 0.07, 0.09, sx * 0.62, FD + 0.55 + Math.sin(a) * 0.31, WZ + Math.cos(a) * 0.31, 0, -a); }
       CY(redP, 0.37, 0.37, 0.13, sx * 0.4, FD + 0.55, WZ, 'x', 18);                        // fren tamburu
       TB(steel, V3(sx * 0.4, FD + 0.55, WZ - 0.42), V3(sx * 0.4, FD + 1.05, WZ - 0.55), 0.03);   // fren mili
-      const hw = new THREE.TorusGeometry(0.15, 0.025, 6, 16); hw.rotateX(Math.PI / 2); hw.translate(sx * 0.4, FD + 1.07, WZ - 0.56); put(redP, hw);   // volan
+      const hw = new THREE.TorusGeometry(0.15, 0.025, 6, 16); hw.rotateX(Math.PI / 2); hw.scale(1 / WK, 1, 1); hw.translate(sx * 0.4, FD + 1.07, WZ - 0.56); put(redP, hw);   // volan
       CY(steel, 0.2, 0.25, 0.36, sx * 1.33, FD + 0.55, WZ, 'x', 14);                       // ırgat başı
       CY(darkS, 0.15, 0.15, 0.06, sx * 0.62, FD + 0.03, WZ + 0.5, 'y', 14);                // zincir borusu (zincirlik)
       // stoper (guillotine) ve güverte zincir borusu
-      const HZ = -18.75, HX = sx * 1.12;
+      kx = 1; const HZ = -18.75, HX = sx * 1.12;
       BX(darkS, 0.32, 0.18, 0.7, sx * 0.86, FD + 0.09, -17.55, sx * -0.13);
       BX(redP, 0.42, 0.06, 0.1, sx * 0.86, FD + 0.24, -17.4, sx * -0.13);
       const ring = new THREE.TorusGeometry(0.22, 0.06, 8, 18); ring.rotateX(Math.PI / 2); ring.translate(HX, FD + 0.04, HZ); put(darkS, ring);
@@ -870,7 +887,7 @@ export function createScene(canvas) {
     // --- Demir zinciri: sancak ırgatından stopere, güverte borusundan aşağı, bordadaki loçadan denize ---
     {
       const pts = [];
-      const deckRun = sx => [V3(sx * 0.62, FD + 0.24, WZ - 0.3), V3(sx * 0.62, FD + 0.08, WZ - 0.7), V3(sx * 0.86, FD + 0.12, -17.55), V3(sx * 1.12, FD + 0.06, -18.65)];
+      const deckRun = sx => [V3(sx * 0.62 * WK, FD + 0.24, WZ - 0.3), V3(sx * 0.62 * WK, FD + 0.08, WZ - 0.7), V3(sx * 0.62, FD + 0.08, WZ - 1.7), V3(sx * 0.86, FD + 0.12, -17.55), V3(sx * 1.12, FD + 0.06, -18.65)];
       const links = [];
       const addRun = (P, spacing = 0.13) => {
         const curve = new THREE.CatmullRomCurve3(P, false, 'centripetal'), n = Math.max(2, Math.round(curve.getLength() / spacing));
@@ -927,7 +944,6 @@ export function createScene(canvas) {
       const wheel = new THREE.TorusGeometry(0.2, 0.025, 6, 18); wheel.translate(0.15, iy + 0.95, z0 + 0.62); put(mat(0x6b4a2e), wheel);
       for (const x of [-1.2, 1.3]) { CY(mat(0x2a2f33), 0.05, 0.05, 0.55, x, iy + 0.28, z0 + 0.85); BX(mat(0x2a2f33), 0.45, 0.1, 0.45, x, iy + 0.6, z0 + 0.85); BX(mat(0x2a2f33), 0.45, 0.5, 0.08, x, iy + 0.88, z0 + 1.06); }
       for (const sx of [-1, 1]) {                                                                // köprüüstü yan kapıları
-        BX(mat(0x55626c), 0.04, 1.5, 0.62, sx * 2.42, iy + 0.78, 15.5); BX(steel, 0.05, 0.06, 0.1, sx * 2.45, iy + 0.8, 15.3);
         for (let k = 0; k < 4; k++) BX(white, 0.05, 0.85, 0.05, sx * 3.68, DECK + 4.65, 13.0 + k * 0.6);   // kanat duvarı dikmeleri
       }
       for (let i = 0; i < 5; i++) { const a = V3(-1.92 + i * 0.96, DECK + 5.0, 12.84), b = a.clone().add(V3(0.32, 0.5, 0.12)); TB(blackP, a, b, 0.012, 5); }   // silecekler
@@ -971,11 +987,11 @@ export function createScene(canvas) {
   // Babalar (palamar bağlama) ve palamar halkaları
   {
     const bm = mat(0x22282e), rope = new THREE.MeshStandardMaterial({ color: 0xb79a6a, roughness: 1 });
-    for (const z of [-11.5, -1, 9.2]) for (const sx of [-1, 1]) {
+    for (const z of [-3.4, -1, 9.2]) for (const sx of [-1, 1]) {
       const x = sx * Math.min(2.6, halfBreadth(z, DECK) - 0.45);   // bordanın içinde kalsın
       for (const dz of [-0.22, 0.22]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.38, 10), bm); b.position.set(x, DECK + 0.19, z + dz); ship.add(b); }
     }
-    for (const [x, z] of [[Math.min(2.4, halfBreadth(-11.9, DECK) - 0.55), -11.9]]) { const c = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.09, 6, 16), rope); c.rotation.x = Math.PI / 2; c.position.set(x, DECK + 0.1, z); ship.add(c); }
+    for (const [x, z] of [[-1.15, -10.95]]) { const c = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.09, 6, 16), rope); c.rotation.x = Math.PI / 2; c.position.set(x, DECK + 0.1, z); ship.add(c); }
   }
   // Köprüüstü kanatları, ön camlar, seyir fenerleri (iskele kırmızı, sancak yeşil)
   {
@@ -1271,7 +1287,7 @@ export function createScene(canvas) {
     const L = LOC[k]; if (!L || L.batch || !texOk) return;
     const deck = k === 'deck', root = deck ? ship : L.root;
     if (gfx === 'high' && !L.shade) {
-      if (deck) L.shade = [heightMap(renderer, ship, [-3.4, -21.6, 3.4, 20.2], DECK - 0.1, DECK + 6.2, 1024, Object.values(props))];
+      if (deck) L.shade = [heightMap(renderer, ship, [-3.4, -21.6, 3.4, 20.2], DECK - 0.1, DECK + 6.2, 1024, [...Object.values(props), ...thin])];
       else if (L.scene.userData.box) { const b = L.scene.userData.box; L.shade = (L.floors || [0]).map(y => heightMap(renderer, L.scene, [-b.w / 2, -b.d / 2, b.w / 2, b.d / 2], y - 0.02, y + b.h - 0.28, 640)); }
       if (!deck) {   // tavan lambaları: parlayan malzemeli, tavana yakın parçalar
         const b = L.scene.userData.box; L.lampAt = [];
@@ -1288,13 +1304,12 @@ export function createScene(canvas) {
     m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= vColor.rgb * vColor.rgb;'); };
     m.customProgramCacheKey = () => 'lowb'; return m;
   }
-  let prepT = 0, viewsWarm = false;
+  let prepT = 0;
   function prepAll() {
     clearTimeout(prepT); if (!texOk) return;
     const step = () => { if (!running) { prepT = setTimeout(step, 800); return; }   // sıradaki bölüm; önce ekrandaki
       const k = [active, ...Object.keys(LOC)].find(x => LOC[x] && !LOC[x].batch);
-      if (!k) {   // pencere manzarası ayrı hedefe çizilir ve kendi gölgelendiricilerini ister: köprüüstüne ilk girişte değil şimdi derlensin
-        if (!viewsWarm) { viewsWarm = true; try { renderer.setRenderTarget(viewRT.front); renderer.compileAsync(scene, vcam.front).catch(() => {}); } catch (e) {} renderer.setRenderTarget(null); } return; }
+      if (!k) return;
       try { prepLoc(k); if (k !== active && ready) renderer.compileAsync(LOC[k].scene, camera).catch(() => {}); } catch (e) { diagLog('prep ' + k + ' ' + e.message); LOC[k].batch = { check() {}, recolor() {}, undo() {} }; }
       prepT = setTimeout(step, 180); };
     prepT = setTimeout(step, 60);
@@ -1316,20 +1331,34 @@ export function createScene(canvas) {
     idle: IDLE, work: WORK, spots: SPOTS
   };
   const LOC = { deck: deckLoc };
-  // Odaların pencereleri için canlı dış görünüm: güverte sahnesi köprüüstü camından (ileri) ve kamara lombozundan (yana) çizilir
-  const viewRT = { front: new THREE.WebGLRenderTarget(512, 160, { type: THREE.HalfFloatType }), side: new THREE.WebGLRenderTarget(256, 256, { type: THREE.HalfFloatType }) };
-  VIEWS.front.value = viewRT.front.texture; VIEWS.side.value = viewRT.side.texture;
-  const vcam = { front: new THREE.PerspectiveCamera(62, 512 / 160, 1.2, 6000), side: new THREE.PerspectiveCamera(55, 1, 0.6, 6000) };
-  const _vp = new THREE.Vector3(), _vt = new THREE.Vector3();
-  let viewT = -9;
-  function renderViews(t, which) {
-    ship.updateMatrixWorld(true);
-    const set = (k, p, q) => { _vp.set(...p).applyMatrix4(ship.matrixWorld); _vt.set(...q).applyMatrix4(ship.matrixWorld); vcam[k].position.copy(_vp); vcam[k].lookAt(_vt); vcam[k].updateMatrixWorld(); };
-    set('front', [0, DECK + 5.25, 12.6], [0, DECK + 2.2, -40]);
-    set('side', [2.95, DECK + 1.3, 15.4], [60, DECK - 2, 15.4]);
-    const sv = flagMesh ? flagMesh.visible : true;
-    for (const k of which) { renderer.setRenderTarget(viewRT[k]); renderer.render(scene, vcam[k]); }
-    renderer.setRenderTarget(null);
+  // Odaların camları gerçek açıklık: önce güverte sahnesi oyuncunun gözünden (odanın gemideki yerinden) çizilir, sonra oda üstüne.
+  // Oda kutusu köşkün hemen önündeki boşluğa yerleştirilir ki camdan bakınca köşkün kendi duvarı araya girmesin.
+  const vcam = new THREE.PerspectiveCamera(72, 1, 0.12, 6000); vcam.matrixAutoUpdate = false;
+  const _vA = new THREE.Matrix4(), _vB = new THREE.Matrix4(), _vf = new THREE.Frustum(), _vm = new THREE.Matrix4(), _vq = new THREE.Vector3(), _vs = new THREE.Vector4();
+  const vCtr = new THREE.Vector3(), _vsz = new THREE.Vector2();
+  let deckExp = 0.42, portal = null;
+  function findPortal(L) {                 // ekranda cam varsa: camların ekrandaki sınırları (yalnız orası çizilir)
+    const vw = L.scene.userData.view; if (!vw) return null;
+    if (!L.windows) { L.windows = []; L.scene.traverse(o => { if (o.name === 'window') L.windows.push(o); }); L.scene.updateMatrixWorld(true); }
+    camera.updateMatrixWorld(); _vm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _vf.setFromProjectionMatrix(_vm);
+    let x0 = 1, y0 = 1, x1 = -1, y1 = -1, any = false;
+    for (const o of L.windows) { if (!_vf.intersectsObject(o)) continue;
+      const b = o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox); any = true;
+      for (let i = 0; i < 4; i++) { const v = _vs.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, 0, 1).applyMatrix4(o.matrixWorld).applyMatrix4(_vm);
+        if (v.w <= 0.02) { x0 = y0 = -1; x1 = y1 = 1; continue; }
+        x0 = Math.min(x0, v.x / v.w); x1 = Math.max(x1, v.x / v.w); y0 = Math.min(y0, v.y / v.w); y1 = Math.max(y1, v.y / v.w); } }
+    if (!any) return null;
+    x0 = Math.max(-1, x0); y0 = Math.max(-1, y0); x1 = Math.min(1, x1); y1 = Math.min(1, y1); if (x1 <= x0 || y1 <= y0) return null;
+    if (!vw.m) vw.m = new THREE.Matrix4().makeTranslation(vw.at.x, DECK + vw.at.y, vw.at.z).multiply(_vB.makeRotationY(vw.ry)).multiply(_vA.makeTranslation(-vw.p.x, -vw.p.y, -vw.p.z));
+    vCtr.setFromMatrixPosition(_vA.multiplyMatrices(vw.m, camera.matrixWorld)).applyMatrix4(ship.matrixWorld); vCtr.y = 0;
+    return { x0, y0, x1, y1, m: vw.m };
+  }
+  function drawPortal(P) {
+    vcam.fov = camera.fov; vcam.aspect = camera.aspect; vcam.updateProjectionMatrix(); ship.updateMatrixWorld();
+    vcam.matrix.multiplyMatrices(_vA.multiplyMatrices(ship.matrixWorld, P.m), camera.matrixWorld); vcam.matrix.decompose(vcam.position, vcam.quaternion, vcam.scale); vcam.updateMatrixWorld(true);
+    renderer.getSize(_vsz); const w = _vsz.x, h = _vsz.y, X = Math.floor((P.x0 + 1) / 2 * w) - 1, Y = Math.floor((P.y0 + 1) / 2 * h) - 1;
+    renderer.toneMappingExposure = deckExp; renderer.setScissor(X, Y, Math.ceil((P.x1 - P.x0) / 2 * w) + 3, Math.ceil((P.y1 - P.y0) / 2 * h) + 3); renderer.setScissorTest(true);
+    renderer.render(scene, vcam); renderer.setScissorTest(false); renderer.toneMappingExposure = 1.0;
   }
   let interiorsBuilt = false;
   function ensureInteriors(cargo) {
@@ -1436,7 +1465,7 @@ export function createScene(canvas) {
   function roomRoute(loc, sd) {           // güverteden odaya: son nokta kapı/kaybolma noktası
     if (loc === 'bridge' || loc === 'captain') return [...upToWing(sd), V3(sd * 3.0, WG, 13.6), V3(sd * 2.45, WG, 13.6)];   // üst kat
     if (loc === 'mess' || loc.startsWith('cabin_')) return [...upTo1(sd), V3(sd * 2.6, L1, 12.4), V3(sd * 2.6, L1, 13.3), V3(sd * 2.32, L1, 13.3)];   // orta kat (yan kapı)
-    if (loc === 'hold') return [V3(sd * 2.65, DECK, -12.0), V3(sd * 1.6, DECK, -12.4), V3(sd * 1.6, DECK, -13.0)];
+    if (loc === 'hold') return [V3(sd * 2.62, DECK, -9.6), V3(sd * 1.9, DECK, -10.78), V3(sd * 1.1, DECK, -10.85), V3(sd * 1.15, DECK, -12.4), V3(sd * 1.15, DECK, -13.0)];
     return [V3(sd * 2.86, DECK, 10.0), V3(sd * 2.86, DECK, 12.6), V3(sd * 2.5, DECK, 12.6)];   // ana güverte yan kapısı
   }
   const lvl = q => q.y > DECK + 3 ? 2 : q.y > DECK + 1.5 ? 1 : 0;
@@ -1636,10 +1665,11 @@ export function createScene(canvas) {
   const EYE_H = 1.12;                                   // göz yüksekliği (kişi boyu 1.2)
   const fpOn = () => active === 'deck' ? deckWalk : !!LOC[active]?.scene?.userData?.box;
   // Güvertede yürünebilir alan: baş kasarası ile köşk arası, küpeştelerin içi; ambar kapakları ve direk köşkleri engel
-  const DECK_BLOCK = [[-2.45, -11.65, 2.45, -3.8], [-2.45, -0.65, 2.45, 8.55], [-0.95, -12.95, 0.95, -11.65], [-0.95, -2.85, 0.95, -1.55]];
+  const DECK_BLOCK = [[-2.45, -10.5, 2.45, -3.8], [-2.45, -0.65, 2.45, 8.55], [-0.95, -12.95, 0.95, -11.65], [-0.95, -2.85, 0.95, -1.55]];
+  const SIDE = 0.2;                                     // küpeşteden en az bu kadar içeride
   function deckClampMain(P) {                            // ana güvertede en yakın serbest noktaya it (başlangıç / iş odağı)
     P.z = Math.max(-12.85, Math.min(11.7, P.z));
-    const hb = halfBreadth(P.z, DECK) - 0.38; P.x = Math.max(-hb, Math.min(hb, P.x));
+    const hb = halfBreadth(P.z, DECK) - SIDE; P.x = Math.max(-hb, Math.min(hb, P.x));
     for (const [x0, z0, x1, z1] of DECK_BLOCK) {
       if (P.x > x0 && P.x < x1 && P.z > z0 && P.z < z1) {   // en yakın kenara it
         const dl = P.x - x0, dr = x1 - P.x, df = P.z - z0, db = z1 - P.z, m = Math.min(dl, dr, df, db);
@@ -1656,14 +1686,15 @@ export function createScene(canvas) {
   const mirror = r => [[r[0], r[1], r[2], r[3]], [-r[2], r[1], -r[0], r[3]]];
   const ST1 = mirror([2.1, 10.2, 2.7, 11.95]), STF = mirror([1.55, -13.3, 2.05, -11.75]), STK = mirror([1.66, 18.7, 2.14, 19.47]), STX = mirror([0.42, 12.17, 2.92, 12.73]);
   const ramp = (r, a0, a1, y0, y1, axis) => ({ c: (x, z) => inR(x, z, r), y: (x, z) => { const v = axis === 'z' ? z : Math.abs(x); const k = Math.max(0, Math.min(1, (v - a0) / (a1 - a0))); return y0 + (y1 - y0) * k; } });
-  const MAIN_BLOCK = [...DECK_BLOCK, ...mirror([1.15, 9.35, 1.65, 9.85]), ...ST1, ...STF];
-  const FC_BLOCK = [[-1.6, -16.75, 1.6, -15.6], ...mirror([0.55, -18.0, 1.2, -17.1]), ...mirror([0.8, -19.05, 1.45, -18.45])];
+  const MAIN_BLOCK = [...DECK_BLOCK, ...mirror([1.15, 9.35, 1.65, 9.85]), ...mirror([1.35, -11.75, 1.85, -11.25]), ...ST1, ...STF];
+  const FC_BLOCK = [[-1.02, -15.6, 1.02, -14.4], ...mirror([1.55, -14.62, 1.9, -13.98]), ...mirror([0.55, -18.0, 1.2, -17.1]), ...mirror([0.8, -19.05, 1.45, -18.45])];
   const L1_BLOCK = [[-2.45, 12.95, 2.45, 18.27], ...mirror([0.42, 12.17, 2.3, 12.73])];   // merdivenin yüksek ucunun altından yan geçide geçilir
   const ST_BLOCK = [[-0.9, 18.98, 0.9, 19.52], ...mirror([0.88, 18.98, 1.6, 19.55]), ...STK];
   const WING_BLOCK = [...mirror([2.93, 13.1, 3.47, 13.5]), ...STX];
   const WALK = [
-    { c: (x, z) => z > -12.9 && z < 11.75 && Math.abs(x) < halfBreadth(z, DECK) - 0.38 && !MAIN_BLOCK.some(r => inR(x, z, r)), y: () => DECK },
-    { c: (x, z) => z > -19.0 && z < -13.18 && Math.abs(x) < halfBreadth(z, FCY) - 0.36 && !FC_BLOCK.some(r => inR(x, z, r)), y: () => FCY },
+    { c: (x, z) => z > -12.9 && z < 11.75 && Math.abs(x) < halfBreadth(z, DECK) - SIDE && !MAIN_BLOCK.some(r => inR(x, z, r)), y: () => DECK },
+    { c: (x, z) => z > 11.6 && z < 16.4 && Math.abs(x) > 2.74 && Math.abs(x) < halfBreadth(z, DECK) - 0.13, y: () => DECK },   // köşkün iki yanındaki geçit (ana güverte kapıları)
+    { c: (x, z) => z > -19.0 && z < -13.18 && Math.abs(x) < halfBreadth(z, FCY) - SIDE && !FC_BLOCK.some(r => inR(x, z, r)), y: () => FCY },
     { c: (x, z) => z > 11.92 && z < 18.78 && Math.abs(x) < 2.6 && !L1_BLOCK.some(r => inR(x, z, r)), y: () => L1Y },
     { c: (x, z) => z > 18.9 && z < 19.55 && Math.abs(x) < 2.25 && !ST_BLOCK.some(r => inR(x, z, r)), y: (x, z) => topY(z) },
     { c: (x, z) => Math.abs(x) > 2.5 && Math.abs(x) < 3.55 && z > 12.22 && z < 14.75 && !WING_BLOCK.some(r => inR(x, z, r)), y: () => WGY },
@@ -1776,7 +1807,9 @@ export function createScene(canvas) {
       roomU.uLC.value.setRGB(0.52 * on, 0.48 * on, 0.4 * on);
       roomU.uSky.value.setRGB(0.1 * day, 0.11 * day, 0.13 * day);
     }
-    if (active === 'deck') {
+    portal = active !== 'deck' && (ready || firstFrame) ? findPortal(L) : null;
+    const ctr = active === 'deck' ? cam.target : vCtr;
+    if (active === 'deck' || portal) {      // camdan güverte görünüyorsa deniz, gökyüzü ve gemi de işler
       // Dalgalar
       // Okyanus ve gökyüzü (Catch & Capital): hedef ışık durumuna yumuşak geçiş
       {
@@ -1787,8 +1820,8 @@ export function createScene(canvas) {
         LT.sun.lerp(SKY[mk].dir.clone().normalize(), kk).normalize();
         ccFog.color.copy(fogObj.color); ccFog.density = 0.0011 * (1 + LT.storm * 2.2 + (weather === 'rain' ? 1.2 : 0));
         if (ch && t - ccSetT > 0.4 || !ccSetT) { ccSetT = t || 0.01; ccSky.set(LT); }
-        ccSky.update(t, cam.target);
-        ocean.update(t, cam.target, LT, ccFog, weather === 'rain');
+        ccSky.update(t, ctr);
+        ocean.update(t, ctr, LT, ccFog, weather === 'rain');
         // deniz durumu yavaşça değişir (çarşaf ↔ fırtına)
         if (Math.abs(seaTarget - seaF) > 0.01) { seaF += (seaTarget - seaF) * Math.min(1, dt * 0.25); ocean.setWaves(seaF, 0.6); }
       }
@@ -1807,7 +1840,7 @@ export function createScene(canvas) {
       ovcU.value += (ovcT - ovcU.value) * Math.min(1, dt * 0.8);
       const ovc = ovcU.value, rk = Math.max(0, (ovc - 0.7) / 0.3);
       rainU.uT.value = t; rainU.uRain.value += ((weather === 'rain' ? 1 : 0) - rainU.uRain.value) * Math.min(1, dt * 0.8);
-      rain.visible = rainU.uRain.value > 0.02; rain.position.set(cam.target.x, 0, cam.target.z);
+      rain.visible = rainU.uRain.value > 0.02; rain.position.set(ctr.x, 0, ctr.z);
       domeMat.opacity = Math.min(0.97, ovc * 1.05); domeMat.color.copy(DOME_COL[mood === 'dusk' ? 'dusk' : mood === 'night' ? 'night' : 'day']);
       tmp.bot.lerp(domeMat.color, ovc * 0.85); fogObj.color.lerp(tmp.bot, Math.min(1, dt * 2));
       roomSky.value.copy(fogObj.color);
@@ -1822,7 +1855,7 @@ export function createScene(canvas) {
       hemi.intensity += (sk.hemi * (1 + ovc * 0.35) * envComp - hemi.intensity) * dt * 2; sun.intensity += (sk.sun * (1 - ovc * 0.78) - sun.intensity) * dt * 2;
       moon.intensity += ((mood === 'night' ? 0.35 : 0) - moon.intensity) * dt * 2;
       bounce.intensity += ((mood === 'night' ? 0.05 : mood === 'dusk' ? 0.25 : 0.45) * envComp - bounce.intensity) * dt * 2;
-      renderer.toneMappingExposure += (sk.exp * (NOENV ? 1.3 : 1) - renderer.toneMappingExposure) * dt * 2;
+      deckExp += (sk.exp * (NOENV ? 1.3 : 1) - deckExp) * dt * 2; if (active === 'deck') renderer.toneMappingExposure = deckExp;
       const dark = mood === 'night' ? 1 : mood === 'dusk' ? 0.55 : 0;
       stars.material.opacity += ((mood === 'night' ? 0.9 * (1 - ovc) : 0) - stars.material.opacity) * dt * 1.5;
       for (const n of seaNormals) { n.offset.x += dt * 0.006; n.offset.y += dt * 0.004; }
@@ -1844,12 +1877,8 @@ export function createScene(canvas) {
         pa.needsUpdate = true; flagMesh.geometry.computeVertexNormals();
       }
       for (const l of navLights) l.visible = mood !== 'day' || lightK > 0.5;
-    } else if (L.update) {
-      if (t - viewT > 1.2 && (['bridge', 'captain', 'mess'].includes(active) || active.startsWith('cabin_'))) {
-        viewT = t;
-        ccSky.update(t, cam.target.clone().set(0, 0, 0)); ocean.update(t, _vt.set(0, 0, 0), LT, ccFog, weather === 'rain');
-        renderViews(t, active === 'bridge' ? ['front'] : ['side']);
-      }
+    }
+    if (active !== 'deck' && L.update) {
       renderer.toneMappingExposure = 1.0;
       const busy = Object.values(crew).some(g => g.userData.loc === active && g.userData.mode === 'job');
       L.update(t, lastState, lightK, dt, busy); if (L.wear) L.wear.tick(t);
@@ -1858,7 +1887,7 @@ export function createScene(canvas) {
     if (t - wanderT > 1) { wanderT = t; wanderTick(); }
     // Mürettebat (yalnız bu bölümdekiler)
     for (const [id, g] of Object.entries(crew)) {
-      const u = g.userData; if (u.loc !== active) continue;
+      const u = g.userData; if (u.loc !== active && !(portal && u.loc === 'deck')) continue;
       const hd = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
       if (!u.path.length && hd(g.position, u.target) < 0.5 && hd(g.position, u.target) > 0.05 && peers(g).some(o => hd(o.position, u.target) < R_PERS && o.position.distanceTo(o.userData.target) < 0.05)) { u.target.x = g.position.x; u.target.z = g.position.z; }
       if (u.path.length && hd(g.position, u.target) < 0.06) { g.position.y = u.target.y; u.target.copy(u.path.shift()); }
@@ -1895,8 +1924,11 @@ export function createScene(canvas) {
     if (active === 'deck' && props.fish.visible) fishStep(t, dt);
     cigUpdate(dt);
     if (active === 'deck' && radarSpin) radarSpin.rotation.y += dt * 1.4;
-    L.batch?.check(); if (active === 'deck') liteU.uHInv.value.copy(ship.matrixWorld).invert();
-    if (ready || active !== 'deck') { renderer.render(L.scene, camera); if (!firstFrame) { firstFrame = true; try { canvas.dispatchEvent(new Event('sceneready')); } catch (e) {} } }
+    L.batch?.check(); if (portal) LOC.deck.batch?.check(); if (active === 'deck' || portal) liteU.uHInv.value.copy(ship.matrixWorld).invert();
+    if (ready || active !== 'deck') {
+      if (portal) { const bg = L.scene.background; drawPortal(portal); renderer.autoClear = false; renderer.clearDepth(); L.scene.background = null; renderer.render(L.scene, camera); L.scene.background = bg; renderer.autoClear = true; }
+      else renderer.render(L.scene, camera);
+      if (!firstFrame) { firstFrame = true; try { canvas.dispatchEvent(new Event('sceneready')); } catch (e) {} } }
     if (++frameNo % 30 === 0 && frameNo < 3000) guardShaders(L.scene);
   }
 
@@ -2238,7 +2270,7 @@ export function createScene(canvas) {
 
   return {
     setState, resize, anchorOf, setLocation, locOfCrew, setGfx, setFloor, exitHere: () => LOC[active]?.exit || null, get fpActive() { return fpOn(); }, setDeckWalk, get deckWalk() { return deckWalk; }, focusJob, get floor() { return LOC[active]?.floor ?? 0; }, doorsHere: () => { const L = LOC[active]; return L?.doors ? Object.entries(L.doors).filter(([, d]) => d.floor === (L.floor || 0)) : []; },
-    get location() { return active; },
+    get location() { return active; }, get _loc() { return LOC; }, get _cam() { return cam; }, get _portal() { return portal; }, get _info() { return renderer.info; }, _walk: { floorAt, DECK, pos: deckPos },
     get ready() { return firstFrame; },
     get gpu() { try { const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); return (ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) + ' · WebGL' + (renderer.capabilities.isWebGL2 ? '2' : '1') + ' · ' + renderer.capabilities.precision; } catch (e) { return ''; } },
     pause() { running = false; cancelAnimationFrame(raf); },

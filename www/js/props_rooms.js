@@ -24,7 +24,7 @@ function gauge(r, m = BRASS()) {
   const g = new THREE.Group();
   const face = cmat(64, 64, (x) => { x.fillStyle = '#f2efe6'; x.beginPath(); x.arc(32, 32, 31, 0, 7); x.fill(); x.strokeStyle = '#222'; x.lineWidth = 2; for (let i = 0; i < 9; i++) { const a = Math.PI * 0.75 + i / 8 * Math.PI * 1.5; x.beginPath(); x.moveTo(32 + Math.cos(a) * 22, 32 + Math.sin(a) * 22); x.lineTo(32 + Math.cos(a) * 28, 32 + Math.sin(a) * 28); x.stroke(); }
     x.strokeStyle = '#c0281e'; x.lineWidth = 3; x.beginPath(); x.moveTo(32, 32); x.lineTo(46, 20); x.stroke(); x.fillStyle = 'rgba(200,30,20,.5)'; x.beginPath(); x.arc(32, 32, 26, -0.4, 0.2); x.lineTo(32, 32); x.fill(); });
-  const f = new THREE.Mesh(new THREE.CircleGeometry(r, 24), face); f.position.z = 0.012; g.add(f);
+  const f = new THREE.Mesh(new THREE.CircleGeometry(r, 24), face); f.position.z = 0.018; g.add(f);   // kadran, çerçevenin önünde
   const rim = C(r * 1.12, r * 1.12, 0.03, m, 0, 0, 0, 24); rim.rotation.x = Math.PI / 2; g.add(rim); return g;
 }
 const labelTex = (txt, bg = '#e9e4d6', fg = '#2a2a2a', w = 256, h = 64) => cmat(w, h, (x) => { x.fillStyle = bg; x.fillRect(0, 0, w, h); x.fillStyle = fg; x.font = `700 ${h * 0.55}px Arial`; x.textAlign = 'center'; x.fillText(txt, w / 2, h * 0.7); });
@@ -68,8 +68,9 @@ export function cabinProposal(W = 2.8, D = 2.5, H = 2.3, { blanket: blanketC = '
   hook.add(B(0.3, 0.04, 0.04, wood, 0, 1.7, 0)); const coat = rbox(0.42, 0.8, 0.12, 0.05, M(0x2f5a7a, { roughness: 0.9 })); coat.position.set(0, 1.25, -0.06); hook.add(coat);
   for (const s of [-1, 1]) { const bt = rbox(0.12, 0.32, 0.28, 0.04, M(0x1a1a1a, { roughness: 0.7 })); bt.position.set(0.25 + s * 0.08, 0.16, -0.25); hook.add(bt); }
   // lomboz
-  const port = new THREE.Group(); port.position.set(W / 2 - 0.01, 1.5, -0.35); port.rotation.y = -Math.PI / 2; g.add(port);
-  port.add(new THREE.Mesh(new THREE.CircleGeometry(0.17, 24), new THREE.MeshBasicMaterial({ color: 0xbfd8e6 })), new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.035, 8, 24), BRASS()));
+  const port = new THREE.Group(); port.position.set(W / 2 - 0.075, 1.5, -0.35); port.rotation.y = -Math.PI / 2; port.scale.setScalar(1.35); g.add(port);
+  { const gl = new THREE.Mesh(new THREE.CircleGeometry(0.19, 32), new THREE.MeshBasicMaterial({ color: 0xbfd8e6 })); gl.name = 'portGlass'; port.add(gl); }
+  port.add(new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.035, 8, 24), BRASS()));
   for (let i = 0; i < 4; i++) { const d = B(0.03, 0.05, 0.04, BRASS(), Math.cos(i * Math.PI / 2) * 0.25, Math.sin(i * Math.PI / 2) * 0.25, 0.02); port.add(d); }
   return { group: g, room: { W, D, H, wall: '#d9d3c2', floor: ['#5a3a2a', '#4a2f22'] },
     views: [[0.9, 1.6, 1.15, -0.6, 0.7, -0.4, 62], [-0.6, 1.45, 0.9, 1.0, 0.85, -0.3, 60]] };
@@ -115,7 +116,7 @@ export function captainProposal(W = 4.2, D = 3.4, H = 2.3) {
   const pic = cmat(256, 160, (x, w, h) => { const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#9cb8c8'); gr.addColorStop(0.55, '#c8d6dc'); gr.addColorStop(0.56, '#2a4a62'); gr.addColorStop(1, '#1a3346'); x.fillStyle = gr; x.fillRect(0, 0, w, h);
     x.fillStyle = '#1e3a66'; x.beginPath(); x.moveTo(40, 92); x.lineTo(210, 92); x.lineTo(200, 108); x.lineTo(52, 108); x.fill(); x.fillStyle = '#b0302a'; x.fillRect(52, 104, 148, 4); x.fillStyle = '#eee'; x.fillRect(170, 70, 30, 22); x.fillStyle = '#222'; x.fillRect(180, 60, 8, 12); });
   const pf = B(0.62, 0.42, 0.03, M(0x4a2a16), 0.9, 1.55, -D / 2 + 0.03); g.add(pf); const pc = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.34), pic); pc.position.set(0.9, 1.55, -D / 2 + 0.05); g.add(pc);
-  pf.position.x = -1.2; pc.position.x = -1.2;
+  pf.position.set(0.9, 1.6, D / 2 - 0.03); pc.position.set(0.9, 1.6, D / 2 - 0.05); pc.rotation.y = Math.PI;   // lombozun önünü kapatmasın: yatağın üstünde
   // kasa ve halı
   const safe = new THREE.Group(); safe.position.set(W / 2 - 0.35, 0, -D / 2 + 0.35); g.add(safe);
   safe.add(B(0.5, 0.6, 0.5, M(0x2f3a36, { metalness: 0.6, roughness: 0.4 }), 0, 0.3, 0)); const dial = C(0.06, 0.06, 0.02, BRASS(), 0, 0.38, 0.26, 20); dial.rotation.x = Math.PI / 2; safe.add(dial); safe.add(B(0.14, 0.02, 0.03, BRASS(), 0, 0.25, 0.26));

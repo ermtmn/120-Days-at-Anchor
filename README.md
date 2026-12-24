@@ -176,6 +176,12 @@ npm run simulate     # denge testi (Node gerekir)
 
 1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
 
+### 0.39.0 (camlar, kapılar, yürüyüş)
+- Odaların camları gerçek açıklık: `findPortal`/`drawPortal` (scene.js) güverte sahnesini oyuncunun gözünden, yalnız camların ekrandaki alanına çizer; `windowGlass` (interiors.js) duvarı deler. Odanın gemideki yeri `scene.userData.view`.
+- Kapı yeri `doorZ`; kapı ve tabela önünden kaburga/boru/eşya geçmez. Dış kapılar kasalı, menteşeli, lombozlu; köprü kanadındaki korkuluk kapının önünden kalktı.
+- Aynı düzlemde titreyen yüzeyler ayrıldı (fırın, süpürgelik–kapı kasası, ambar tavanı, ambar kapakları).
+- Baş tarafa yürüyüş: 1 no'lu ambar ağzı kısaldı, ırgat daraldı, küpeşte payı `SIDE`.
+
 ### 0.38.0 (mazot ve bekleme)
 - Mazot artık görev ödüllerinden de gelir (`d_cards`, `d_talk`, `d_engine`, `w_jobs`, `w_talk`). Jeneratör ancak bir günlük mazot (`FUEL_DAY`) varsa çalışır; Kumanya eksik miktarı gösterir. Mazot ya da Rıza yoksa "jeneratör açık" görevi verilmez.
 - İş süreleri: balık 20→12, temizlik 15→10, boya 12→9, su/yemek/yağmur/vardiya 10→8, ağ 10→7 dk.

@@ -22,8 +22,8 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // ---- Kuzine parçaları ----
 export function range() {      // elektrikli gemi ocağı: 4 döküm plaka, deniz rayı ve tencere kelepçeleri, fırın
   const g = new THREE.Group(), st = STEEL(), blk = M(0x1d1f21, { roughness: 0.5 }), W = 0.9, D = 0.7, H = 0.88;
-  g.add(B(W, H - 0.05, D, st, 0, (H - 0.05) / 2, 0), B(W + 0.02, 0.04, D + 0.02, M(0x9fa5a8, { metalness: 0.9, roughness: 0.25 }), 0, H - 0.03, 0));
-  g.add(B(W, 0.08, D - 0.05, blk, 0, 0.04, 0.02));                                   // ayak boşluğu
+  g.add(B(W, H - 0.13, D, st, 0, 0.08 + (H - 0.13) / 2, 0), B(W + 0.02, 0.04, D + 0.02, M(0x9fa5a8, { metalness: 0.9, roughness: 0.25 }), 0, H - 0.03, 0));
+  g.add(B(W - 0.04, 0.08, D - 0.08, blk, 0, 0.04, -0.02));                             // ayak boşluğu (gövdeden içeride: aynı düzlemde titremesin)
   for (const [x, z] of [[-0.22, -0.16], [0.22, -0.16], [-0.22, 0.16], [0.22, 0.16]]) { g.add(C(0.11, 0.11, 0.02, blk, x, H, z, 24)); g.add(C(0.085, 0.085, 0.022, M(0x2c2c2c, { roughness: 0.35 }), x, H + 0.002, z, 24)); }
   rail(g, [V(-W / 2, H + 0.12, -D / 2), V(W / 2, H + 0.12, -D / 2), V(W / 2, H + 0.12, D / 2), V(-W / 2, H + 0.12, D / 2), V(-W / 2, H + 0.12, -D / 2)], 0.012, st);   // deniz rayı
   for (const [x, z] of [[-W / 2, -D / 2], [W / 2, -D / 2], [W / 2, D / 2], [-W / 2, D / 2], [0, D / 2], [0, -D / 2]]) g.add(C(0.01, 0.01, 0.12, st, x, H + 0.06, z, 6));
@@ -168,7 +168,7 @@ export function messProposal() {
   const tt = teaTray(); tt.position.set(-2.1, 0.9, -D / 2 + 0.38); g.add(tt);
   const bb = breadBox(); bb.position.set(-0.85, 0.9, -D / 2 + 0.3); g.add(bb);
   const pr = plateRack(); pr.position.set(-1.6, 1.45, -D / 2 + 0.14); g.add(pr);
-  const fr = fridge(); fr.position.set(-W / 2 + 0.36, 0, 0.2); fr.rotation.y = Math.PI / 2; g.add(fr);
+  const fr = fridge(); fr.position.set(-W / 2 + 0.36, 0, 0.32); fr.rotation.y = Math.PI / 2; g.add(fr);
   // kuzine ile salon arasında yarım bölme, ortasında servis penceresi
   { const wm = M(0xd9d3c2, { roughness: 0.8 }), x = 0.15, z0 = -D / 2, z1 = 0.4, zc = -0.55, hw = 0.45;
     g.add(B(0.1, 2.4, (zc - hw) - z0, wm, x, 1.2, (z0 + zc - hw) / 2), B(0.1, 2.4, z1 - (zc + hw), wm, x, 1.2, (zc + hw + z1) / 2));
