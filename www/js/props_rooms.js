@@ -1,6 +1,7 @@
 // Oda ekipmanı önerileri (metre cinsinden; oyunda 1/1.46 ölçekle kullanılır).
 // Her öneri: { group, room: {W, D, H, wall, floor, ceil}, views: [[px,py,pz, tx,ty,tz, fov], ...] }
 import * as THREE from 'three';
+import { wallClock } from './props_mess.js';
 
 const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, metalness: 0, ...o });
 const STEEL = () => M(0xc4c9cc, { metalness: 0.85, roughness: 0.32 });
@@ -112,7 +113,7 @@ export function captainProposal(W = 4.2, D = 3.4, H = 2.3) {
   for (let r2 = 0; r2 < 4; r2++) { shelf.add(B(1.12, 0.03, 0.28, wood, 0, 0.35 + r2 * 0.4, 0.0)); rod(shelf, V(-0.56, 0.48 + r2 * 0.4, 0.14), V(0.56, 0.48 + r2 * 0.4, 0.14), 0.008, BRASS());
     for (let i = 0; i < 16; i++) { const h = 0.22 + ((i * 7 + r2 * 3) % 5) * 0.02; const bk2 = B(0.05, h, 0.2, M(bookC[(i + r2) % 6], { roughness: 0.8 }), -0.5 + i * 0.065, 0.37 + r2 * 0.4 + h / 2, 0.0); if (i === 15) bk2.rotation.z = 0.25; shelf.add(bk2); } }
   const instr = new THREE.Group(); instr.position.set(-0.1, 1.55, -D / 2 + 0.08); g.add(instr);
-  instr.add(B(0.85, 0.42, 0.03, woodD, 0, 0, -0.01)); const ga = gauge(0.14); ga.position.set(-0.2, 0, 0.02); instr.add(ga); const gb = gauge(0.14); gb.position.set(0.2, 0, 0.02); instr.add(gb);
+  instr.add(B(0.85, 0.42, 0.03, woodD, 0, 0, -0.01)); const ga = wallClock(); ga.scale.setScalar(0.94); ga.position.set(-0.2, 0, 0.012); instr.add(ga); const gb = gauge(0.14); gb.position.set(0.2, 0, 0.02); instr.add(gb);
   const pic = cmat(256, 160, (x, w, h) => { const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#9cb8c8'); gr.addColorStop(0.55, '#c8d6dc'); gr.addColorStop(0.56, '#2a4a62'); gr.addColorStop(1, '#1a3346'); x.fillStyle = gr; x.fillRect(0, 0, w, h);
     x.fillStyle = '#1e3a66'; x.beginPath(); x.moveTo(40, 92); x.lineTo(210, 92); x.lineTo(200, 108); x.lineTo(52, 108); x.fill(); x.fillStyle = '#b0302a'; x.fillRect(52, 104, 148, 4); x.fillStyle = '#eee'; x.fillRect(170, 70, 30, 22); x.fillStyle = '#222'; x.fillRect(180, 60, 8, 12); });
   const pf = B(0.62, 0.42, 0.03, M(0x4a2a16), 0.9, 1.55, -D / 2 + 0.03); g.add(pf); const pc = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.34), pic); pc.position.set(0.9, 1.55, -D / 2 + 0.05); g.add(pc);

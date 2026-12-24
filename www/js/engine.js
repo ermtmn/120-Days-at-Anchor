@@ -6,6 +6,7 @@ import { JOBS, FUEL_DAY } from './jobs.js';
 export { FUEL_DAY };
 
 import * as SO from './social.js';
+import { NIGHT } from './nights.js';
 export const CREW = ['riza', 'hamdi', 'yasar', 'levan', 'deniz'];
 export const RES = ['f', 'w', 'u', 'c', 'h'];
 export const FULL_DAYS = 120;
@@ -298,6 +299,7 @@ export function migrate(s) {
   if (!s.sea) s.sea = 'calm';
   if (!s.flag) s.flag = 'TR';
   if (s.clock == null) s.clock = s.phase === 'night' ? NIGHT_AT : DAY_START;
+  if (s.phase === 'night' && s.nightCard && NIGHT[s.nightCard]) s.clock = NIGHT[s.nightCard].at;   // eski kayıt: saat olayın saatine gelir
   s.ship = 'Azaleasan'; s.imo = '7704277';   // gemi herkes için aynı
   SO.initSocial(s);
   if (!s.imo) { let q = (s.seed || 1) >>> 0; s.imo = makeIMO(() => ((q = (q * 1664525 + 1013904223) >>> 0) / 4294967296)); }
@@ -352,9 +354,12 @@ function eligible(c, s, night) {
   if (c.need && !flagOk(s, c.need)) return false;
   if (c.lowTrust && avgTrust(s) >= c.lowTrust) return false;
   if (c.wx && (s.weather || 'clear') !== c.wx) return false;
+  if (night && NIGHT[c.id]?.wx && (s.weather || 'clear') !== NIGHT[c.id].wx) return false;
   if (c.minDay && s.day < c.minDay) return false;
   if (c.maxDay && s.day > c.maxDay) return false;
   if (c.gen && s.gen !== c.gen) return false;
+  if (c.maxW && s.res.w > c.maxW) return false;            // "su azalıyor" yalnız depo gerçekten azalınca
+  if (c.maxTea && (s.pantry?.tea ?? 0) > c.maxTea) return false;
   return castOk(s, c);
 }
 const pick = (list, s) => list.length ? list[Math.floor(rng(s) * list.length)] : null;
@@ -406,6 +411,7 @@ function startDay(s, before, left, forced = []) {
     const c = CARD_BY_ID[ch.id];
     if (!castOk(s, c)) continue;
     if (ch.id === 'c_gen_fail' && s.gen === 'off') continue;   // zaten durmuş jeneratör yeniden "duramaz"
+    if (ch.id === 'c_gen_fail') s.gen = 'off';                  // kart "jeneratör durdu" diyorsa gerçekten durmuştur
     if (!ev.includes(ch.id)) ev.push(ch.id);
   }
   let pool = CARDS.filter(c => eligible(c, s, false) && !ev.includes(c.id));
@@ -463,7 +469,7 @@ export function applyFx(s, fx, now = Date.now(), fromCard = false) {
   if (fx.end) s.pendingEnd = fx.end;
   if (fx.risk && rng(s) < fx.risk.p) s.pendingEnd = fx.risk.end;
   if (fx.leave) for (const id of fx.leave) if (s.crew[id]?.onboard) { s.crew[id].onboard = false; s.crew[id].leftDay = s.day; SO.onLeave(s, id); s.leftNow = [...(s.leftNow || []), id]; s.events = s.events.filter(e => castOk(s, CARD_BY_ID[e])); }
-  if (fx.gen) s.gen = fx.gen;
+  if (fx.gen) { s.gen = fx.gen; if (Array.isArray(s.events)) s.events = s.events.filter(id => !(CARD_BY_ID[id].gen && CARD_BY_ID[id].gen !== s.gen) && !(id === 'c_gen_fail' && s.gen === 'on')); }   // bekleyen olay artık doğru değilse kalkar
   if (fx.set) s.flags[fx.set] = (s.flags[fx.set] || 0) + 1;
   // Kararın devamı: aynı sonuç zaten sıradaysa ya da son 5 günde yaşandıysa eklenmez; yoksa her seferinde gelir
   if (fx.chain && !s.chains.some(c => c.id === fx.chain.id) && !(s.lastSeen?.[fx.chain.id] > s.day - 5)) s.chains.push({ id: fx.chain.id, day: s.day + fx.chain.in });
@@ -649,16 +655,22 @@ export function evening(s, mode) {
   if (mode === 'workers') { applyFx(s, { t: { hamdi: 4, levan: 4, yasar: -4, deniz: -4 } }); SO.favoritism(s, ['hamdi', 'levan'], ['yasar', 'deniz']); }
   if (mode === 'half') for (const id of onboard(s)) SO.remember(s, id, 'half');
   s.log.push({ day: s.day, ration: mode });
-  // Gece: kavga ya da hizip varsa o, yoksa rastgele gece olayı
-  const fac = SO.faction(s);
-  if (s.feud && s.crew[s.feud.a].onboard && s.crew[s.feud.b].onboard) { s.pair = s.feud; s.nightCard = 'n_feud'; s.phase = 'night'; return; }
-  if (fac.length === 1 && s.day - (s.lastFaction || -20) >= 8) { s.pair = { a: 'hamdi', b: fac[0] }; s.lastFaction = s.day; s.nightCard = 'n_faction'; s.phase = 'night'; return; }
-  const n2 = pick(CARDS.filter(c => eligible(c, s, true)), s);
-  // Gece her zaman oynanır: olay olsa da olmasa da gemide dolaşılır; sabahı oyuncu başlatır (sleep)
-  s.nightCard = n2 ? n2.id : null; s.phase = 'night'; s.clock = NIGHT_AT;
-  // Gece havası: gündüz yağdıysa çoğunlukla sürer, yoksa bazen bastırır
+  // Gece havası olaydan önce belli olur (kart "yağmur bastırdı" derken hava açmasın): gündüz yağdıysa çoğunlukla sürer, yoksa bazen bastırır
   s.weather = s.weather === 'rain' ? (rng(s) < 0.6 ? 'rain' : 'cloudy') : (rng(s) < 0.14 ? 'rain' : s.weather);
   if (s.weather === 'rain' && (s.sea || 'calm') === 'calm') s.sea = 'light';
+  // Gece: kavga ya da hizip varsa o, yoksa rastgele gece olayı
+  const fac = SO.faction(s); s.phase = 'night';
+  if (s.feud && s.crew[s.feud.a].onboard && s.crew[s.feud.b].onboard) { s.pair = s.feud; return setNight(s, 'n_feud'); }
+  if (fac.length === 1 && s.day - (s.lastFaction || -20) >= 8) { s.pair = { a: 'hamdi', b: fac[0] }; s.lastFaction = s.day; return setNight(s, 'n_faction'); }
+  const n2 = pick(CARDS.filter(c => eligible(c, s, true)), s);
+  // Gece her zaman oynanır: olay olsa da olmasa da gemide dolaşılır; sabahı oyuncu başlatır (sleep)
+  setNight(s, n2 ? n2.id : null);
+}
+// Gece olayı: üstteki saat olayın saatine gelir; olay havayı anlatıyorsa (fırtına, süt liman) hava ve deniz de ona uyar
+function setNight(s, id) {
+  s.nightCard = id; const N = id && NIGHT[id]; s.clock = N ? N.at : NIGHT_AT;
+  if (N?.setWx) s.weather = N.setWx;
+  if (N?.setSea) s.sea = N.setSea;
 }
 export function sleep(s) {
   if (s.phase !== 'night' || s.nightCard || running(s)) return;

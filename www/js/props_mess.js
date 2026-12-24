@@ -145,9 +145,10 @@ export function noticeBoard() { // ilan panosu: vardiya listesi, liman kurallar�
 }
 export function wallClock() {
   const g = new THREE.Group();
-  const face = canvasMat(128, 128, (x, w) => { x.fillStyle = '#f3efe4'; x.beginPath(); x.arc(64, 64, 62, 0, 7); x.fill(); x.fillStyle = '#222'; x.font = 'bold 14px serif'; x.textAlign = 'center'; for (let i = 1; i <= 12; i++) { const a = i / 12 * Math.PI * 2 - Math.PI / 2; x.fillText(i, 64 + Math.cos(a) * 46, 68 + Math.sin(a) * 46); }
-    x.strokeStyle = '#111'; x.lineWidth = 4; x.beginPath(); x.moveTo(64, 64); x.lineTo(64, 30); x.moveTo(64, 64); x.lineTo(88, 72); x.stroke(); });
+  const face = canvasMat(128, 128, (x, w) => { x.fillStyle = '#f3efe4'; x.beginPath(); x.arc(64, 64, 62, 0, 7); x.fill(); x.fillStyle = '#222'; x.font = 'bold 14px serif'; x.textAlign = 'center'; for (let i = 1; i <= 12; i++) { const a = i / 12 * Math.PI * 2 - Math.PI / 2; x.fillText(i, 64 + Math.cos(a) * 46, 68 + Math.sin(a) * 46); } });
   const f = new THREE.Mesh(new THREE.CircleGeometry(0.15, 32), face); f.position.z = 0.012; g.add(f);
+  // akrep ve yelkovan ayrı parçadır: scene.js oyunun saatine göre döndürür
+  const hand = (nm, w, l, z) => { const h = new THREE.Group(); h.name = nm; h.position.z = z; const m = B(w, l, 0.003, M(0x16181a, { roughness: 0.5 }), 0, l / 2 - 0.012, 0); h.add(m); g.add(h); }; hand('hourHand', 0.013, 0.085, 0.016); hand('minuteHand', 0.008, 0.125, 0.02);
   const r = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.018, 8, 32), M(0xb08a4a, { metalness: 0.85, roughness: 0.3 })); r.position.z = 0.012; g.add(r);
   return g;
 }

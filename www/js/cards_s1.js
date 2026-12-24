@@ -107,7 +107,7 @@ export const CARDS_S1 = [
     'A journalist comes on the radio: "How many are aboard, how are you?" The agent asked you not to speak to anyone.'],
     ['Kısa ve doğru bilgi ver', 'Give brief, true information', { set: 'media', m: 3, t: { deniz: 4 } }],
     ['Kapat', 'Switch off', { t: { deniz: -3 } }]),
-  K('s1_sun', 'deniz', S1, [
+  K('s1_sun', 'deniz', { ...S1, wx: 'clear' }, [
     'Güverte çalışmasında Deniz güneş çarpmış gibi; başı dönüyor. Bugün hava çok sıcak.',
     'Deniz seems sunstruck from working on deck; his head is spinning. It is very hot today.'],
     ['Gün ortası çalışma yasak', 'No work at midday', { hp: { all: 3 }, m: 1 }],

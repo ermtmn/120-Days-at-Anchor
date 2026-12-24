@@ -58,8 +58,8 @@ export const CARDS_DAILY = [
     ['Hamdi\'yi durdur', 'Stop Hamdi', { t: { levan: 5, hamdi: -5 }, r: { 'hamdi|levan': -3 } }],
     ['Lostromonun işine karışma', 'Don\'t interfere with the bosun', { t: { hamdi: 3, levan: -4 }, r: { 'hamdi|levan': -4 } }]),
   K('g_yasar_joke', 'yasar', D(4, 16), [
-    'Yaşar akşam yemeğinde armatörü taklit ediyor; herkes kahkahalarla gülüyor. Hamdi "ayıp" diyor.',
-    'Yaşar does an impression of the owner at supper; everyone is roaring with laughter. Hamdi says "that\'s not right".'],
+    'Yaşar salonda armatörü taklit ediyor; herkes kahkahalarla gülüyor. Hamdi "ayıp" diyor.',
+    'Yaşar does an impression of the owner in the mess; everyone is roaring with laughter. Hamdi says "that\'s not right".'],
     ['Sen de gül', 'Laugh along', { m: 5, t: { hamdi: -2 } }],
     ['Hamdi haklı, yeter', 'Hamdi is right, that\'s enough', { m: -2, t: { hamdi: 3, yasar: -3 } }]),
   K('g_levan_turkish', 'levan', D(8, 24), [
@@ -78,8 +78,8 @@ export const CARDS_DAILY = [
     ['Zorla dinlendir', 'Make him rest', { hp: { hamdi: 6 }, mo: { hamdi: -2 } }],
     ['Emir vermeye devam etsin', 'Let him keep giving orders', { hp: { hamdi: -2 }, t: { hamdi: 2 }, m: -1 }]),
   K('g_quarrel_food', 'yasar', D(8, 15), [
-    'Akşam yemeğinde Rıza, Levan\'ın tabağının daha dolu olduğunu söyledi. Masa gerildi.',
-    'At supper Rıza says Levan\'s plate is fuller. The table goes tense.'],
+    'Dün akşam yemekte Rıza, Levan\'ın tabağının daha dolu olduğunu söyledi. O zamandan beri konuşmuyorlar.',
+    'At supper last night Rıza said Levan\'s plate was fuller. They have not spoken since.'],
     ['Tabakları herkesin önünde tart', 'Weigh the plates in front of everyone', { m: -1, t: { all: 2 }, r: { 'levan|riza': 2 } }],
     ['"Saçmalama Rıza"', '"Don\'t be ridiculous, Rıza"', { t: { riza: -4, levan: 2 }, r: { 'levan|riza': -5 } }]),
   K('g_photo', 'deniz', D(5, 30), [
@@ -112,7 +112,7 @@ export const CARDS_DAILY = [
     'Rıza wants to teach Deniz the generator: "If I fall ill, someone must know it."'],
     ['İyi fikir, öğretsin', 'Good idea, let him teach', { r: { 'deniz|riza': 6 }, mo: { riza: 3, deniz: 3 } }],
     ['Deniz\'in köprüüstünde işi var', 'Deniz has work on the bridge', { mo: { riza: -2 } }]),
-  K('g_water_ration', 'yasar', D(15, 18), [
+  K('g_water_ration', 'yasar', D(15, 18, { maxW: 50 }), [
     'Tatlı su azalıyor. Yaşar bulaşığı deniz suyuyla yıkamayı, yemekte tatlı su kullanmayı öneriyor.',
     'Fresh water is running low. Yaşar suggests washing dishes in seawater and keeping fresh water for cooking.'],
     ['Uygula', 'Do it', { w: 4, m: -1 }],
@@ -163,8 +163,8 @@ export const CARDS_DAILY = [
     ['Dene', 'Try it', { u: 5, chain: { id: 'c_gen_fail', in: 6 } }],
     ['Risk alma', 'Don\'t risk it', { t: { riza: -1 } }]),
   K('g_dream_talk', 'yasar', D(8, 22), [
-    'Kahvaltıda herkes eve dönünce ilk ne yapacağını anlatıyor. Sıra sana geldi.',
-    'At breakfast everyone says what they\'ll do first when they get home. Your turn.'],
+    'Salonda herkes eve dönünce ilk ne yapacağını anlatıyor. Sıra sana geldi.',
+    'In the mess everyone says what they\'ll do first when they get home. Your turn.'],
     ['"Bu masadakileri soframa çağıracağım"', '"Have everyone at this table round for dinner"', { m: 5, t: { all: 3 } }],
     ['"Bir daha denize çıkmayacağım"', '"Never go to sea again"', { m: -2, t: { all: 1 } }]),
   K('g_hamdi_respect', 'hamdi', D(15, 28), [

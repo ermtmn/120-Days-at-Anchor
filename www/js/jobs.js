@@ -8,7 +8,7 @@ export const JOBS = {
   gen: {
     who: 'riza', dur: 5 * 60, icon: 'u',
     avail: s => s.gen === 'off' && s.res.u >= FUEL_DAY,
-    done: (s, r) => { s.gen = 'on'; return { m: 4 }; }
+    done: () => ({ m: 4, gen: 'on' })
   },
   maint: {
     who: 'riza', dur: 8 * 60, icon: 'gear', once: true,

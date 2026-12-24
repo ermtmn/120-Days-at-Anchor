@@ -79,18 +79,19 @@ function buildPerson(id, src, anim) {
     qr = new THREE.Quaternion(), tq = new THREE.Quaternion(), pq = new THREE.Quaternion(), dp = new THREE.Vector3(), tv = new THREE.Vector3(), mInv = new THREE.Matrix4();
   const B = anim.bones, NB = B.length, pel = bones.pelvis;
 
-  function applyClip(cl, t) {
+  const OVER = new Set(['clavicle_r', 'upperarm_r', 'lowerarm_r', 'hand_r', 'neck_01', 'Head']);   // üst katman: otururken sağ kolla sigara içmek gibi
+  function applyClip(cl, t, only = null) {
     root.updateMatrixWorld(true);
     const n = cl.n, f = ((t * cl.fps) % n + n) % n, i0 = Math.floor(f), i1 = cl.loop ? (i0 + 1) % n : Math.min(n - 1, i0 + 1), a = f - i0;
     wquat(root, qr); qK.copy(qr).multiply(AR.hq); qKi.copy(qK).invert();
     const p0 = i0 * 3, p1 = i1 * 3;
     dp.set(cl.p[p0] + (cl.p[p1] - cl.p[p0]) * a, cl.p[p0 + 1] + (cl.p[p1 + 1] - cl.p[p0 + 1]) * a, cl.p[p0 + 2] + (cl.p[p1 + 2] - cl.p[p0 + 2]) * a).multiplyScalar(AR.hs / 1000);
     if (cl.inplace) { dp.x = 0; dp.z = 0; }
-    dp.applyQuaternion(AR.hq);
+    if (!only) { dp.applyQuaternion(AR.hq);
     tv.copy(dp).add(AR.pelRest).applyMatrix4(root.matrixWorld);
-    pel.parent.updateWorldMatrix(true, false); mInv.copy(pel.parent.matrixWorld).invert(); pel.position.copy(tv.applyMatrix4(mInv));
+    pel.parent.updateWorldMatrix(true, false); mInv.copy(pel.parent.matrixWorld).invert(); pel.position.copy(tv.applyMatrix4(mInv)); }
     for (let k2 = 0; k2 < NB; k2++) {
-      const b = bones[B[k2]], rq = AR.rest[B[k2]]; if (!b || !rq) continue;
+      const b = bones[B[k2]], rq = AR.rest[B[k2]]; if (!b || !rq || (only && !only.has(B[k2]))) continue;
       const o0 = (i0 * NB + k2) * 4, o1 = (i1 * NB + k2) * 4;
       qa.set(cl.q[o0 + 1], cl.q[o0 + 2], cl.q[o0 + 3], cl.q[o0]).normalize();
       qb.set(cl.q[o1 + 1], cl.q[o1 + 2], cl.q[o1 + 3], cl.q[o1]).normalize();
@@ -101,11 +102,11 @@ function buildPerson(id, src, anim) {
     }
   }
 
-  let clip = 'stand', t0 = Math.random() * 10, speed = 1;
+  let clip = 'stand', over = null, t0 = Math.random() * 10, speed = 1;
   return {
     root, bones,
-    setClip(name, spd = 1) { if (anim.clips[name] && name !== clip) { clip = name; } speed = spd; },
-    update(t) { const cl = anim.clips[clip]; if (cl) applyClip(cl, (t + t0) * speed); }
+    setClip(name, spd = 1, ov = null) { over = ov; if (anim.clips[name] && name !== clip) { clip = name; } speed = spd; },
+    update(t) { const cl = anim.clips[clip]; if (cl) applyClip(cl, (t + t0) * speed); if (over && anim.clips[over]) applyClip(anim.clips[over], t + t0, OVER); }
   };
 }
 

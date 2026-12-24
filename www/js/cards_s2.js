@@ -3,7 +3,7 @@ import { K } from './cards_s1.js';
 const S2 = { minDay: 31, maxDay: 80 };
 
 export const CARDS_S2 = [
-  K('s2_tea', 'yasar', S2, [
+  K('s2_tea', 'yasar', { ...S2, maxTea: 1.2 }, [
     'Yaşar son çay paketini gösteriyor: "Demliği ikinci kez kullanırım, rengi açık olur ama çay çaydır."',
     'Yaşar shows you the last packet of tea: "I\'ll brew the leaves twice. It\'ll be pale, but tea is tea."'],
     ['Herkese açık çay', 'Pale tea for everyone', { m: 2, mo: { yasar: 2 } }],
@@ -29,7 +29,7 @@ export const CARDS_S2 = [
     ['Kesinlikle yasakla', 'Forbid it outright', { t: { deniz: -5 }, mo: { deniz: -4 } }],
     ['Onunla oturup konuş, vazgeçir', 'Sit down with him, talk him out of it', { t: { deniz: 5 }, mo: { deniz: 2 } }]),
   K('s2_gamble', 'yasar', S2, [
-    'Akşam salonda kâğıt oyunu ekmek payı üzerine oynanıyormuş. Levan iki günlük payını kaybetmiş.',
+    'Akşamları salonda kâğıt oyunu ekmek payı üzerine oynanıyormuş. Levan iki günlük payını kaybetmiş.',
     'In the mess at night they have been playing cards for bread rations. Levan has lost two days\' share.'],
     ['Kumarı yasakla, payı geri ver', 'Ban gambling, give his share back', { t: { levan: 5, hamdi: -4 }, m: -2 }],
     ['Borç borçtur', 'A debt is a debt', { hp: { levan: -6 }, t: { levan: -6 }, r: { 'hamdi|levan': -6 } }]),
@@ -59,8 +59,8 @@ export const CARDS_S2 = [
     ['Sat', 'Sell', { c: 10, f: 4, set: 'smuggled', t: { hamdi: 5, riza: -4 } }],
     ['Haczedilmiş mal, dokunma', 'It\'s arrested property, don\'t touch it', { t: { hamdi: -4, riza: 3 } }]),
   K('s2_quiet', 'deniz', S2, [
-    'Salonda iki grup oluşmuş: bir masada Hamdi, Rıza; ötekinde Yaşar, Levan, Deniz. Akşam yemeğinde kimse konuşmuyor.',
-    'Two groups have formed in the mess: Hamdi and Rıza at one table; Yaşar, Levan and Deniz at the other. Nobody talks at supper.'],
+    'Salonda iki grup oluşmuş: bir masada Hamdi, Rıza; ötekinde Yaşar, Levan, Deniz. Yemeklerde kimse konuşmuyor.',
+    'Two groups have formed in the mess: Hamdi and Rıza at one table; Yaşar, Levan and Deniz at the other. Nobody talks at meals.'],
     ['Masaları birleştir, herkes bir arada', 'Push the tables together, everyone eats as one', { m: -1, r: { 'hamdi|levan': 5, 'deniz|hamdi': 5, 'riza|yasar': 3 } }],
     ['Zorlama, zamanla geçer', 'Don\'t force it, it will pass', { r: { 'hamdi|levan': -2, 'deniz|hamdi': -2 } }]),
   K('s2_fever2', 'levan', S2, [
@@ -79,8 +79,8 @@ export const CARDS_S2 = [
     ['Sök', 'Strip it', { u: 6, w: -4, set: 'noWatermaker' }],
     ['İkisi de kalsın, şansımızı deneyelim', 'Keep both, take our chances', { chain: { id: 'c_gen_fail', in: 5 } }]),
   K('s2_singing', 'yasar', S2, [
-    'Yaşar akşam bir türkü tutturdu, Levan Gürcüce bir şarkıyla cevap verdi. Hamdi masaya vurarak tempo tutuyor.',
-    'Yaşar strikes up a folk song in the evening; Levan answers with a Georgian one. Hamdi beats time on the table.'],
+    'Yaşar salonda bir türkü tutturdu, Levan Gürcüce bir şarkıyla cevap verdi. Hamdi masaya vurarak tempo tutuyor.',
+    'Yaşar strikes up a folk song in the mess; Levan answers with a Georgian one. Hamdi beats time on the table.'],
     ['Sen de katıl', 'Join in', { m: 7, t: { all: 2 }, r: { 'hamdi|levan': 4, 'levan|yasar': 3 } }],
     ['Dinle, karışma', 'Listen, don\'t join', { m: 4 }]),
   K('s2_owner_call', 'agent', S2, [
@@ -161,8 +161,8 @@ export const CARDS_S2 = [
     ['Deneyin', 'Try it', { u: -3, f: 6, fKind: 'fish', mo: { levan: 4 } }],
     ['Yakıt yok', 'No fuel to spare', { mo: { levan: -2 } }]),
   K('s2n_cry', 'deck', { night: true, ...S2 }, [
-    'Gece Hamdi\'yi kıçta yalnız buldun. Gözleri kızarmış. "Karım telefonu açmıyor kaptan. Üç gündür."',
-    'At night you find Hamdi alone at the stern, eyes red. "My wife won\'t pick up, captain. Three days now."'],
+    'Gece Hamdi\'yi güvertede yalnız buldun. Gözleri kızarmış. "Karım telefonu açmıyor kaptan. Üç gündür."',
+    'At night you find Hamdi alone on deck, eyes red. "My wife won\'t pick up, captain. Three days now."'],
     ['Yanında kal', 'Stay with him', { t: { hamdi: 8 }, mo: { hamdi: 3 } }],
     ['"Toparlan, adamların sana bakıyor"', '"Pull yourself together, your men look to you"', { t: { hamdi: -3 }, m: 1 }]),
   K('s2n_lights2', 'deck', { night: true, ...S2 }, [

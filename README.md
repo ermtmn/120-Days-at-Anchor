@@ -176,6 +176,14 @@ npm run simulate     # denge testi (Node gerekir)
 
 1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
 
+### 0.41.0 (gözcüler, köprü cihazları, gece olaylarının saati)
+- `tools/gozcu`: oyunun söylediği ile gösterdiğini karşılaştıran denetimler (metin, gece kartları, eşya, davranış, göz turu).
+- Gece olayının saati, yeri ve kişileri `www/js/nights.js` tablosunda; üstteki saat ve duvar saatleri buna uyar, sahne olayın yerinde açılır. Gece havası olaydan önce belirlenir. Gündüz kartlarında akşam/kahvaltı gibi saate bağlı anlatımlar düzeltildi; jeneratör, su ve çay kartları yalnız durum uyunca gelir, uymaz olunca kalkar.
+- Köprü: 1970'lere uygun radar, kâğıtlı iskandil, telsiz yön bulucu (kendi tasarımımız); tek makine telgrafı; ızgara ve koltuk ayrıldı.
+- Yaşar: yeni önlük ve şapka (`www/js/chef.js`), işi yokken salonda oturup sigara ve çay içer. Salonda kimse boş yere ayakta durmaz.
+- Odalarda oyuncu ve mürettebat eşyanın içinden geçmez (`roomNav`). Kıç güverte 2 birim uzadı, kıç merdivenlere çıkılıyor. Güvertede babaların içine girilmez.
+- Gece denizdeki beyaz dikdörtgenler (yıldızların yansıma küpündeki lekeleri) ve küpeştede parlayan çizgi giderildi; makine dairesine sac tavan, havada duran eşyalara askı/mil eklendi.
+
 ### 0.40.0 (kıç güverte, mürettebat yolları, köprü)
 - Alt köşk daraltıldı (yarı en 2.3): iki yandan kıça, arkadan karşıya yürünür. Kıç güverte düz (`DECK`).
 - Mürettebat ana güvertede ızgara üzerinde yol bulur (`mainPath`, `crewFree`); kaçınma ve itişme engelin içine sokmaz. Üst merdivenin dibi dolaşılır.

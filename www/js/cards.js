@@ -352,8 +352,8 @@ export const CARDS = [
   {
     id: 'c_gen_fail', speaker: 'riza', chainOnly: true,
     text: {
-      tr: 'Jeneratör durdu. Karanlıktayız.',
-      en: 'The generator has died. We are in the dark.'
+      tr: 'Jeneratör durdu kaptan. Aşağısı zifiri karanlık.',
+      en: 'The generator has died, captain. It is pitch dark below.'
     },
     left: { label: { tr: 'Rıza makineye insin', en: 'Send Rıza below' }, fx: { gen: 'off', job: 'gen' } },
     right: { label: { tr: 'Soğuk odayı boşaltın', en: 'Empty the cold room' }, fx: { gen: 'off', f: -12, m: 4 } }
@@ -510,7 +510,7 @@ export const CARDS = [
   {
     id: 'wk9b', speaker: 'agent', week: 9, need: '!lawyer',
     text: {
-      tr: 'Acente: "Alacaklılar gemiyi hurdaya satmayı konuşuyor. Avukatınız olmadığı için sizi kimse temsil etmiyor." Riza\'nın yüzü bembeyaz.',
+      tr: 'Acente: "Alacaklılar gemiyi hurdaya satmayı konuşuyor. Avukatınız olmadığı için sizi kimse temsil etmiyor." Rıza\'nın yüzü bembeyaz.',
       en: 'Agent: "The creditors are talking about selling her for scrap. You have no lawyer, so nobody speaks for you." Rıza turns white.'
     },
     left: { label: { tr: 'Şimdi avukat bul', en: 'Find a lawyer now' }, fx: { set: 'lawyer', c: -15, m: -2 } },

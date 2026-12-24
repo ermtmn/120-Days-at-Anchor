@@ -7,12 +7,13 @@ import * as ST from './stats.js';
 import { CARD_BY_ID } from './cards.js';
 import { JOBS, JOB_IDS } from './jobs.js';
 import { STR, defaultLang } from './i18n.js';
+import { NIGHT } from './nights.js';
 import { icon } from './icons.js';
 import { createScene } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.40.0';
+const VERSION = '0.41.0';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -277,13 +278,15 @@ function anchorKey(speaker) {
   if (E.CREW.includes(speaker)) return speaker;
   return { agent: 'radio', radio: 'radio', captain: 'desk', deck: 'hatch' }[speaker] || 'radio';
 }
+// Genel olay (belli bir kişiye bağlı değil) nerede geçiyor: metin salonu anlatıyorsa salon, yoksa güverte
+const placeOf = c => NIGHT[c.id]?.loc || (/[Ss]alon/.test(c.text.tr) ? 'mess' : 'deck');
 function eventLoc(c) {
   if (E.CREW.includes(c.speaker)) return scene.locOfCrew(c.speaker);
-  return { agent: 'bridge', radio: 'bridge', captain: 'captain', deck: 'deck' }[c.speaker] || 'bridge';
+  return { agent: 'bridge', radio: 'bridge', captain: 'captain', deck: placeOf(c) }[c.speaker] || 'bridge';
 }
 function glInfo() { try { return scene ? scene.gpu : ''; } catch (e) { return ''; } }
-function goLoc(k) {
-  if (scene.location === k) return; scene.setLocation(k); Audio.setMood({ loc: k }); $('#marks').innerHTML = ''; renderLocbar();
+function goLoc(k, auto = false) {
+  if (scene.location === k) return; scene.setLocation(k); Audio.setMood({ loc: k }); $('#marks').innerHTML = ''; renderLocbar(); if (auto) return;   // olay götürdüyse gezme görevi sayılmaz
   const before = E.claimable(S); E.visit(S, k); E.save(S);
   if (E.claimable(S) > before) { $('#tabbar').innerHTML = tabbarHtml(); bindTabbar(); const qn = T().quests[[...S.quests.daily].find(q => q.prog && E.QUESTS[q.id].metric === 'v_' + k)?.id]; if (qn) toast('✓ ' + qn); }
 }
@@ -326,7 +329,7 @@ function drawMarks(t) {
     for (const id of S.events) {
       const c = CARD_BY_ID[id];
       if (eventLoc(c) !== scene.location) continue;
-      items.push({ key: 'ev-' + id, html: '!', cls: 'mk ev', at: anchorKey(c.speaker), data: `data-ev="${id}"` });
+      items.push({ key: 'ev-' + id, html: '!', cls: 'mk ev', at: c.speaker === 'deck' && placeOf(c) === 'mess' ? 'table' : anchorKey(c.speaker), data: `data-ev="${id}"` });
     }
     for (const id of JOB_IDS) {
       const st = E.jobState(S, id);
@@ -455,7 +458,8 @@ function renderSheet() {
   const box = $('#sheet'), t = T();
   let html = '';
   // Evre değişince ilgili bölüme geç: akşam salon, gece kamaralar, sabah güverte
-  if (S.phase !== lastPhase) { lastPhase = S.phase; goLoc({ evening: 'mess', night: 'deck', day: 'deck' }[S.phase] || 'deck'); }
+  if (S.phase !== lastPhase) { lastPhase = S.phase; const N = S.phase === 'night' && NIGHT[S.nightCard];   // gece olayı nerede geçiyorsa sahne orada açılır
+    goLoc(N ? N.loc : { evening: 'mess', night: 'deck', day: 'deck' }[S.phase] || 'deck', !!N); if (N?.loc === 'corridor') { scene.setFloor(1); renderLocbar(); } }
   if (S.phase === 'evening') html = eveningSheet();
   else if (S.phase === 'night') html = S.nightCard ? cardSheet(CARD_BY_ID[S.nightCard], true) : '';
   else if (!S.report.seen) html = reportSheet();
@@ -523,6 +527,7 @@ function speakerInfo(c) {
   const t = T();
   if (t.crew[c.speaker]) return t.crew[c.speaker];
   if (c.speaker === 'captain') return [S.captain, t.speakers.captain];
+  if (c.speaker === 'deck') return [t.locs[placeOf(c)], ''];
   return [t.speakers[c.speaker] || '', ''];
 }
 function cardSheet(c, night) {

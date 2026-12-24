@@ -51,8 +51,8 @@ export const CARDS_DAYS = [
     ['Düzelt, şakaya vur', 'Fix it, make a joke of it', { m: 2, mo: { hamdi: 2 } }],
     ['Tahtayı kaldır', 'Take the board down', { m: -3, t: { hamdi: -4 } }]),
   K('dd_20', 'deck', D(20), [
-    'Öğleden sonra Yaşar güvertede çırılçıplak dolaşıyor, elinde kepçe. "Ne giyeyim, kime görüneceğim?" diye bağırıyor. Deniz kıpkırmızı.',
-    'In the afternoon Yaşar is walking the deck stark naked, ladle in hand. "What should I wear, who\'s going to see me?" he shouts. Deniz has turned crimson.'],
+    'Yaşar güvertede çırılçıplak dolaşıyor, elinde kepçe. "Ne giyeyim, kime görüneceğim?" diye bağırıyor. Deniz kıpkırmızı.',
+    'Yaşar is walking the deck stark naked, ladle in hand. "What should I wear, who\'s going to see me?" he shouts. Deniz has turned crimson.'],
     ['Battaniye at, yanına otur', 'Throw him a blanket, sit with him', { t: { yasar: 6 }, mo: { yasar: 4 }, m: 2 }],
     ['Gülerek emir ver: "Giyin aşçı!"', 'Order him, laughing: "Get dressed, cook!"', { m: 5, t: { yasar: -1 } }]),
   K('dd_23', 'levan', D(23), [
@@ -151,8 +151,8 @@ export const CARDS_DAYS = [
     ['Herkesin adını yazın', 'Write everyone\'s name', { m: 5, r: { 'hamdi|levan': 2, 'deniz|levan': 2 } }],
     ['Gemi senin değil, boya', 'It\'s not your ship, paint over it', { t: { levan: -4 }, h: 1 }]),
   K('dd_78', 'deck', D(78), [
-    'Bugün kimse kalkmak istemedi. Saat onda salonda yalnız Yaşar vardı, o da uyuyordu. Gemi sessiz, sadece zincir gıcırdıyor.',
-    'Nobody wanted to get up today. At ten o\'clock only Yaşar was in the mess, and he was asleep. The ship is silent, just the chain creaking.'],
+    'Bugün kimse kalkmak istemedi. Kahvaltıya yalnız Yaşar geldi, o da masada uyudu. Gemi sessiz, sadece zincir gıcırdıyor.',
+    'Nobody wanted to get up today. Only Yaşar came to breakfast, and he fell asleep at the table. The ship is silent, just the chain creaking.'],
     ['Herkesi uyandır, sabah toplantısı', 'Wake everyone, morning muster', { t: { hamdi: 3 }, m: -1, h: 2 }],
     ['Bugün herkes dinlensin', 'Let everyone rest today', { hp: { all: 4 }, m: 2, t: { hamdi: -2 } }]),
   K('dd_83', 'riza', D(83), [

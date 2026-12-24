@@ -1,0 +1,15 @@
+# Gözcüler (akıllı sanal oyuncu)
+
+Düğmeye basan oyuncu (`tools/player`) çökme, taşma ve dengeyi bulur; bunlar "gördüğü şey mantıklı mı" diye bakar. Yerel sunucu gerekir: `cd www && python3 -m http.server 8765`.
+
+| Betik | Ne arar |
+|---|---|
+| `node metin.mjs 300` | Kartın söylediği saat, hava, deniz, jeneratör, stok, kişi ile oyunun o anki durumu |
+| `gece_kartlari.py CIKTI` | Her gece olayı: üstteki saat, açılan yer, adı geçenler sahnede mi |
+| `esya.py` | Havada duran, iç içe geçen, çift olan eşya; eşyadan geçen oda yolları |
+| `davranis.py 40` | Mürettebat: eşyanın içinde, salonda ayakta, yerinde yürüyen, iç içe |
+| `tur.py CIKTI --durum gece` | Her köşeden göz hizası kareler. **Kareler tek tek gözle incelenir**, yalnız çalıştırmak yetmez |
+| `titreme.py`, `kapali_levha.py`, `erisim.py`, `guverte_yolu.py`, `canli_izleme.py` | Yanıp sönen yüzey, kapanan levha, ulaşılamayan yer, güverte yolları |
+
+Göz turunda sor: Saat, hava, ışık birbirini tutuyor mu? Bu eşya neyin üstünde duruyor? Bundan gemide gerçekten kaç tane olur? 1978 yapımı koster için doğru mu? Kişi bunu neden ayakta yapıyor? Gece parlamaması gereken ne parlıyor?
+Yeni kart eklenince: gece kartıysa `www/js/nights.js` tablosuna saatini, yerini ve kişilerini yaz; metin gözcüsünü çalıştır.

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 export const DECK = 2.5;
 export const KEEL = -1.5;
 export const BEAM = 3.1;              // yarım en (midship)
-export const Z_STERN = 20, Z_BOW = -21.5;
+export const Z_STERN = 22, Z_BOW = -21.5;
 
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -34,7 +34,7 @@ export function halfBreadth(z, y) {
   // Kıç: güvertede ayna köşeleri yuvarlak, su altında pervaneye doğru incelir (run)
   if (z > 12) {
     const t = sstep(12, Z_STERN, z);
-    b *= 1 - 0.14 * t;                                 // aynaya doğru hafif daralma
+    b *= 1 - 0.07 * t;                                 // aynaya doğru hafif daralma
     if (y < 0.4) b *= 1 - 0.85 * t * sstep(0.4, KEEL + 0.2, y);
   }
   // Sintine dönüşü (yarıçap r) ve düz dip
