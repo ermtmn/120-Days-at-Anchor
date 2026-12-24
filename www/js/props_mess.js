@@ -178,7 +178,7 @@ export function messProposal() {
   const t1 = messTable(2.0); t1.position.set(1.9, 0, 0.35); g.add(t1);
   for (let i = 0; i < 3; i++) for (const s of [-1, 1]) { const ch = swivelChair(); ch.position.set(1.25 + i * 0.65, 0, 0.35 + s * 0.68); ch.rotation.y = s > 0 ? Math.PI : 0; ch.rotation.y += ((i * 7 + s * 3) % 5 - 2) * 0.08; g.add(ch); }
   const tv = crtTV(); tv.position.set(W / 2 - 0.45, 1.6, -D / 2 + 0.4); tv.rotation.y = -0.5; g.add(tv);
-  const nb = noticeBoard(); nb.position.set(1.6, 1.45, -D / 2 + 0.02); g.add(nb);
-  const cl = wallClock(); cl.position.set(0.6, 1.85, -D / 2 + 0.01); g.add(cl);
+  const nb = noticeBoard(); nb.position.set(1.6, 1.45, -D / 2 + 0.085); g.add(nb);
+  const cl = wallClock(); cl.position.set(0.6, 1.85, -D / 2 + 0.075); g.add(cl);
   return g;
 }

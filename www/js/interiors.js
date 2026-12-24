@@ -216,7 +216,7 @@ function grime(m, kind, w, d, amt) {
   return m;
 }
 
-function shell(w, d, h, { floor = 0x4a4f52, wall = 0xd9dcd6, ceil = false, floorTex = 'concrete', wallTex = 'paint', dirt = 0.6, back = true, old = false, floorB = null, seed = 1, ceilColor = null, doorZ = null, winX = null } = {}) {
+function shell(w, d, h, { floor = 0x4a4f52, wall = 0xd9dcd6, ceil = false, floorTex = 'concrete', wallTex = 'paint', dirt = 0.6, back = true, old = false, floorB = null, seed = 1, ceilColor = null, doorZ = null, winX = null, planX = null } = {}) {
   const scene = new THREE.Scene();
   scene.background = backdrop();
   const g = new THREE.Group(); scene.add(g);
@@ -243,8 +243,10 @@ function shell(w, d, h, { floor = 0x4a4f52, wall = 0xd9dcd6, ceil = false, floor
     const dk = new THREE.Color(wall).multiplyScalar(0.78).getHex(), fm = texMat('paint', dk, 1, 2, { metalness: 0.3 });
     for (let x = -w / 2 + 0.9; x < w / 2 - 0.3; x += 1.1) gF.add(box(0.07, h, 0.05, fm, x, h / 2, d / 2 - 0.065));
     gF.add(box(w, 0.09, 0.022, M(0x2a2f33, { roughness: 0.6 }), 0, 0.045, d / 2 - 0.05));
-    const plan = planSign(); plan.position.set(w / 2 - 0.55, h * 0.66, d / 2 - 0.05); plan.rotation.y = Math.PI; gF.add(plan);
-    gF.add(box(0.66, 0.44, 0.02, M(0x8a8f92, { metalness: 0.5 }), w / 2 - 0.55, h * 0.66, d / 2 - 0.035));
+    // yangın planı: iki kaburganın arasında; önünde eşya/boru varsa oda kendi yerini verir (planX)
+    let px = planX ?? w / 2 - 0.55; if (planX == null) for (let k = 0; k < 40; k++) { const c = w / 2 - 0.4 - k * 0.05; let ok = true; for (let x = -w / 2 + 0.9; x < w / 2 - 0.3; x += 1.1) if (Math.abs(x - c) < 0.39) ok = false; if (ok) { px = c; break; } }
+    const plan = planSign(); plan.position.set(px, h * 0.66, d / 2 - 0.05); plan.rotation.y = Math.PI; gF.add(plan);
+    gF.add(box(0.66, 0.44, 0.02, M(0x8a8f92, { metalness: 0.5 }), px, h * 0.66, d / 2 - 0.035));
     gF.add(box(0.08, 0.12, 0.02, M(0xf2f2ee), w / 2 - 0.12, 0.72, d / 2 - 0.05));   // ışık anahtarı
     const cg = M(ceil ? 0xa9ada8 : 0x7f847f);
     if (!old) { for (let x = -w / 2 + 0.6; x < w / 2 - 0.1; x += 0.6) gC.add(box(0.025, 0.012, d - 0.1, cg, x, h - 0.046, 0));
@@ -274,9 +276,70 @@ function shell(w, d, h, { floor = 0x4a4f52, wall = 0xd9dcd6, ceil = false, floor
 function rig(target, dist, pitch = 0.32, yawR = 0.28, fitW = 5) { return { target, dist, yaw: 0, pitch, yawR, pitchR: [0.1, 1.0], fitW }; }
 
 // ---------- Köprüüstü ----------
+// Makine telgrafı kadranı: üstte STOP, solda tornistan (kırmızı), sağda ileri (yeşil); her hız kendi diliminde
+function telegraphMat() {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'), C = 256;
+  x.fillStyle = '#f1ebdb'; x.beginPath(); x.arc(C, C, 254, 0, 7); x.fill();
+  const seg = [['STOP'], ['DEAD', 'SLOW'], ['SLOW'], ['HALF'], ['FULL'], null, ['FULL'], ['HALF'], ['SLOW'], ['DEAD', 'SLOW']], st = Math.PI * 2 / 10;
+  const part = (i0, i1, col) => { x.fillStyle = col; x.beginPath(); x.arc(C, C, 246, -Math.PI / 2 + (i0 - 0.5) * st, -Math.PI / 2 + (i1 + 0.5) * st); x.arc(C, C, 112, -Math.PI / 2 + (i1 + 0.5) * st, -Math.PI / 2 + (i0 - 0.5) * st, true); x.fill(); };
+  part(1, 4, '#d5e3d2'); part(6, 9, '#efd2cb'); part(0, 0, '#f7f3e8'); part(5, 5, '#c9a45a');
+  x.strokeStyle = '#2b2620'; x.lineWidth = 4;
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i + 0.5) * st; x.beginPath(); x.moveTo(C + Math.cos(a) * 112, C + Math.sin(a) * 112); x.lineTo(C + Math.cos(a) * 246, C + Math.sin(a) * 246); x.stroke(); }
+  x.lineWidth = 5; for (const r of [112, 246]) { x.beginPath(); x.arc(C, C, r, 0, 7); x.stroke(); }
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  seg.forEach((ls, i) => { if (!ls) return; const a = i * st, low = i > 2 && i < 8; x.save(); x.translate(C + Math.sin(a) * 180, C - Math.cos(a) * 180); x.rotate(low ? a + Math.PI : a);
+    x.fillStyle = i === 0 ? '#1c1c1c' : i < 5 ? '#1f5a33' : '#8f241b'; x.font = `800 ${ls.length > 1 ? 31 : 38}px Arial, sans-serif`; ls.forEach((t, k) => x.fillText(t, 0, (k - (ls.length - 1) / 2) * 36)); x.restore(); });
+  x.font = '800 21px Arial, sans-serif'; x.fillStyle = '#8f241b'; x.fillText('ASTERN', C - 48, C - 58); x.fillStyle = '#1f5a33'; x.fillText('AHEAD', C + 48, C - 58);
+  x.fillStyle = '#5a4a2a'; x.font = '700 20px Arial, sans-serif'; x.fillText('AZALEASAN', C, C + 66);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return new THREE.MeshStandardMaterial({ map: t, roughness: 0.4 });
+}
+// Eski gemi VHF telsizi (kendi tasarımımız, Azaleasan): haki yeşil sac kasa, yuvarlak siyah kanal kadranı, hoparlör yarıkları, düğmeler, nikel tutamaklar, ahize
+function vhfRadio() {
+  const g = new THREE.Group(), W = 0.6, H = 0.34, D = 0.26;
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 580; const x = c.getContext('2d'), S = 1024 / W;
+  x.fillStyle = '#66793f'; x.fillRect(0, 0, 1024, 580);
+  for (let i = 0; i < 1500; i++) { x.fillStyle = `rgba(${Math.random() < 0.5 ? '30,40,15' : '190,205,140'},${Math.random() * 0.07})`; x.fillRect(Math.random() * 1024, Math.random() * 580, 2 + Math.random() * 9, 1 + Math.random() * 3); }
+  for (let i = 0; i < 26; i++) { x.fillStyle = `rgba(70,50,30,${0.25 + Math.random() * 0.4})`; const e = Math.random() < 0.5; x.beginPath(); x.ellipse(e ? Math.random() * 1024 : (Math.random() < 0.5 ? 8 : 1016), e ? (Math.random() < 0.5 ? 8 : 572) : Math.random() * 580, 3 + Math.random() * 9, 2 + Math.random() * 5, Math.random() * 3, 0, 7); x.fill(); }
+  x.strokeStyle = 'rgba(25,32,14,.55)'; x.lineWidth = 6; x.strokeRect(14, 14, 996, 552);
+  for (const [sx, sy] of [[36, 36], [988, 36], [36, 544], [988, 544]]) { x.fillStyle = '#b9bcb4'; x.beginPath(); x.arc(sx, sy, 10, 0, 7); x.fill(); x.strokeStyle = '#4a4c46'; x.lineWidth = 3; x.beginPath(); x.moveTo(sx - 7, sy - 4); x.lineTo(sx + 7, sy + 4); x.stroke(); }
+  // kanal kadranı (sağda)
+  const cx = 730, cy = 262, R = 208; x.fillStyle = '#d5d8d6'; x.beginPath(); x.arc(cx, cy, R + 16, 0, 7); x.fill(); x.fillStyle = '#0d0f0f'; x.beginPath(); x.arc(cx, cy, R, 0, 7); x.fill();
+  x.fillStyle = '#ece8da'; x.beginPath(); x.arc(cx, cy, R - 6, 0, 7); x.arc(cx, cy, R - 46, 0, 7, true); x.fill();
+  const ch = [...Array(28).keys()].map(i => i + 1).concat([...Array(29).keys()].map(i => i + 60)); x.textAlign = 'center'; x.textBaseline = 'middle';
+  ch.forEach((n, i) => { const a = i / ch.length * Math.PI * 2; x.save(); x.translate(cx + Math.sin(a) * (R - 26), cy - Math.cos(a) * (R - 26)); x.rotate(a); x.fillStyle = n === 16 ? '#c0281e' : '#1b1b1b'; x.font = `700 ${n === 16 ? 23 : 17}px Arial`; x.fillText(n, 0, 0); x.restore(); });
+  x.fillStyle = '#c0281e'; x.beginPath(); x.moveTo(cx - 11, cy - R - 12); x.lineTo(cx + 11, cy - R - 12); x.lineTo(cx, cy - R + 12); x.fill();
+  x.fillStyle = '#ece8da'; x.font = '700 28px Arial'; x.fillText('KANAL · CH', cx, cy - 62); x.font = '700 21px Arial'; x.fillStyle = '#ff8d7a'; x.fillText('16  DISTRESS', cx, cy + 82); x.fillText('SAFETY · CALLING', cx, cy + 108);
+  // hoparlör ve yazılar (solda)
+  for (let i = 0; i < 7; i++) { x.fillStyle = '#14180d'; x.beginPath(); x.roundRect(92, 118 + i * 27, 300, 12, 6); x.fill(); }
+  x.fillStyle = '#eef0dc'; x.textAlign = 'left'; x.font = '800 32px Arial'; x.fillText('AZALEASAN', 92, 60); x.font = '600 19px Arial'; x.fillText('MARINE VHF RADIOTELEPHONE', 92, 92);
+  x.textAlign = 'center'; x.font = '700 18px Arial'; [['VOLUME', 110], ['SQUELCH', 226], ['DIMMER', 342], ['ON · OFF', 458]].forEach(([t, px]) => x.fillText(t, px, 372));
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+  const olive = PT(0x5f7139, 1, 1, { metalness: 0.3, roughness: 0.55 }), nik = M(0xcfd3d2, { metalness: 0.9, roughness: 0.25 }), blk = M(0x1c1e1d, { roughness: 0.5 });
+  g.add(box(W, H, D, olive, 0, H / 2, 0));
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.006, H - 0.006), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.55 })); face.position.set(0, H / 2, D / 2 + 0.004); g.add(face);
+  const at = (px, py) => [px / S - W / 2, H - py / 580 * H];
+  for (const px of [110, 226, 342, 458]) { const [kx, ky] = at(px, 446), k = cyl(0.026, 0.03, blk, kx, ky, D / 2 + 0.02, 18); k.rotation.x = Math.PI / 2; g.add(k); const cap = cyl(0.018, 0.034, nik, kx, ky, D / 2 + 0.022, 18); cap.rotation.x = Math.PI / 2; g.add(cap); g.add(box(0.004, 0.018, 0.004, M(0xf2f2ea), kx, ky + 0.008, D / 2 + 0.04)); }
+  { const [kx, ky] = at(cx, cy), k = cyl(0.03, 0.026, blk, kx, ky, D / 2 + 0.016, 20); k.rotation.x = Math.PI / 2; g.add(k); }
+  for (const s of [-1, 1]) { const hx = s * (W / 2 + 0.028); pipe(g, V(hx, 0.07, D / 2 + 0.01), V(hx, H - 0.07, D / 2 + 0.01), 0.009, nik, 8); for (const yy of [0.07, H - 0.07]) pipe(g, V(hx, yy, D / 2 + 0.01), V(s * (W / 2 - 0.01), yy, D / 2 - 0.02), 0.009, nik, 8); }
+  // üstünde yatan ahize ve spiral kablosu
+  g.add(box(0.2, 0.035, 0.05, blk, -0.12, H + 0.035, 0.02), box(0.05, 0.045, 0.06, blk, -0.2, H + 0.022, 0.02), box(0.05, 0.045, 0.06, blk, -0.04, H + 0.022, 0.02));
+  { const P = []; for (let i = 0; i <= 90; i++) { const u = i / 90; P.push(V(-0.23 - Math.sin(u * Math.PI) * 0.1 + Math.cos(i * 1.4) * 0.009, H + 0.02 - u * 0.27, 0.05 + u * 0.1 + Math.sin(i * 1.4) * 0.009)); } g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), 180, 0.004, 5), blk)); }
+  return g;
+}
+// Ağzına kadar izmarit dolu küllük
+function fullAshtray() {
+  const g = new THREE.Group(), gl = M(0x8f6a3a, { metalness: 0.75, roughness: 0.35, side: THREE.DoubleSide }), r = rnd(77);
+  g.add(new THREE.Mesh(new THREE.LatheGeometry([[0, 0.004], [0.06, 0.004], [0.078, 0.034], [0.084, 0.034], [0.066, 0], [0, 0]].map(([a, b]) => new THREE.Vector2(a, b)), 28), gl));
+  g.add(cyl(0.064, 0.012, M(0x8d8a84, { roughness: 1 }), 0, 0.014, 0, 20));
+  const paper = M(0xeee9dc, { roughness: 0.9 }), filt = M(0xc98d4a, { roughness: 0.9 }), burnt = M(0x2a2624, { roughness: 1 });
+  for (let i = 0; i < 24; i++) { const b = new THREE.Group(), a = r() * 6.283, q = Math.sqrt(r()) * 0.05, L = 0.018 + r() * 0.014; b.position.set(Math.cos(a) * q, 0.022 + (i / 24) * 0.026, Math.sin(a) * q); b.rotation.set((r() - 0.5) * 0.7, r() * 6.283, Math.PI / 2 + (r() - 0.5) * 0.8);
+    b.add(cyl(0.0052, 0.02, filt, 0, 0.01, 0, 8), cyl(0.005, L, paper, 0, 0.02 + L / 2, 0, 8), cyl(0.0053, 0.005, burnt, 0, 0.0225 + L, 0, 8)); g.add(b); }
+  for (const a of [0.6, 2.7]) { const b = new THREE.Group(); b.position.set(Math.cos(a) * 0.066, 0.041, Math.sin(a) * 0.066); b.rotation.set(0, -a, Math.PI / 2 + 0.25); b.add(cyl(0.0052, 0.02, filt, 0, -0.03, 0, 8), cyl(0.005, 0.036, paper, 0, -0.002, 0, 8), cyl(0.0053, 0.007, burnt, 0, 0.019, 0, 8)); g.add(b); }
+  return g;
+}
 function bridge() {
   const BDZ = 0.2;   // kapı: konsolun ve telsiz rafının arkasında, önü açık
-  const W = 6.2, D = 3.2, H = 1.95, R = shell(W, D, H, { floor: 0x5a3a28, wall: 0x9a7556, old: true, seed: 91, ceilColor: 0xb89878, back: false, ceil: true, doorZ: BDZ });   // diğer odalar gibi eski doku, kahverengi tonda
+  const W = 6.2, D = 3.2, H = 1.95, R = shell(W, D, H, { floor: 0x5a3a28, wall: 0x9a7556, old: true, seed: 91, ceilColor: 0xb89878, back: false, ceil: true, doorZ: BDZ, planX: 0.55 });   // diğer odalar gibi eski doku, kahverengi tonda
   const { scene, g } = R; scene.userData.view = { p: V(0, 1.38, -D / 2), ry: 0, at: V(0, 5.3, 9.6) };
   // ön camlardaki yağmur damlaları
   const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
@@ -329,11 +392,10 @@ function bridge() {
   const dialTex = (kind) => { const c2 = document.createElement('canvas'); c2.width = c2.height = 128; const y = c2.getContext('2d');
     y.fillStyle = '#f3efe4'; y.beginPath(); y.arc(64, 64, 60, 0, 7); y.fill(); y.strokeStyle = '#333'; y.lineWidth = 3;
     for (let i = 0; i < 12; i++) { const a2 = i / 12 * Math.PI * 2; y.beginPath(); y.moveTo(64 + Math.cos(a2) * 48, 64 + Math.sin(a2) * 48); y.lineTo(64 + Math.cos(a2) * 56, 64 + Math.sin(a2) * 56); y.stroke(); }
-    if (kind === 'tel') { y.font = '700 11px serif'; y.fillStyle = '#7a1f1a'; y.textAlign = 'center'; ['FULL', 'HALF', 'SLOW', 'STOP', 'SLOW', 'HALF', 'FULL'].forEach((w, i) => { const a2 = Math.PI + (i / 6) * Math.PI; y.fillText(w, 64 + Math.cos(a2) * 36, 64 + Math.sin(a2) * 36 + 4); }); }
-    y.lineWidth = 4; y.beginPath(); y.moveTo(64, 64); y.lineTo(kind === 'tel' ? 64 : 64, kind === 'tel' ? 22 : 24); if (kind === 'clock') { y.moveTo(64, 64); y.lineTo(94, 70); } y.stroke();
+    y.lineWidth = 4; y.beginPath(); y.moveTo(64, 64); y.lineTo(64, 24); if (kind === 'clock') { y.moveTo(64, 64); y.lineTo(94, 70); } y.stroke();
     const tx = new THREE.CanvasTexture(c2); tx.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshStandardMaterial({ map: tx, roughness: 0.4 }); };
   for (const [x, k] of [[-W / 2 + 0.25, 'clock'], [-W / 2 + 0.25, 'baro']]) {
-    const zz = k === 'clock' ? -0.88 : -0.5, face = new THREE.Mesh(new THREE.CircleGeometry(0.15, 24), dialTex(k)); face.position.set(x - 0.2, 1.55, zz); face.rotation.y = Math.PI / 2; g.add(face);
+    const zz = k === 'clock' ? -0.93 : -0.46, face = new THREE.Mesh(new THREE.CircleGeometry(0.15, 24), dialTex(k)); face.position.set(x - 0.2, 1.55, zz); face.rotation.y = Math.PI / 2; g.add(face);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.022, 8, 24), brass); ring.position.copy(face.position); ring.rotation.y = Math.PI / 2; g.add(ring);
   }
   // orta: klasik ahşap dümen (maun jant, 8 kollu, pirinç göbek) ve dümen kaidesi
@@ -349,9 +411,11 @@ function bridge() {
     b2.add(cyl(0.16, 1.0, mah, 0, 0.5, 0, 16), cyl(0.2, 0.06, brass, 0, 1.02, 0, 20), new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), M(0x8fb0c2, { roughness: 0.05, metalness: 0.3 })).translateY(1.05));
     for (const sx of [-1, 1]) b2.add(new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 10), M(0x2c4a7a, { metalness: 0.5, roughness: 0.3 })).translateX(sx * 0.27).translateY(0.98)); }
   for (const tx of [0.9, 1.35]) { const tg = new THREE.Group(); tg.position.set(tx, 0, -0.3); g.add(tg);
-    tg.add(cyl(0.1, 0.95, brass, 0, 0.48, 0, 14), cyl(0.2, 0.12, brass, 0, 1.05, 0, 24).rotateX(Math.PI / 2));
-    const f = new THREE.Mesh(new THREE.CircleGeometry(0.17, 24), dialTex('tel')); f.position.set(0, 1.05, 0.065); tg.add(f);
-    const h = box(0.03, 0.3, 0.03, M(0x8a1f1a), 0.04, 1.2, 0.09); h.rotation.z = 0.5; tg.add(h); }
+    tg.add(cyl(0.075, 0.82, brass, 0, 0.41, 0, 20), cyl(0.13, 0.05, brass, 0, 0.025, 0, 24), cyl(0.215, 0.12, brass, 0, 1.05, 0, 40).rotateX(Math.PI / 2));
+    const f = new THREE.Mesh(new THREE.CircleGeometry(0.2, 40), telegraphMat()); f.position.set(0, 1.05, 0.066); tg.add(f);
+    // kol: göbekten yukarı STOP'un üstünden kasanın dışına uzanır, ucunda tutamak; yazıların üstünü kapatmaz
+    const hub = cyl(0.028, 0.05, brass, 0, 1.05, 0.085, 20); hub.rotation.x = Math.PI / 2; tg.add(hub);
+    tg.add(box(0.012, 0.13, 0.012, brass, 0, 1.115, 0.098), box(0.03, 0.05, 0.03, brass, 0, 1.285, 0.05), box(0.018, 0.012, 0.06, brass, 0, 1.262, 0.075), cyl(0.02, 0.1, M(0x8a1f1a, { roughness: 0.35 }), 0, 1.35, 0.05, 16)); }
   // konsol üstü: CRT radar (gri kasa, yeşil ekran, gölgelik), iskandil, GPS, VHF, sesli haberleşme boruları
   const scr = [];
   const radarBox = new THREE.Group(); radarBox.position.set(2.1, CH + 0.06, CZ + 0.02); g.add(radarBox);
@@ -369,14 +433,14 @@ function bridge() {
     pipe(g, V(vx, 0.1, CZ + 0.26), V(vx, 1.15, CZ + 0.26), 0.03, brass);
     const mouth = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.035, 0.1, 14, 1, true), brass); mouth.position.set(vx, 1.2, CZ + 0.26); g.add(mouth); }
   // sol duvar: VHF telsiz (rafta), eski telefon
-  const radio = box(0.3, 0.26, 0.46, MT(0x3a4148), -W / 2 + 0.2, 1.12, -0.64); g.add(radio);
-  g.add(box(0.32, 0.04, 0.56, mahD, -W / 2 + 0.2, 0.97, -0.64), box(0.06, 0.16, 0.05, blackM, -W / 2 + 0.37, 1.16, -0.45));
-  const radioLed = box(0.02, 0.04, 0.04, new THREE.MeshBasicMaterial({ color: 0x331111 }), -W / 2 + 0.355, 1.2, -0.79); g.add(radioLed);
+  const radio = vhfRadio(); radio.position.set(-W / 2 + 0.19, 0.99, -0.64); radio.rotation.y = Math.PI / 2; g.add(radio);
+  g.add(box(0.34, 0.04, 0.74, mahD, -W / 2 + 0.2, 0.97, -0.64)); for (const dz of [-0.3, 0.3]) g.add(box(0.24, 0.16, 0.03, mahD, -W / 2 + 0.16, 0.87, -0.64 + dz));
+  const radioLed = box(0.012, 0.016, 0.016, new THREE.MeshBasicMaterial({ color: 0x331111 }), -W / 2 + 0.325, 1.06, -0.62); g.add(radioLed);
   g.add(box(0.06, 0.24, 0.14, M(0x1a1a1a), -W / 2 + 0.06, 1.3, 0.9), box(0.08, 0.06, 0.18, M(0x1a1a1a), -W / 2 + 0.1, 1.4, 0.9));
   // onaylanan öneriden: yüksek döner kaptan koltuğu, çekmeceli harita masası (lamba, pergel, cetvel), tavandan gösterge paneli
   { const P = bridgeProposal().group, S = 1 / 1.46;
     const take = (n, x, z, ry) => { const o = P.getObjectByName(n); if (!o) return; o.parent.remove(o); o.position.set(x, o.position.y * S, z); o.scale.setScalar(S); o.rotation.y = ry; g.add(o); return o; };
-    take('chair', -0.55, 0.45, Math.PI + 0.2); take('chart', -W / 2 + 0.75, D / 2 - 0.55, 0); const ov = take('overhead', 0, D / 2, 0); if (ov) { ov.position.set(0, H - 0.32, -D / 2 + 0.6); } }
+    take('chair', -0.55, 0.45, Math.PI + 0.2); const ct = take('chart', -W / 2 + 0.75, D / 2 - 0.55, 0); if (ct) { const as = fullAshtray(); as.position.set(-W / 2 + 0.98, 0.7, D / 2 - 0.44); g.add(as); } const ov = take('overhead', 0, D / 2, 0); if (ov) { ov.position.set(0, H - 0.32, -D / 2 + 0.6); } }
   // zemin: koyu döşeme tahtası, dümen önünde ahşap ızgara
   for (let i = 0; i < 10; i++) g.add(box(0.07, 0.035, 0.7, WD(0x9a6a3a), -0.6 + i * 0.13, 0.02, 0.05));
   // arka sağ: flama dolabı ve dürbün kutusu
@@ -541,7 +605,7 @@ function mess() {
 // Fotoğraftaki gibi: her yer beyaz boyalı, tavana yakın boru demetleri, ortada silindir kapakları sıralı ana makine,
 // etrafında beyaz korkuluklu ızgara yürüme yolu, mavi pompa motorları, gri basınç tankı, floresan lambalar.
 function engine() {
-  const W = 5.4, D = 3.2, H = 2.2, R = shell(W, D, H, { floor: 0x4a2a20, wall: 0xd8d8d0, old: true, seed: 81 });
+  const W = 5.4, D = 3.2, H = 2.2, R = shell(W, D, H, { floor: 0x4a2a20, wall: 0xd8d8d0, old: true, seed: 81, planX: 1.88 });
   const { scene, g } = R;
   const white = PT(0xeef0ee, 2, 1, { roughness: 0.4 }), grey = PT(0x8e9498, 1, 1, { roughness: 0.45, metalness: 0.4 }),
     greyD = PT(0x6c7276, 1, 1, { metalness: 0.45 }), blue = PT(0x1f4f9a, 1, 1, { roughness: 0.35, metalness: 0.4 }),
@@ -642,7 +706,7 @@ function engine() {
 function hold(cargo, no = 1) {
   // Uzun, boş ambar (gemi balastta): paslı yan duvarlar ve postalar, enine kaynak dikişli paslı taban saçı,
   // yer yer su birikintisi ve çamur, üstte turuncu mezarna kenarı, köşede dikey merdiven, yukarıdan gün ışığı.
-  const HDZ = -0.75, W = no === 1 ? 15.0 : 11.6, D = 4.2, H = 3.2, R = shell(W, D, H, { floor: 0x4e3624, wall: 0x5e2a1e, ceil: false, floorTex: 'metal', wallTex: 'paint', dirt: 1.0, doorZ: HDZ });
+  const HDZ = -0.75, W = no === 1 ? 15.0 : 11.6, D = 4.2, H = 3.2, R = shell(W, D, H, { floor: 0x4e3624, wall: 0x5e2a1e, ceil: false, floorTex: 'metal', wallTex: 'paint', dirt: 1.0, doorZ: HDZ, planX: no === 1 ? 6.05 : 4.45 });
   const { scene, g } = R;
   const rustW = grime(PT(0x52261a, 1, 2, { roughness: 0.85 }), 'wall', W, D, 1.0), seam = PT(0x3e2418, 1, 1, { roughness: 0.9 });
   for (let x = -W / 2 + 0.7; x < W / 2 - 0.3; x += 0.75) g.add(box(0.06, H, 0.09, rustW, x, H / 2, -D / 2 + 0.09));
@@ -924,7 +988,7 @@ function crewCabin(id) {
     { const body = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 10), M(0x8a5a2a)); body.position.y = 0.25; body.scale.set(1, 1.2, 0.45); gt.add(body); }   // gitar
     gt.add(box(0.05, 0.55, 0.03, M(0x3a2414), 0, 0.68, 0));
     for (let i = 0; i < 3; i++) { const rl = cyl(0.035, 0.6, M(0xe9e2cf), DX - i * 0.1, DY + 0.04, DZ + 0.1 + i * 0.07, 10); rl.rotation.z = Math.PI / 2; g.add(rl); }
-    photo(0.5, 1.1, -D / 2 + 0.06); poster(1.0, 1.1, 'chart');
+    photo(0.46, 1.1, -D / 2 + 0.06); poster(0.8, 1.1, 'chart');
   }
   // kapı (ön duvar) ve koridora çıkış
   { const dg = new THREE.Group(); dg.position.set(-0.85, 0, D / 2 - 0.045); dg.rotation.y = Math.PI; g.add(dg);

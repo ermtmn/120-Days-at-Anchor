@@ -176,6 +176,12 @@ npm run simulate     # denge testi (Node gerekir)
 
 1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
 
+### 0.40.0 (kıç güverte, mürettebat yolları, köprü)
+- Alt köşk daraltıldı (yarı en 2.3): iki yandan kıça, arkadan karşıya yürünür. Kıç güverte düz (`DECK`).
+- Mürettebat ana güvertede ızgara üzerinde yol bulur (`mainPath`, `crewFree`); kaçınma ve itişme engelin içine sokmaz. Üst merdivenin dibi dolaşılır.
+- İsimler: `nameTag`/`nameTags` (başın üstünde, mesafeyle kaybolur).
+- Köprü: `telegraphMat`, `vhfRadio` (kendi tasarımımız, Azaleasan), `fullAshtray`. Yangın planı kaburga ve eşyadan kaçar (`planX`).
+
 ### 0.39.0 (camlar, kapılar, yürüyüş)
 - Odaların camları gerçek açıklık: `findPortal`/`drawPortal` (scene.js) güverte sahnesini oyuncunun gözünden, yalnız camların ekrandaki alanına çizer; `windowGlass` (interiors.js) duvarı deler. Odanın gemideki yeri `scene.userData.view`.
 - Kapı yeri `doorZ`; kapı ve tabela önünden kaburga/boru/eşya geçmez. Dış kapılar kasalı, menteşeli, lombozlu; köprü kanadındaki korkuluk kapının önünden kalktı.
