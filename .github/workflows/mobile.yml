@@ -39,7 +39,8 @@ jobs:
           X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
           [ -n "$X" ] && sudo xcode-select -s "$X"
           xcodebuild -version
-      - run: npm ci
+      - name: Paketler (bağlantı koparsa yeniden dener)
+        run: for i in 1 2 3 4; do npm ci --fetch-retries 5 --fetch-timeout 60000 && exit 0; echo "npm ci $i. deneme olmadı"; sleep 15; done; exit 1
       - name: Kart motoru testi
         run: node tools/simulate.mjs 300   # oyunlar uzadı; CI süresini kısa tutmak için 300 oyun
       - run: npx cap sync ios
