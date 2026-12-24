@@ -15,10 +15,10 @@ on:
         type: boolean
         default: true
       runner:
-        description: "iOS Mac sunucusu (biri kapasite yüzünden bulunamazsa diğerini seç)"
+        description: "iOS Mac sunucusu"
         type: choice
         default: macos-26-intel
-        options: [macos-26-intel, macos-26, macos-15]
+        options: [macos-26-intel]   # diğer türlerde (ARM) boş sunucu bulunmuyor
 
 concurrency:
   group: mobile-${{ github.ref }}
@@ -45,7 +45,11 @@ jobs:
       - run: npx cap sync ios
       - name: Sürüm
         id: ver
-        run: echo "name=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+        # Tek kaynak oyunun kendi sürümü (www/js/ui.js VERSION); TestFlight aynı numarayı gösterir
+        run: |
+          V=$(sed -n "s/.*const VERSION = '\([0-9.]*\)'.*/\1/p" www/js/ui.js | head -1)
+          [ -n "$V" ] || { echo "VERSION bulunamadı"; exit 1; }
+          echo "name=$V" >> "$GITHUB_OUTPUT"
       - name: Simülatör derlemesi (imzasız)
         run: |
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
