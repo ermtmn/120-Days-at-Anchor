@@ -1,4 +1,4 @@
-// Mürettebat karakterleri: MakeHuman (CC0) gövdeleri + Mixamo hareketleri (oyuna pişirilmiş).
+// Mürettebat karakterleri: portrelerine benzetilmiş MakeHuman (CC0) gövdeleri + Mixamo hareketleri (oyuna pişirilmiş).
 // Varlıklar Catch & Capital'dan alındı (tools/extract_crew.mjs). Hareket kaydı biçimi:
 // her kare, her kemik için "dinlenme pozuna göre dünya dönüşü" (int16 dörtlü, w x y z) ve kalça kayması (mm).
 import * as THREE from 'three';
@@ -6,11 +6,7 @@ import { GLTFLoader } from '../vendor/addons/GLTFLoader.js';
 import { clone as cloneSkinned } from '../vendor/addons/SkeletonUtils.js';
 
 const BASE = 'models/crew/';
-// İş tulumlarının rengi (rol rengi); Yaşar sivil kıyafetli
-const TINT = { riza: '#2f4f7a', hamdi: '#c8642b', levan: '#d9a520', deniz: '#4f7f3a', yasar: null };
-// Saç ve kaş rengi (portrelere göre). Doku gri tonlu iplik deseni; renk onunla çarpılır.
-const HAIR = { riza: '#8b847c', hamdi: '#3b2f27', yasar: '#9a948d', levan: '#1f1a17', deniz: '#33251b' };
-function hairMat(m, hex, k) { const x = m.clone(); x.color = new THREE.Color(hex).multiplyScalar(k); return x; }
+// Yüz, saç, sakal ve kıyafetler portrelere göre modele işlenmiştir (tools/crew/build.py)
 export const CREW_HEIGHT = 1.2; // sahne birimi (gemi ölçeğine göre okunur boy)
 
 let assetsP = null;
@@ -29,19 +25,6 @@ function loadAssets(ids) {
   return assetsP;
 }
 
-// İş tulumunu rol rengine boyayan malzeme (gri dokunun açık kısımlarını korur)
-function workMat(m, hex) {
-  const x = m.clone(); x.color = new THREE.Color(1, 1, 1); x.roughness = 0.6; x.metalness = 0;
-  const tint = new THREE.Color(hex);
-  x.onBeforeCompile = sh => {
-    sh.uniforms.uTint = { value: tint };
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uTint;')
-      .replace('#include <map_fragment>', '#include <map_fragment>\n{ float l = dot(diffuseColor.rgb, vec3(0.299,0.587,0.114)); float sat = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)); float keep = smoothstep(0.42, 0.6, l) * (1.0 - smoothstep(0.06, 0.16, sat)); diffuseColor.rgb = mix(uTint * (0.55 + l * 1.6), diffuseColor.rgb, keep); }');
-  };
-  x.customProgramCacheKey = () => 'work' + hex;
-  return x;
-}
-
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
 const wquat = (o, q) => { o.updateWorldMatrix(true, false); o.matrixWorld.decompose(_p, q, _s); return q; };
 
@@ -54,9 +37,6 @@ function buildPerson(id, src, anim) {
     if (o.isBone) bones[o.name] = o;
     if (o.isMesh) {
       o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true;
-      const mats = Array.isArray(o.material) ? o.material : [o.material];
-      const out = mats.map(m => (m.name === 'work' && TINT[id]) ? workMat(m, TINT[id]) : m.name === 'hair' ? hairMat(m, HAIR[id], 1.45) : m.name === 'brow' ? hairMat(m, HAIR[id], 1.15) : m);
-      o.material = Array.isArray(o.material) ? out : out[0];
     }
   });
   root.updateMatrixWorld(true);

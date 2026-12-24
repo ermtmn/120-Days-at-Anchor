@@ -654,7 +654,7 @@ function mess() {
   const tank = box(0.3, 0.9, 0.3, M(0x9fb7c8, { metalness: 0.4, roughness: 0.5 }), -0.25, 0.45, D / 2 - 0.2); g.add(tank);
   const lvl = box(0.05, 1, 0.02, new THREE.MeshBasicMaterial({ color: 0x4fb3ff }), -0.25, 0, D / 2 - 0.36); g.add(lvl);
   const exitAt = V(-W / 2 + 0.15, 1.2, -0.45);   // koridora çıkış kapısı
-  const SEATS = { riza: V(0.86, 0, -0.23), hamdi: V(1.3, 0, -0.23), levan: V(1.75, 0, -0.23), deniz: V(0.86, 0, 0.71), yasar: V(1.3, 0, 0.71) }, tea = {};
+  const SEATS = { riza: V(0.86, 0, -0.23), hamdi: V(1.3, 0, -0.23), levan: V(1.75, 0, -0.23), deniz: V(0.86, 0, 0.71), yasar: V(1.3, 0, 0.74) }, tea = {};
   for (const [id, p] of Object.entries(SEATS)) { const q = teaGlass(); q.position.set(p.x - 0.13, 0.515, p.z + (p.z > 0 ? -0.31 : 0.31)); q.rotation.y = p.x * 3; q.visible = false; q.userData.noWear = true; g.add(q); tea[id] = q; }   // oturanın önünde çayı
   const tray = fullAshtray(); tray.position.set(1.52, 0.512, 0.3); g.add(tray);
   return {

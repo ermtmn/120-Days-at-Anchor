@@ -3,3 +3,4 @@ ios/App/Pods/
 ios/App/App/public/
 .DS_Store
 *.log
+__pycache__/

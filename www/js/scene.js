@@ -1270,7 +1270,7 @@ export function createScene(canvas) {
       // Güvertede dış ışık, odalarda oda ışığı (roomU): odadaki karakterler eşyalarla aynı aydınlıkta görünür
       const key = on ? m0 : (o.userData.cmatR || (o.userData.cmatR = { m0 }));
       let lm = crewLiteCache.get(key);
-      if (!lm) { lm = liteMat({ color: m0.color, map: m0.map, side: m0.side, transparent: m0.transparent, opacity: m0.opacity }, false, m0, on ? null : roomU); crewLiteCache.set(key, lm); }
+      if (!lm) { lm = liteMat({ color: m0.color, map: m0.map, side: m0.side, transparent: m0.transparent, opacity: m0.opacity, alphaTest: m0.alphaTest }, false, m0, on ? null : roomU); crewLiteCache.set(key, lm); }
       o.material = lm;
     });
   }
@@ -2003,7 +2003,7 @@ export function createScene(canvas) {
         if (clip === 'smoke' || over) smokeStep(g);
       }
       if (u.exiting && clock.elapsedTime - (u.exitT || 0) > 40) { u.exiting = false; u.exitDone = true; if (lastState) setState(lastState); }   // takılırsa
-      if (u.chef) { const on = u.loc === 'mess'; if (u.chef[0].visible !== on) for (const c of u.chef) c.visible = on; }
+      if (u.chef) { const on = u.loc === 'mess'; for (const c of u.chef) c.visible = on && !(c.userData.skirt && u.seated); }
       if (u.person && g.visible) { u.person.setClip(clip, clip === 'walk' ? 1.25 : 1, over); u.person.update(t); }
     }
     for (const g of Object.values(crew)) { const u = g.userData; (u.p0 = u.p0 || new THREE.Vector3()).copy(g.position); }

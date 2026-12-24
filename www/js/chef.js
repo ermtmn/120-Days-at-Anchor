@@ -41,7 +41,7 @@ export function dressChef(person) {
     return lerp(lerp(S[j][i], S[j][(i + 1) % NA], u), lerp(S[j + 1][i], S[j + 1][(i + 1) % NA], u), v); };
   const waist = pel.y + 0.055, hipY = hip.y - 0.02;
   // yüzeyde bir nokta: etek kısmında kumaş bacak arasına girmez, kalça hizasından düz iner
-  const point = (y, a, off) => { let r = rad(y, a); if (y < hipY) { const rh = rad(hipY, a); r = Math.max(r, rh * lerp(1, 1.03, sm(hipY, y0, y))); } return new THREE.Vector3(Math.sin(a) * (r + off), y, cz + Math.cos(a) * (r + off)); };
+  const point = (y, a, off) => { let r = rad(y, a); if (y < hipY) { const rh = rad(hipY, a); r = Math.max(r, rh * lerp(1, 0.74, sm(hipY, hipY - 0.07, y))); } return new THREE.Vector3(Math.sin(a) * (r + off), y, cz + Math.cos(a) * (r + off)); };
   const weights = p => {                              // kemik ağırlıkları: yüksekliğe ve yana göre
     if (p.y >= hipY) { const st = [['pelvis', pel.y], ['spine_01', at(B.spine_01).y], ['spine_02', at(B.spine_02).y], ['spine_03', chest.y]]; if (p.y <= st[0][1]) return [['pelvis', 1]];
       for (let k = 0; k < 3; k++) if (p.y <= st[k + 1][1]) { const t = (p.y - st[k][1]) / Math.max(1e-4, st[k + 1][1] - st[k][1]); return [[st[k][0], 1 - t], [st[k + 1][0], t]]; } return [['spine_03', 1]]; }
@@ -57,9 +57,10 @@ export function dressChef(person) {
     const m = new THREE.SkinnedMesh(g, mat); m.frustumCulled = false; m.position.copy(suit.position); m.quaternion.copy(suit.quaternion); m.scale.copy(suit.scale); suit.parent.add(m); m.updateMatrixWorld(true); m.bind(sk, suit.bindMatrix); parts.push(m); return m; };
   const cloth = new THREE.MeshStandardMaterial({ map: clothTex(), roughness: 0.92, side: THREE.DoubleSide }), white = new THREE.MeshStandardMaterial({ color: 0xe9e5da, roughness: 0.9, side: THREE.DoubleSide });
   // --- önlük: göğüs parçası dar, belden aşağısı yanlara sarar
-  const top = chest.y + (neck.y - chest.y) * 0.42, bot = knee.y + 0.02, half = y => y > waist ? lerp(1.12, 0.62, sm(waist, top, y)) : lerp(1.12, 1.3, sm(waist, hipY, y));
-  { const NU = 22, NV = 30, P = [], UV = [], I = []; for (let v = 0; v <= NV; v++) for (let u = 0; u <= NU; u++) { const y = lerp(top, bot, v / NV), a = lerp(-1, 1, u / NU) * half(y); P.push(point(y, a, 0.011 + (y < hipY ? 0.004 * Math.sin(u * 1.9) * sm(hipY, bot, y) : 0))); UV.push(u / NU, 1 - v / NV); }
-    for (let v = 0; v < NV; v++) for (let u = 0; u < NU; u++) { const a = v * (NU + 1) + u; I.push(a, a + NU + 1, a + 1, a + 1, a + NU + 1, a + NU + 2); } skinned(P, UV, I, cloth); }
+  const top = chest.y + (neck.y - chest.y) * 0.58, bot = knee.y + 0.02, half = y => y > waist ? lerp(1.12, 0.62, sm(waist, top, y)) : lerp(1.12, 1.3, sm(waist, hipY, y));
+  { const NU = 22, NV = 30, P = [], UV = [], I = [], K = []; for (let v = 0; v <= NV; v++) for (let u = 0; u <= NU; u++) { const y = lerp(top, bot, v / NV), a = lerp(-1, 1, u / NU) * half(y); P.push(point(y, a, 0.011 + (y < hipY ? 0.004 * Math.sin(u * 1.9) * sm(hipY, bot, y) : 0))); UV.push(u / NU, 1 - v / NV); }
+    for (let v = 0; v < NV; v++) for (let u = 0; u < NU; u++) { const a = v * (NU + 1) + u; (lerp(top, bot, v / NV) > hipY + 0.035 ? I : K).push(a, a + NU + 1, a + 1, a + 1, a + NU + 1, a + NU + 2); }
+    skinned(P, UV, I, cloth); skinned(P, UV, K, cloth).userData.skirt = true; }   // etek ayrı parça: masada otururken gizlenir, tablaya girmez
   // bel bağı (gövdeyi çepeçevre) ve arkada fiyonk
   { const N = 40, P = [], UV = [], I = []; for (let u = 0; u <= N; u++) for (let v = 0; v < 2; v++) { P.push(point(waist + (v ? 0.011 : -0.011), u / N * 2 * Math.PI, 0.016)); UV.push(u / N, v); }
     for (let u = 0; u < N; u++) { const a = u * 2; I.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } skinned(P, UV, I, white); }
@@ -72,7 +73,7 @@ export function dressChef(person) {
       const out = new THREE.Vector3(p.x, 0, p.z - neck.z).normalize().multiplyScalar(0.004); P.push(p.clone().add(out).add(new THREE.Vector3(0, 0.007, 0)), p.clone().add(out).add(new THREE.Vector3(0, -0.007, 0))); UV.push(t, 0, t, 1); if (u) { const a = u * 2; I.push(a - 2, a - 1, a, a, a - 1, a + 1); } }
     skinned(P, UV, I, white, () => [['spine_03', 1]]); }
   // --- şapka: başa oturan bant + pileli, hafif yana yatık yumuşak tepe
-  { const rx = Math.max(0.06, head.x) + 0.004, rz = Math.max(0.07, (head.z1 - head.z0) / 2) + 0.004, hc = (head.z0 + head.z1) / 2, N = 96, prof = [[1, 0], [1.02, 0.045], [1.05, 0.05], [1.2, 0.068], [1.3, 0.09], [1.3, 0.11], [1.18, 0.128], [0.9, 0.138], [0.45, 0.136], [0, 0.132]], P = [], UV = [], I = [], C = [];
+  { const rx = Math.max(0.06, head.x) + 0.004, rz = Math.max(0.07, (head.z1 - head.z0) / 2) + 0.004, hc = (head.z0 + head.z1) / 2, N = 96, prof = [[1, 0], [1.01, 0.036], [1.04, 0.04], [1.14, 0.054], [1.21, 0.07], [1.21, 0.084], [1.1, 0.098], [0.84, 0.105], [0.42, 0.104], [0, 0.101]], P = [], UV = [], I = [], C = [];
     prof.forEach(([k, y], j) => { for (let i = 0; i <= N; i++) { const a = i / N * 2 * Math.PI, pl = j > 1 && j < 9 ? Math.cos(a * 24) : 0, kk = k * (1 + 0.028 * pl), lean = sm(0.045, 0.13, y); P.push(Math.sin(a) * rx * kk + 0.012 * lean, ring - 0.004 + y + 0.008 * Math.sin(a + 0.6) * lean, hc + Math.cos(a) * rz * kk - 0.008 * lean); const sh = j < 2 ? 0.9 : 0.93 + 0.07 * pl; C.push(sh, sh, sh * 0.975); UV.push(i / N, y); } });
     for (let j = 0; j < prof.length - 1; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i; I.push(a, a + 1, a + N + 1, a + 1, a + N + 2, a + N + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(I); g.computeVertexNormals();

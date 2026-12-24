@@ -8,14 +8,11 @@ if (!src) { console.error('catch-and-capital klasörünü verin'); process.exit(
 const ctx = { window: {} };
 vm.runInNewContext(fs.readFileSync(path.join(src, 'src/data/charsmh.js'), 'utf8'), ctx);
 vm.runInNewContext(fs.readFileSync(path.join(src, 'src/data/anims.js'), 'utf8'), ctx);
-// Rıza yaşlı başmakinist, Hamdi iri lostromo, Yaşar orta yaş aşçı, Levan genç gemici, Deniz genç stajyer
-const BODIES = { riza: 'm5_work', hamdi: 'm4_work', yasar: 'm3_casual', levan: 'm2_work', deniz: 'm1_work' };
-const out = 'www/models/crew';
-for (const [who, id] of Object.entries(BODIES)) {
-  const buf = Buffer.from(ctx.window.CC_MH[id], 'base64');
-  fs.writeFileSync(path.join(out, `${who}.glb`), buf);
-  console.log(who, id, (buf.length / 1024).toFixed(0) + ' KB');
-}
+// Ham gövdeler geçici klasöre çıkar; tools/crew/build.py bunları portrelere benzetip www/models/crew içine koyar
+const BODIES = ['m3_casual', 'm4_casual'];
+const raw = '/tmp/ch/all', out = 'www/models/crew'; fs.mkdirSync(raw, { recursive: true });
+for (const id of BODIES) fs.writeFileSync(path.join(raw, `${id}.glb`), Buffer.from(ctx.window.CC_MH[id], 'base64'));
+console.log('sonra: python3 tools/crew/build.py /tmp/ch/all && cp /tmp/ch/out/*.glb www/models/crew/');
 const CLIPS = ['stand', 'stand2', 'walk', 'talk', 'wave', 'haul', 'netcheck', 'fishidle', 'point', 'smoke', 'lookout', 'happy', 'lie', 'sit2', 'tea'];
 const A = ctx.window.CC_ANIM, anim = { bones: A.bones, clips: {} };
 for (const k of CLIPS) if (A.clips[k]) anim.clips[k] = A.clips[k];

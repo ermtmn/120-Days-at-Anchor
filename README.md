@@ -176,6 +176,9 @@ npm run simulate     # denge testi (Node gerekir)
 
 1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
 
+### 0.42.0 (mürettebat portrelerine benziyor)
+- `tools/crew/build.py`: beş karakterin yüzü portrelerdeki ölçü noktalarına (`faces.py`) göre biçimlenir, portre dokusu yüze işlenir; Rıza'nın kır sakalı, Hamdi'nin bıyığı, Levan'ın sakalı ve beresi, Deniz'in apoletleri, kıyafetler ve beden yapıları kişiye özeldir. Kaynak: Catch & Capital'daki MakeHuman (CC0) gövdeleri. Portre değişirse noktalar yenilenip betik yeniden çalıştırılır.
+
 ### 0.41.0 (gözcüler, köprü cihazları, gece olaylarının saati)
 - `tools/gozcu`: oyunun söylediği ile gösterdiğini karşılaştıran denetimler (metin, gece kartları, eşya, davranış, göz turu).
 - Gece olayının saati, yeri ve kişileri `www/js/nights.js` tablosunda; üstteki saat ve duvar saatleri buna uyar, sahne olayın yerinde açılır. Gece havası olaydan önce belirlenir. Gündüz kartlarında akşam/kahvaltı gibi saate bağlı anlatımlar düzeltildi; jeneratör, su ve çay kartları yalnız durum uyunca gelir, uymaz olunca kalkar.
