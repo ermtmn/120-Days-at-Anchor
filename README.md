@@ -176,6 +176,9 @@ npm run simulate     # denge testi (Node gerekir)
 
 1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
 
+### 0.42.1 (yeni simge)
+- Uygulama simgesi: geminin son hâli, yazısız (`tools/logo`: çekim ve renk betikleri).
+
 ### 0.42.0 (mürettebat portrelerine benziyor)
 - `tools/crew/build.py`: beş karakterin yüzü portrelerdeki ölçü noktalarına (`faces.py`) göre biçimlenir, portre dokusu yüze işlenir; Rıza'nın kır sakalı, Hamdi'nin bıyığı, Levan'ın sakalı ve beresi, Deniz'in apoletleri, kıyafetler ve beden yapıları kişiye özeldir. Kaynak: Catch & Capital'daki MakeHuman (CC0) gövdeleri. Portre değişirse noktalar yenilenip betik yeniden çalıştırılır.
 

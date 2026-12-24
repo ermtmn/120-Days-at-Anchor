@@ -1,0 +1,6 @@
+<body><script>const N=1024;const L=s=>new Promise(r=>{const i=new Image;i.onload=()=>r(i);i.src=s});
+(async()=>{window.R_={};for(const n of['A','A2']){const im=await L(n+'.png?'+Math.random()),c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d',{alpha:false});const g=(a,b,st)=>{const q=x.createLinearGradient(...a,...b);st.forEach(([o,k])=>q.addColorStop(o,k));return q};
+x.filter='contrast(1.12) saturate(1.38) brightness(1.02)';x.drawImage(im,0,0);x.filter='none';
+x.globalCompositeOperation='multiply';x.fillStyle=g([0,0],[0,440],[[0,'#6fb0e6'],[1,'#ffffff']]);x.fillRect(0,0,N,440);
+x.fillStyle=g([0,640],[0,N],[[0,'#fff'],[1,'#5b86a6']]);x.fillRect(0,640,N,N);
+x.globalCompositeOperation='soft-light';x.fillStyle=g([0,0],[N,N],[[0,'rgba(255,225,160,.45)'],[1,'rgba(0,50,100,.35)']]);x.fillRect(0,0,N,N);R_[n]=c.toDataURL('image/png')}window.ok=1})()</script>
