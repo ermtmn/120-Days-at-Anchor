@@ -3,10 +3,10 @@
 import asyncio, sys
 from collections import Counter
 from playwright.async_api import async_playwright
-SN = int(sys.argv[1]) if len(sys.argv) > 1 else 35
+SN = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 35
 START = """l=>{const s=__dbg.scene,S=__dbg.S;S.phase='day';S.clock=660;S.events=[];S.jobs=[];S.gen='on';s.setLocation(l);const W=s._walk.crew,L=s._loc[l];let i=0;for(const g of Object.values(W)){const u=g.userData,p=l==='deck'?null:L.walk[i++%L.walk.length];u.exiting=u.exitDone=false;u.wander=p?{loc:l,pos:p.clone(),face:0}:null;u.nextWander=1e9}s.setState(S);window.__lw=l}"""
-MOVE = """()=>{const s=__dbg.scene,l=window.__lw,W=s._walk.crew,L=s._loc[l];if(l==='deck'){for(const g of Object.values(W)){if(Math.random()<.35)g.userData.nextWander=0}return}for(const g of Object.values(W))if(Math.random()<.4){const p=s._roomNav(L)?.near(L.walk[Math.random()*L.walk.length|0].clone())||L.walk[0];g.userData.wander={loc:l,pos:p,face:Math.random()*6}}s.setState(__dbg.S)}"""
-LOOK = """()=>{const s=__dbg.scene,l=window.__lw,W=Object.entries(s._walk.crew),L=s._loc[l],o=[],N=l==='deck'||L.floors?null:s._roomNav(L);for(const [id,g] of W){const u=g.userData;if(!g.visible||u.loc!==l)continue;const p=g.position,d=Math.hypot(u.target.x-p.x,u.target.z-p.z);
+MOVE = """()=>{const s=__dbg.scene,l=window.__lw,W=s._walk.crew,L=s._loc[l];if(l==='deck'){for(const g of Object.values(W)){if(Math.random()<.35)g.userData.nextWander=0}return}for(const g of Object.values(W))if(Math.random()<.4){const p=s._crewNav(L)?.near(L.walk[Math.random()*L.walk.length|0].clone())||L.walk[0];g.userData.wander={loc:l,pos:p,face:Math.random()*6}}s.setState(__dbg.S)}"""
+LOOK = """()=>{const s=__dbg.scene,l=window.__lw,W=Object.entries(s._walk.crew),L=s._loc[l],o=[],N=l==='deck'||L.floors?null:s._crewNav(L);for(const [id,g] of W){const u=g.userData;if(!g.visible||u.loc!==l)continue;const p=g.position,d=Math.hypot(u.target.x-p.x,u.target.z-p.z);
  if(N&&u.mode!=='sit'&&!N.ok(p.x,p.z)){const n=N.near(p),e=Math.hypot(n.x-p.x,n.z-p.z);if(e>.1)o.push('eşyanın içinde|'+id+'|'+p.x.toFixed(1)+','+p.z.toFixed(1))}
  if(l==='deck'&&Math.abs(p.y-s._walk.DECK)<.03&&!s._walk.crewFree(p.x,p.z))o.push('engelin içinde|'+id+'|'+p.x.toFixed(1)+','+p.z.toFixed(1));
  if(l==='mess'&&u.mode==='idle'&&d<.05&&!u.job)o.push('salonda ayakta bekliyor|'+id+'|');
@@ -26,4 +26,4 @@ async def main():
             bad = [(k, n) for k, n in C.most_common() if n >= 3]; print(l, 'bulgu yok' if not bad else '', flush=True)
             for k, n in bad[:12]: print('  BULGU', k, n, flush=True)
         print(errs[:4]); await b.close()
-asyncio.run(main())
+if __name__ == "__main__": asyncio.run(main())

@@ -40,7 +40,7 @@ CANLI = """()=>{const {V,W,CM,verts,inTable}=__tm,s=__dbg.scene,S=__dbg.S,o=[];i
  for(const [id,g] of Object.entries(W)){const u=g.userData;if(!g.visible||u.loc!==s.location||!u.person||u.path.length)continue;
   if(u.loc==='mess'&&u.seated&&!u.act)o.push('masada boş oturuyor|'+id);if(u.loc==='mess'&&u.mode==='idle'&&!u.job&&!S.nightCard&&Math.hypot(g.position.x-u.target.x,g.position.z-u.target.z)<.05)o.push('salonda ayakta bekliyor|'+id);
   if(u.act){if(u.act.miss>.006)o.push('kol yetişmiyor|'+id+'|'+u.act.ph);if(__cn%5===0){const t=inTable(verts(u.person,/base|suit|kil|kapuson/i));if(t[1]>.9&&t[0]>2)o.push('beden masanın içinde|'+id+'|'+t[1]+' cm '+Object.keys(t[2]))}}
-  const N=u.loc!=='deck'&&!s._loc[u.loc].floors&&u.mode==='idle'?s._roomNav(s._loc[u.loc]):null;if(N&&!N.ok(g.position.x,g.position.z)){const n=N.near(g.position);if(Math.hypot(n.x-g.position.x,n.z-g.position.z)>.1)o.push('eşyanın içinde|'+id+'|'+u.loc)}
+  const N=u.loc!=='deck'&&!s._loc[u.loc].floors&&u.mode==='idle'?s._crewNav(s._loc[u.loc]):null;if(N&&!N.ok(g.position.x,g.position.z)){const n=N.near(g.position);if(Math.hypot(n.x-g.position.x,n.z-g.position.z)>.1)o.push('eşyanın içinde|'+id+'|'+u.loc)}
   if(S.crew[id]&&!S.crew[id].onboard)o.push('gemiden ayrılan sahnede|'+id)}
  if(s.location==='mess')for(const id in s._loc.mess.tea){const q=s._loc.mess.tea[id];if(q.visible&&!(W[id].visible&&W[id].userData.loc==='mess'))o.push('sahipsiz bardak|'+id)}
  return o}"""

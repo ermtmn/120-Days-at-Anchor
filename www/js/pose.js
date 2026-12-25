@@ -52,7 +52,7 @@ export function makePoser(root, bones, rest) {
   const G = { y: 0, p: 0, k: 0 }, lim = (v, m) => Math.max(-m, Math.min(m, v)), eu = new THREE.Euler();
   function gaze(tgt, dt, w = 1) {                                   // hedef: dünya noktası; baş en çok 80° döner (göğüs, boyun ve baş paylaşır)
     begin(); let y = G.y, p = G.p, on = 0; const hd = bones.Head;
-    if (tgt) { const e = eye0.clone().applyMatrix4(mi.clone().multiply(hd.matrixWorld).multiply(new THREE.Matrix4().makeRotationFromQuaternion(rest.Head.clone().invert()))), H = at('Head'); e.copy(H); e.y += 0.03; const d = tgt.clone().applyMatrix4(mi).sub(e); y = lim(Math.atan2(d.x, d.z), 1.4); p = lim(-Math.atan2(d.y, Math.hypot(d.x, d.z)), 0.55); on = w; }
+    if (tgt) { const e = eye0.clone().applyMatrix4(mi.clone().multiply(hd.matrixWorld).multiply(new THREE.Matrix4().makeRotationFromQuaternion(rest.Head.clone().invert()))), H = at('Head'); e.copy(H); e.y += 0.03; const d = tgt.clone().applyMatrix4(mi).sub(e); y = lim(Math.atan2(d.x, d.z), 1.4); p = Math.min(0.82, Math.max(-0.55, -Math.atan2(d.y, Math.hypot(d.x, d.z)))); on = w; }
     const a = 1 - Math.exp(-dt * 5); G.y += (y - G.y) * a; G.p += (p - G.p) * a; G.k += (on - G.k) * a;
     if (G.k < 0.01) return;
     const look = Q().setFromEuler(eu.set(G.p, G.y, 0, 'YXZ')), part = m => Q().setFromEuler(eu.set(G.p * m, G.y * m, 0, 'YXZ'));

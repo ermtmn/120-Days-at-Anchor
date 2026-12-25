@@ -222,7 +222,7 @@ export const STR = {
       paint: ['Pas sök, boya', 'Hamdi küpeştenin pasını kazır, boyar. Gemi bakımı artar, Hamdi oyalanır. Günde bir kez.'],
       cook: ['Yemek pişir', 'Yaşar elindekiyle sıcak bir yemek çıkarır. O akşam kumanya daha uzun gider; moral ve sağlık biraz artar. Günde bir kez.'],
       bread: ['Ekmek yap', 'Yaşar un ile ekmek pişirir; gemi taze ekmek kokar. Moral artar. Günde bir kez.'],
-      net: ['Olta ve ağ tamiri', 'Levan kopan misinaları, ağ gözlerini onarır. Sonraki balık avı daha bereketli olur. Günde bir kez.'],
+      net: ['Olta tamiri', 'Levan sandığa oturup oltayı onarır: kopan misinayı değiştirir, halkaları yeniden sarar. Sonraki balık avı daha bereketli olur. Günde bir kez.'],
       radio: ['Telsiz nöbeti', 'Deniz telsizi dinler, acenteyi ve limanı arar. Bazen iyi bir haber, bazen bir yardım çıkar. Günde bir kez.'],
       watch: ['Köprüüstü vardiyası', 'Deniz demir yerini, zinciri ve havayı izler. Gemi güvende kalır. Günde bir kez.']
     },
@@ -457,7 +457,7 @@ export const STR = {
       paint: ['Chip rust, paint', 'Hamdi chips the rust off the rail and paints it. Upkeep improves and Hamdi stays busy. Once a day.'],
       cook: ['Cook a meal', 'Yaşar makes a hot meal from whatever is left. That evening the food goes further; morale and health rise a little. Once a day.'],
       bread: ['Bake bread', 'Yaşar bakes bread from flour; the ship smells of fresh bread. Morale rises. Once a day.'],
-      net: ['Mend lines and net', 'Levan repairs broken lines and net meshes. The next fishing trip brings more. Once a day.'],
+      net: ['Repair the fishing rod', 'Levan sits on a crate and mends the rod: he replaces the snapped line and re-wraps the guides. The next fishing trip brings more. Once a day.'],
       radio: ['Radio watch', 'Deniz listens on the radio and calls the agent and the port. Sometimes good news, sometimes help. Once a day.'],
       watch: ['Bridge watch', 'Deniz keeps an eye on the anchorage, the chain and the weather. The ship stays safe. Once a day.']
     },

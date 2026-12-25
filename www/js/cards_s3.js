@@ -29,9 +29,9 @@ export const CARDS_S3 = [
     ['Sen de katıl', 'Join in', { m: 8, t: { all: 2 }, r: { 'deniz|hamdi': 5, 'deniz|levan': 4 } }],
     ['"Kar suyunu toplayın"', '"Collect the snowmelt"', { w: 5, m: 3 }]),
   K('s3_lastfish', 'levan', S3, [
-    'Levan son oltasını da kaybetti; misina koptu. "Kaptan, yedek yok. Halattan ağ örebilirim, bir hafta sürer."',
-    'Levan has lost his last hook; the line snapped. "Captain, there are no spares. I can weave a net from rope; it\'ll take a week."'],
-    ['Ağı ör', 'Weave the net', { hp: { levan: -2 }, f: 4, fKind: 'fish', mo: { levan: 3 } }],
+    'Levan son oltasını da kaybetti; misina koptu. "Kaptan, yedek yok. Halat liflerinden misina bükebilirim, bir hafta sürer."',
+    'Levan has lost his last hook; the line snapped. "Captain, there are no spares. I can twist a new line from rope fibre; it\'ll take a week."'],
+    ['Misinayı bük', 'Twist the line', { hp: { levan: -2 }, f: 4, fKind: 'fish', mo: { levan: 3 } }],
     ['Balıkçılardan olta iste', 'Ask the fishermen for hooks', { c: -3, f: 2, fKind: 'fish' }]),
   K('s3_goodbye', 'riza', S3, [
     'Rıza, makine dairesinin kapısına herkesin adını kazımış. "Biz buradaydık, unutulmasın."',

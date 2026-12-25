@@ -176,6 +176,14 @@ npm run simulate     # denge testi (Node gerekir)
 
 1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
 
+### 0.44.0
+- İşler (`www/js/work.js`): her işin aleti elde, kollar alete göre; kartta yazan neyse o yapılır. Yeni iş eklenince `work.js` ve `tools/gozcu/gorev.py` tablosu birlikte güncellenir. "Olta ve ağ tamiri" → "Olta tamiri".
+- Makine dairesine tatlı su yapıcı eklendi; tezgâh gerçek boyuna indi. İş başlatınca görüş işin yapıldığı yere döner.
+- Güverte: mezarna daraldı, yan geçitler genişledi; iki ambar arasındaki havada duran kutu, güverteye oturan vinç köşkü oldu (`DECK_BLOCK`).
+- Mürettebat: eşyadan ve küpeşteden kol payı bırakır (`crewNav`), birbirine değmez (`separate`), dar yerde yol verir (`yieldStep`). Odadan çıkarken oyuncu ayrılırsa kapıda donup kalmaz.
+- İş işaretleri isim etiketlerini kapatmaz (`tagRects`).
+- Gözcüler: `gorev.py`, `govde.py`, `kalabalik.py`, `karsilasma.py`; oynayan sanal oyuncu başlattığı işin yanına gidip bakar.
+
 ### 0.43.0
 - Masada oturuş (`www/js/table.js`, `pose.js`): eller hesapla yerleşir; çay bardağı gerçekten tutulur, dudağa gelir, tabağına bırakılır. Eller tablanın üstünde kalır. Yaşar bir eliyle sigara, öbürüyle çay içer.
 - Olta iki elle kavranır; ayakta içilen sigara dudağa gelir.

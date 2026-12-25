@@ -9,6 +9,9 @@ Düğmeye basan oyuncu (`tools/player`) çökme, taşma ve dengeyi bulur; bunlar
 | `esya.py` | Havada duran, iç içe geçen, çift olan eşya; eşyadan geçen oda yolları |
 | `davranis.py 40` | Mürettebat: eşyanın içinde, salonda ayakta, yerinde yürüyen, iç içe |
 | `temas.py` | El tuttuğu şeye değiyor mu (bardak, sigara, olta; santimetreyle), beden masaya giriyor mu, bardak dudağa geliyor mu, herkes konuşana bakıyor mu. Oynayan sanal oyuncu da 120 gün boyunca aynı denetimi yapar (`GÖZCÜ` satırları) |
+| `gorev.py CIKTI` | Kartta yazan işle karakterin yaptığı aynı mı: her işi arayüzden başlatır; alet elde mi, el değiyor mu, hareket ediyor mu, bakış işte mi. **Kareleri gözle incele** |
+| `govde.py 60` | Gövde gerçek yüzeylerin içine giriyor mu. Oyunun yürüme haritasına sormaz (harita yanlışsa `davranis.py` göremez, bu görür) |
+| `kalabalik.py 60` | Beş kişi dar yerde yürürken HER KAREDE en yakın iki kişinin arası |
 | `tur.py CIKTI --durum gece` | Her köşeden göz hizası kareler. **Kareler tek tek gözle incelenir**, yalnız çalıştırmak yetmez |
 | `titreme.py`, `kapali_levha.py`, `erisim.py`, `guverte_yolu.py`, `canli_izleme.py` | Yanıp sönen yüzey, kapanan levha, ulaşılamayan yer, güverte yolları |
 

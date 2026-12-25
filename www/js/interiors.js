@@ -322,8 +322,8 @@ function vhfRadio() {
   { const [kx, ky] = at(cx, cy), k = cyl(0.03, 0.026, blk, kx, ky, D / 2 + 0.016, 20); k.rotation.x = Math.PI / 2; g.add(k); }
   for (const s of [-1, 1]) { const hx = s * (W / 2 + 0.028); pipe(g, V(hx, 0.07, D / 2 + 0.01), V(hx, H - 0.07, D / 2 + 0.01), 0.009, nik, 8); for (const yy of [0.07, H - 0.07]) pipe(g, V(hx, yy, D / 2 + 0.01), V(s * (W / 2 - 0.01), yy, D / 2 - 0.02), 0.009, nik, 8); }
   // üstünde yatan ahize ve spiral kablosu
-  g.add(box(0.2, 0.035, 0.05, blk, -0.12, H + 0.035, 0.02), box(0.05, 0.045, 0.06, blk, -0.2, H + 0.022, 0.02), box(0.05, 0.045, 0.06, blk, -0.04, H + 0.022, 0.02));
-  { const P = []; for (let i = 0; i <= 90; i++) { const u = i / 90; P.push(V(-0.23 - Math.sin(u * Math.PI) * 0.1 + Math.cos(i * 1.4) * 0.009, H + 0.02 - u * 0.27, 0.05 + u * 0.1 + Math.sin(i * 1.4) * 0.009)); } g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), 180, 0.004, 5), blk)); }
+  const hs = new THREE.Group(); hs.name = 'ahize'; hs.userData.noWear = true; g.add(hs); hs.add(box(0.2, 0.035, 0.05, blk, -0.12, H + 0.035, 0.02), box(0.05, 0.045, 0.06, blk, -0.2, H + 0.022, 0.02), box(0.05, 0.045, 0.06, blk, -0.04, H + 0.022, 0.02));
+  { const P = []; for (let i = 0; i <= 90; i++) { const u = i / 90; P.push(V(-0.23 - Math.sin(u * Math.PI) * 0.1 + Math.cos(i * 1.4) * 0.009, H + 0.02 - u * 0.27, 0.05 + u * 0.1 + Math.sin(i * 1.4) * 0.009)); } hs.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), 180, 0.004, 5), blk)); }
   return g;
 }
 // Ağzına kadar izmarit dolu küllük
@@ -534,12 +534,12 @@ function bridge() {
   return {
     exit: { floor: 2, at: exitAt }, scene, cam: rig(V(0, 0.8, 0), 6.4, 0.62, 0.28, 6.2),
     walk: [V(-2.2, 0, 0.2), V(0.9, 0, 0.6), V(2.0, 0, 0.1), V(-1.7, 0, 0.0), V(0.4, 0, 1.0)], fitH: H, fitD: D,
-    spots: { radio: V(-W / 2 + 0.3, 1.45, -0.64), wheel: V(0, 1.5, -0.2) },
-    work: { radio: V(-W / 2 + 0.75, 0, -0.6), watch: V(0, 0.04, 0.42) }, workFace: { radio: -Math.PI / 2, watch: Math.PI },
+    spots: { radio: V(-W / 2 + 0.5, 1.7, -0.62), wheel: V(1.5, 1.7, -0.72) },
+    work: { radio: V(-W / 2 + 0.58, 0, -0.62), watch: V(1.5, 0, -0.72) }, workFace: { radio: -Math.PI / 2, watch: Math.PI }, workEye: { watch: V(2.35, 0, 0.6) },
     idle: { deniz: V(0, 0.04, 0.42), riza: V(1.0, 0, 0.6), hamdi: V(1.8, 0, 0.5), levan: V(-1.7, 0, 0.1), yasar: V(0.4, 0, 1.0) },
     face: { deniz: Math.PI },
     update(t, s, k) {
-      R.lights(k, t);
+      R.lights(k, t); const hs = this.hs || (this.hs = scene.getObjectByName('ahize')); if (hs && s) hs.visible = !s.jobs.some(j => j.id === 'radio');   // nöbette ahize Deniz'in elinde
       if (s) {
         const wx = s.weather || 'clear', mood = s.phase === 'night' ? 'night' : s.phase === 'evening' ? 'dusk' : 'day', key = wx + mood;
         if (key !== viewKey || (wx === 'rain' && t - lastDraw > 0.12)) { viewKey = key; lastDraw = t; drawView(wx, mood, t); }
@@ -657,7 +657,7 @@ function mess() {
   const exitAt = V(-W / 2 + 0.15, 1.2, -0.45);   // koridora çıkış kapısı
   const SEATS = { riza: V(0.86, 0, -0.23), hamdi: V(1.3, 0, -0.23), levan: V(1.75, 0, -0.23), deniz: V(0.86, 0, 0.71), yasar: V(1.3, 0, 0.74) }, tea = {};
   for (const [id, p] of Object.entries(SEATS)) { const q = teaGlass(); const S = p.z > 0 ? -1 : 1, L = id === 'yasar'; q.position.set(p.x + (L ? 1 : -1) * S * 0.095, 0.514, p.z + S * (L ? 0.335 : 0.315)); q.rotation.y = p.x * 3; q.visible = false; q.userData.noWear = true; g.add(q); tea[id] = q; }   // oturanın önünde çayı
-  const tray = fullAshtray(); tray.position.set(1.52, 0.512, 0.3); g.add(tray);
+  const tray = fullAshtray(); tray.position.set(1.57, 0.512, 0.27); g.add(tray);
   return {
     tea, setTea(f) { for (const id in tea) tea[id].visible = !!f(id); },
     exit: { floor: 1, at: exitAt }, scene, cam: rig(V(0, 0.75, 0), 6.2, 0.62, 0.28, 5.0), eye0: V(0.35, 1.28, 1.22),   // bölmenin ucunda: hem kuzine hem salon görünür
@@ -670,8 +670,8 @@ function mess() {
       if (inM(b)) { if (!inM(a)) pts.push(gate, V(0.42, 0, 0.9)); if (!inM(a) || lane(a) !== lane(b)) pts.push(V(0.42, 0, lane(b))); pts.push(V(b.x, 0, lane(b))); }
       return pts;
     },
-    spots: { stove: V(-2.02, 1.05, -1.0), table: V(1.3, 1.0, 0.24) },
-    work: { cook: V(-2.0, 0, -0.55), bread: V(-1.05, 0, -0.6) }, workFace: { cook: Math.PI, bread: Math.PI },
+    spots: { stove: V(-1.9, 1.6, -0.72), table: V(1.3, 1.0, 0.24), counter: V(-1.08, 1.6, -0.75) },
+    work: { cook: V(-1.9, 0, -0.7), bread: V(-1.08, 0, -0.75) }, workFace: { cook: Math.PI, bread: Math.PI },
     idle: { yasar: V(-1.4, 0, -0.25) },
     seats: SEATS,
     face: { yasar: Math.PI },
@@ -724,6 +724,13 @@ function engine() {
     pm.add(box(0.5, 0.1, 0.32, greyD, 0, 0.05, 0)); const pmot = cyl(0.12, 0.36, blue, 0, 0.42, 0, 16); pm.add(pmot); pm.add(box(0.22, 0.16, 0.22, grey, 0, 0.18, 0));
     const vw = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.012, 6, 16), red); vw.position.set(0.18, 0.5, 0.12); pm.add(vw);
   }
+  // tatlı su yapıcı: buharlaştırıcı gövde, kaide, gözetleme camı, gösterge, çıkış borusu ve levhası (vana, iş sırasında Rıza'nın elinde: work.js)
+  { const e = new THREE.Group(); e.position.set(1.5, 0, 1.33); g.add(e); e.name = 'evaporator'; const bd = PT(0xcfd6d3, 1, 2, { roughness: 0.4, metalness: 0.35 });
+    e.add(box(0.4, 0.1, 0.38, greyD, 0, 0.05, 0), cyl(0.17, 0.86, bd, 0, 0.53, 0, 28)); const dm = new THREE.Mesh(new THREE.SphereGeometry(0.17, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), bd); dm.scale.y = 0.6; dm.position.y = 0.96; e.add(dm);
+    for (const y of [0.16, 0.9]) e.add(cyl(0.185, 0.022, greyD, 0, y, 0, 28)); e.add(cyl(0.03, 0.09, greyD, 0, 0.74, -0.19, 16).rotateX(Math.PI / 2), box(0.022, 0.26, 0.014, M(0x4fb3ff, { emissive: 0x12344a }), 0.09, 0.5, -0.15));
+    const lc = document.createElement('canvas'); lc.width = 512; lc.height = 128; const lx = lc.getContext('2d'); lx.fillStyle = '#1f5f8f'; lx.fillRect(0, 0, 512, 128); lx.strokeStyle = '#fff'; lx.lineWidth = 6; lx.strokeRect(8, 8, 496, 112); lx.fillStyle = '#fff'; lx.textAlign = 'center'; lx.font = '700 50px Arial'; lx.fillText('TATLI SU YAPICI', 256, 60); lx.font = '600 34px Arial'; lx.fillText('FRESH WATER GENERATOR', 256, 102);
+    const lt = new THREE.CanvasTexture(lc); lt.colorSpace = THREE.SRGBColorSpace; const lb = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.1), new THREE.MeshStandardMaterial({ map: lt })); lb.position.set(1.5, 1.2, D / 2 - 0.09); lb.rotation.y = Math.PI; g.add(lb, box(0.42, 0.12, 0.02, greyD, 1.5, 1.2, D / 2 - 0.075));
+    pipeRun(g, [V(1.5, 1.05, 1.33), V(1.5, 1.12, 1.33), V(1.5, 1.12, 1.5), V(1.24, 1.12, 1.5), V(1.24, 2.05, 1.5)], 0.028, PT(0x2f6fb3)); }
   // basınç tankı (gri-yeşil, kubbeli) = günlük yakıt tankı, seviye göstergesiyle
   const vess = new THREE.Group(); vess.position.set(2.32, 0, -1.05); g.add(vess);
   const vm = PT(0x7d8a82, 1, 2, { roughness: 0.4, metalness: 0.4 });
@@ -749,14 +756,14 @@ function engine() {
   // --- Gerçekçilik ekleri: tezgâh + mengene, alet panosu, yağ varilleri, gösterge panosu, vana volanları ---
   {
     const bench = PT(0x5c6a72, 1, 1, { metalness: 0.4 }), steelB = M(0x7d868c, { metalness: 0.6, roughness: 0.45 }), redV = M(0xb02a22, { metalness: 0.3 });
-    g.add(box(1.4, 0.06, 0.55, WD(0x7a5a3a), -1.6, 0.82, D / 2 - 0.33));
-    for (const x of [-2.25, -0.95]) g.add(box(0.05, 0.8, 0.5, bench, x, 0.4, D / 2 - 0.33));
+    g.add(box(1.4, 0.06, 0.55, WD(0x7a5a3a), -1.6, 0.655, D / 2 - 0.33));
+    for (const x of [-2.25, -0.95]) g.add(box(0.05, 0.63, 0.5, bench, x, 0.315, D / 2 - 0.33));
     g.add(box(1.3, 0.04, 0.45, bench, -1.6, 0.25, D / 2 - 0.33));
-    g.add(box(0.18, 0.12, 0.14, bench, -1.1, 0.91, D / 2 - 0.4), box(0.05, 0.04, 0.2, steelB, -1.1, 0.95, D / 2 - 0.52));
+    g.add(box(0.18, 0.12, 0.14, bench, -1.1, 0.745, D / 2 - 0.4), box(0.05, 0.04, 0.2, steelB, -1.1, 0.785, D / 2 - 0.52));
     g.add(box(1.3, 0.7, 0.02, M(0xc9b48a), -1.6, 1.35, D / 2 - 0.04));
     const tl = M(0x2a2f33);
     for (let i = 0; i < 7; i++) { const t = box(0.04, 0.22 + (i % 3) * 0.06, 0.02, tl, -2.1 + i * 0.16, 1.35, D / 2 - 0.06); t.rotation.z = (i % 2 ? 0.15 : -0.1); g.add(t); }
-    for (const [x, c] of [[1.85, 0x2f6fb3], [2.32, 0xb02a22]]) { const dr = cyl(0.21, 0.6, PT(c), x, 0.3, D / 2 - 0.3, 18); g.add(dr); for (const y of [0.12, 0.48]) g.add(cyl(0.215, 0.02, M(0x222), x, y, D / 2 - 0.3, 18)); }
+    for (const [x, c] of [[1.93, 0x2f6fb3], [2.4, 0xb02a22]]) { const dr = cyl(0.21, 0.6, PT(c), x, 0.3, D / 2 - 0.3, 18); g.add(dr); for (const y of [0.12, 0.48]) g.add(cyl(0.215, 0.02, M(0x222), x, y, D / 2 - 0.3, 18)); }
     g.add(box(0.85, 0.52, 0.04, bench, 0.5, 1.45, D / 2 - 0.05));
     const gc = document.createElement('canvas'); gc.width = gc.height = 64; const gx = gc.getContext('2d');
     gx.fillStyle = '#f4f2ea'; gx.beginPath(); gx.arc(32, 32, 30, 0, 7); gx.fill(); gx.strokeStyle = '#222'; gx.lineWidth = 3; gx.stroke();
@@ -772,11 +779,11 @@ function engine() {
   return {
     exit: { floor: 0, at: exitAt }, scene, cam: rig(V(0, 0.9, 0), 7.0, 0.62, 0.28, 5.4), eye0: V(1.35, 1.32, 1.0),
     walk: [V(0.6, 0, 0.55), V(-1.5, 0, 0.6), V(-0.4, 0, 0.6), V(1.4, 0, 0.3), V(2.1, 0, 0.1)], fitH: H, fitD: D,
-    spots: { gen: V(1.1, 1.0, -0.2), tank: V(2.32, 2.0, -1.05), evap: V(-1.2, 1.2, -0.6) },
+    spots: { gen: V(1.0, 1.65, 0.0), tank: V(2.32, 2.0, -1.05), evap: V(1.5, 1.6, 0.9), bench: V(-1.6, 1.6, 0.9) },
     idle: { riza: V(0.6, 0, 0.55) },
-    work: { gen: V(1.0, 0, 0.0), maint: V(1.6, 0, 0.0), water: V(-1.2, 0, 0.55) },
+    work: { gen: V(1.0, 0, 0.06), maint: V(-1.6, 0, 0.76), water: V(1.5, 0, 0.85) },
     face: { riza: Math.PI },
-    workFace: { gen: Math.PI, maint: Math.PI, water: Math.PI },
+    workFace: { gen: Math.PI, maint: 0, water: 0 }, workEye: { maint: V(-0.35, 0, 0.55), gen: V(1.75, 0, 0.62), water: V(0.45, 0, 0.55) },
     update(t, s, k, dt, busy) {
       R.lights(k, t);
       for (const lm of lamps) lm.emissiveIntensity = k * 1.4;
@@ -811,8 +818,8 @@ function hold(cargo, no = 1) {
   g.add(box(0.04, H, 0.04, lad, -W / 2 + 0.22, H / 2, -D / 2 + 0.38), box(0.04, H, 0.04, lad, -W / 2 + 0.62, H / 2, -D / 2 + 0.38));
   for (let i = 0; i < 10; i++) g.add(box(0.4, 0.03, 0.03, lad, -W / 2 + 0.42, 0.25 + i * 0.3, -D / 2 + 0.38));
   // temizlik takımı: kova, süpürge, kazıyıcı (işin yerinde)
-  const bucket = cyl(0.13, 0.26, PT(0x2f6fb3), 2.4, 0.13, 0.3, 14); g.add(bucket);
-  const broom = new THREE.Group(); broom.position.set(2.1, 0, 0.55); broom.rotation.z = 0.35; g.add(broom);
+  const bucket = cyl(0.13, 0.26, PT(0x2f6fb3), 2.4, 0.13, 0.3, 14); g.add(bucket); bucket.userData.noWear = true;
+  const broom = new THREE.Group(); broom.position.set(2.1, 0, 0.55); broom.rotation.z = 0.35; broom.userData.noWear = true; g.add(broom);
   broom.add(cyl(0.015, 1.2, texMat('ash', 0xb08a5a), 0, 0.6, 0, 6), box(0.32, 0.06, 0.08, M(0x5a4a3a), 0, 0.03, 0));
   const sky = new THREE.DirectionalLight(0xdfe9f2, 1.6); sky.position.set(0.5, 8, 1); scene.add(sky);
   // (kapaklar kapalı: içeri ışık huzmesi girmez; eski yarı saydam huzmeler kenarlı perde gibi görünüyordu)
@@ -854,7 +861,7 @@ function hold(cargo, no = 1) {
     work: { clean: V(2.0, 0, 0.1) },
     face: { hamdi: Math.PI * 0.8 },
     workFace: { clean: -0.6 },
-    update(t, s, k) { R.lights(Math.max(k, 0.35), t); }
+    update(t, s, k) { R.lights(Math.max(k, 0.35), t); const b = !!s?.jobs.some(j => j.id === 'clean'); broom.visible = bucket.visible = !b; }   // iş sırasında süpürge ve kova Hamdi'de
   };
 }
 

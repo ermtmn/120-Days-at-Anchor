@@ -27,7 +27,7 @@ export function range() {      // elektrikli gemi ocağı: 4 döküm plaka, deni
   for (const [x, z] of [[-0.22, -0.16], [0.22, -0.16], [-0.22, 0.16], [0.22, 0.16]]) { g.add(C(0.11, 0.11, 0.02, blk, x, H, z, 24)); g.add(C(0.085, 0.085, 0.022, M(0x2c2c2c, { roughness: 0.35 }), x, H + 0.002, z, 24)); }
   rail(g, [V(-W / 2, H + 0.12, -D / 2), V(W / 2, H + 0.12, -D / 2), V(W / 2, H + 0.12, D / 2), V(-W / 2, H + 0.12, D / 2), V(-W / 2, H + 0.12, -D / 2)], 0.012, st);   // deniz rayı
   for (const [x, z] of [[-W / 2, -D / 2], [W / 2, -D / 2], [W / 2, D / 2], [-W / 2, D / 2], [0, D / 2], [0, -D / 2]]) g.add(C(0.01, 0.01, 0.12, st, x, H + 0.06, z, 6));
-  for (const x of [-0.22, 0.22]) { const cl = B(0.02, 0.02, D - 0.1, st, x, H + 0.12, 0); g.add(cl); }   // ayarlı kelepçe çubukları
+  for (const x of [0.02, 0.42]) { const cl = B(0.02, 0.02, D - 0.1, st, x, H + 0.12, 0); g.add(cl); }   // ayarlı kelepçe çubukları
   g.add(B(0.62, 0.42, 0.02, M(0x8e9498, { metalness: 0.8, roughness: 0.35 }), 0, 0.38, D / 2 + 0.005));   // fırın kapağı
   g.add(B(0.36, 0.16, 0.01, M(0x101315, { roughness: 0.1, metalness: 0.3 }), 0, 0.42, D / 2 + 0.016));
   { const h = C(0.012, 0.012, 0.5, st, 0, 0.62, D / 2 + 0.05, 8); h.rotation.z = Math.PI / 2; g.add(h); }
@@ -164,7 +164,7 @@ export function messProposal() {
   const r = range(); r.position.set(-2.95, 0, -D / 2 + 0.36); g.add(r);
   const h = hood(); h.position.set(-2.95, 1.75, -D / 2 + 0.42); g.add(h);
   const cp = cayPot(); cp.position.set(-3.17, 0.89, -D / 2 + 0.52); g.add(cp);
-  const pot = C(0.13, 0.13, 0.18, M(0xb9bfc2, { metalness: 0.85, roughness: 0.3 }), -2.73, 0.98, -D / 2 + 0.2); pot.name = 'pot'; g.add(pot);
+  const pot = C(0.13, 0.13, 0.18, M(0xb9bfc2, { metalness: 0.85, roughness: 0.3 }), -2.73, 0.98, -D / 2 + 0.52); pot.name = 'pot'; g.add(pot);
   const sc = sinkCounter(1.9); sc.position.set(-1.5, 0, -D / 2 + 0.33); g.add(sc);
   const tt = teaTray(); tt.position.set(-2.1, 0.9, -D / 2 + 0.38); g.add(tt);
   const bb = breadBox(); bb.position.set(-0.85, 0.9, -D / 2 + 0.3); g.add(bb);

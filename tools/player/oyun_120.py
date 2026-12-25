@@ -7,6 +7,8 @@ Ortam: TIP=ozenli|acemi, GUN=120
 import json, os, re, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'gozcu'))
 from temas import LIB, LOOK, EL, CANLI
+from govde import YUZEY
+from gorev import BEK
 TIP = os.environ.get('TIP', 'ozenli'); GUN = int(os.environ.get('GUN', '120'))
 IGNORE = [r'GPU stall', r'favicon', r'context lost', r'CONTEXT_LOST']
 LOC = dict(water='engine', gen='engine', maint='engine', fish='deck', net='deck', rain='deck', radio='bridge', watch='bridge', clean='hold', paint='deck', cook='mess', bread='mess')
@@ -93,9 +95,21 @@ def give(r, ids):
             if not tap(r, sel, 'iş işareti ' + j): continue
             if not bekle(r, '#sheet.on [data-act=start]'): r.log('ÖLÜ', 'iş işareti kartı açmadı: ' + j); shot(r, 'kart_yok_' + j); continue
             aud(r, 'is_karti'); txt(r, '#sheet')
-            if tap(r, '#sheet [data-act=start]', 'işi başlat', '__dbg.S.jobs.length'): break
+            if tap(r, '#sheet [data-act=start]', 'işi başlat', '__dbg.S.jobs.length'): isine_bak(r, j); break
         clear(r)
+def isine_bak(r, j):   # başlattığı işin yanına gidip bakar: karakter kartta yazan işi, o işin aletiyle mi yapıyor
+    l, w, _, al, _ = BEK[j]
+    if Z.setdefault('isg', {}).get(j, 0) >= 6: return
+    r.page.evaluate("l=>{__dbg.scene.setLocation(l);__dbg.scene.setState(__dbg.S)}", l)
+    for _ in range(60):
+        r.page.wait_for_timeout(300)
+        q = r.page.evaluate("([w,j,al])=>{const s=__dbg.scene,g=s._walk.crew[w],u=g.userData;if(!__dbg.S.jobs.some(x=>x.id===j))return 2;if(u.job!==j||u.loc!==s.location||u.path.length)return 0;if(j==='fish')return s._rod.visible?1:0;if(u.act?.job!==j)return 0;const n=new Set();g.traverse(o=>n.add(o.name));return al.every(a=>n.has(a))&&u.act.miss<.012?1:0}", [w, j, al])
+        if q: break
+    Z['isg'][j] = Z['isg'].get(j, 0) + 1
+    if not q: r.log('GÖREV', f"{Z['day']}. gün {j}: {w} yazan işi yapmıyor ya da aleti yok"); shot(r, 'gorev_' + j); Z.setdefault('gor', {}).setdefault('görev ' + j, 0); Z['gor']['görev ' + j] += 1
+    for _ in range(3): gozle(r); r.page.wait_for_timeout(200)
 def tempo(r):
+    r.log('GÖREV', 'yerinde bakılan işler: ' + ' '.join(f'{k}×{v}' for k, v in Z.get('isg', {}).items()))
     r.log('GÖZCÜ', f"{Z.get('bakis', 0)} kez etrafına baktı")
     for a, b in ((1, 30), (31, 120)):
         L = [Z.get('gen', {}).get(d, -1) for d in range(a, b + 1)]; L = [x for x in L if x >= 0]
@@ -111,8 +125,8 @@ def tempo(r):
 CL = None
 def gozle(r):   # oynarken etrafına da bakar: el-eşya teması, bakışlar, masaya giren beden (tools/gozcu/temas.py); üç kez üst üste görülen bildirilir
     if not r.page.evaluate("()=>!!window.__dbg?.scene?._walk?.crew.yasar.userData.person"): return
-    if not r.page.evaluate("()=>!!window.__tm"): r.page.evaluate(LIB)
-    L = set(r.page.evaluate(LOOK)[0]) | set(r.page.evaluate(EL)) | set(r.page.evaluate(CANLI)); G = Z.setdefault('goz', {}); Z['bakis'] = Z.get('bakis', 0) + 1
+    if not r.page.evaluate("()=>!!window.__tm"): r.page.evaluate(LIB); r.page.evaluate(YUZEY)
+    L = set(r.page.evaluate(LOOK)[0]) | set(r.page.evaluate(EL)) | set(r.page.evaluate(CANLI)) | {x for x in r.page.evaluate('__govde()') if 'baldır' not in x and not ('yasar' in x or 'deniz' in x) or 'gövde' in x or 'baş' in x}; G = Z.setdefault('goz', {}); Z['bakis'] = Z.get('bakis', 0) + 1
     for k in list(G):
         if k not in {'|'.join(x.split('|')[:2]) for x in L}: G[k] = 0
     for x in L:

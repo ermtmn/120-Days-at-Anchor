@@ -93,6 +93,7 @@ function buildPerson(id, src, anim) {
     update(t, dt = 0.016, gaze = null, act = null) {
       const cl = anim.clips[clip]; if (cl) applyClip(cl, (t + t0) * speed, null, act ? act.lean : null); if (!act && over && anim.clips[over]) applyClip(anim.clips[over], t + t0, OVER);
       if (act !== this.act0) { if (!act) { poser.relax('l'); poser.relax('r'); } this.act0 = act; }
+      if (act?.look) { root.updateMatrixWorld(true); gaze = root.localToWorld(act.look.clone()); }
       poser.gaze(gaze, dt, act ? act.gazeK : 0.85); if (act) act.arms(poser);
     }
   };

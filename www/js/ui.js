@@ -13,7 +13,7 @@ import { createScene } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.43.0';
+const VERSION = '0.44.0';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -273,7 +273,7 @@ function destroy() { if (scene) scene.dispose(); scene = null; built = false; la
 // Konuşmacı → sahnedeki yer ve bölüm
 const LOCS = ['deck', 'corridor', 'bridge', 'captain', 'mess', 'engine', 'hold'];   // kamaralar kaldırıldı (mürettebat geceleri orada uyur)
 const LOC_ICON = { cabin_riza: 'bed', cabin_hamdi: 'bed', cabin_yasar: 'bed', cabin_levan: 'bed', cabin_deniz: 'bed', deck: 'deck', corridor: 'door', bridge: 'wheel', captain: 'cap', cabins: 'bed', mess: 'bowl', engine: 'gear', hold: 'hold' };
-const JOB_LOC = { water: ['engine', 'evap'], gen: ['engine', 'gen'], maint: ['engine', 'tank'], fish: ['deck', 'stern'], net: ['deck', 'net'], rain: ['deck', 'hatch'], radio: ['bridge', 'radio'], watch: ['bridge', 'wheel'], clean: ['hold', 'floor'], paint: ['deck', 'paint'], cook: ['mess', 'stove'], bread: ['mess', 'table'] };
+const JOB_LOC = { water: ['engine', 'evap'], gen: ['engine', 'gen'], maint: ['engine', 'bench'], fish: ['deck', 'stern'], net: ['deck', 'net'], rain: ['deck', 'hatch'], radio: ['bridge', 'radio'], watch: ['bridge', 'wheel'], clean: ['hold', 'floor'], paint: ['deck', 'paint'], cook: ['mess', 'stove'], bread: ['mess', 'counter'] };
 function anchorKey(speaker) {
   if (E.CREW.includes(speaker)) return speaker;
   return { agent: 'radio', radio: 'radio', captain: 'desk', deck: 'hatch' }[speaker] || 'radio';
@@ -406,16 +406,17 @@ function drawMarks(t) {
 function placeMarks(list, box) {
   const W2 = box.clientWidth || innerWidth, H2 = box.clientHeight || innerHeight, bar = $('#locbar'), wt = box.getBoundingClientRect().top;
   const top = (bar ? bar.getBoundingClientRect().bottom - wt : 120) + 46, tm = $('#timers'), topR = tm && tm.childElementCount ? tm.getBoundingClientRect().bottom - wt + 46 : top, bot = H2 - 236;
-  const put = [], edge = { '-1': top + 60, 1: Math.max(topR, top + 60) };
+  const put = [], tags = scene.tagRects(), hitTag = (x, y) => tags.find(q => Math.abs(q.x - x) < q.w + 22 && y > q.y - q.h - 1 && y - 42 < q.y + q.h + 1), edge = { '-1': top + 60, 1: Math.max(topR, top + 60) };
   list.sort((a, b) => a.p.d - b.p.d);
   for (const { el, p, it } of list) {
     const act = it.cls.includes('ev') || it.cls.includes('ready') || it.cls.includes('running');   // yapılmış/meşgul işler kenarda yer tutmaz
     let { x, y } = p; const out = p.behind || x < 14 || x > W2 - 14;
     if (out && !act) { el.style.visibility = 'hidden'; continue; }
     const sd = p.behind ? p.side : x < W2 / 2 ? -1 : 1;
-    if (out) { x = sd < 0 ? 30 : W2 - 30; y = edge[sd]; edge[sd] += 48; }
+    if (out) { x = sd < 0 ? 30 : W2 - 30; y = edge[sd]; for (let k = 0, q; k < 4 && (q = hitTag(x, y)); k++) y = q.y + q.h + 45; edge[sd] = y + 48; }
     else { x = Math.max(26, Math.min(W2 - 26, x)); y = Math.max(x > W2 - 130 ? topR : top, Math.min(bot, y));
-      for (let k = 0; k < 6; k++) { const q = put.find(q => Math.abs(q.x - x) < 42 && Math.abs(q.y - y) < 40); if (!q) break; y = q.y + 42; } }
+      for (let k = 0; k < 6; k++) { const q = put.find(q => Math.abs(q.x - x) < 42 && Math.abs(q.y - y) < 40); if (!q) break; y = q.y + 42; }
+      for (let k = 0, q; k < 5 && (q = hitTag(x, y)); k++) { const u = q.y - q.h - 3; y = u - 42 > top - 46 && !put.some(o => Math.abs(o.x - x) < 42 && Math.abs(o.y - u) < 40) && !hitTag(x, u) ? u : q.y + q.h + 45; } }
     put.push({ x, y }); el.classList.toggle('edgeL', out && sd < 0); el.classList.toggle('edgeR', out && sd > 0);
     el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`; el.style.visibility = '';
   }
