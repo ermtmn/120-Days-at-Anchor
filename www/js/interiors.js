@@ -532,7 +532,7 @@ function bridge() {
     g.add(box(0.36, 0.2, 0.16, mahD, fx - 0.7, 1.25, D / 2 - 0.1), box(0.4, 0.025, 0.2, mah, fx - 0.7, 1.14, D / 2 - 0.12)); }
   const exitAt = V(-W / 2 + 0.15, 1.25, BDZ);   // koridora çıkış kapısı
   return {
-    exit: { floor: 2, at: exitAt }, scene, cam: rig(V(0, 0.8, 0), 6.4, 0.62, 0.28, 6.2),
+    exit: { floor: 2, at: exitAt }, scene, cam: Object.assign(rig(V(0, 0.8, 0), 6.4, 0.62, 0.28, 6.2), { yaw: 0.22 }), eye0: V(0.8, 1.12, 1.25),   // dümenin yanında: camlar, dümen ve cihazlar birlikte görünür
     walk: [V(-2.2, 0, 0.2), V(0.9, 0, 0.6), V(2.0, 0, 0.1), V(-1.7, 0, 0.0), V(0.4, 0, 1.0)], fitH: H, fitD: D,
     spots: { radio: V(-W / 2 + 0.5, 1.7, -0.62), wheel: V(1.5, 1.7, -0.72), chart: V(-2.35, 1.6, 0.6) },
     work: { chart: V(-2.35, 0, 0.53), radio: V(-W / 2 + 0.58, 0, -0.62), watch: V(1.5, 0, -0.72) }, workFace: { chart: 0, radio: -Math.PI / 2, watch: Math.PI }, workEye: { watch: V(2.35, 0, 0.6), chart: V(-1.2, 0, 0.15) },
@@ -661,7 +661,7 @@ function mess() {
   const tray = fullAshtray(); tray.position.set(1.57, 0.512, 0.27); g.add(tray);
   return {
     tea, setTea(f) { for (const id in tea) tea[id].visible = !!f(id); },
-    exit: { floor: 1, at: exitAt }, scene, cam: rig(V(0, 0.75, 0), 6.2, 0.62, 0.28, 5.0), eye0: V(0.35, 1.28, 1.22),   // bölmenin ucunda: hem kuzine hem salon görünür
+    exit: { floor: 1, at: exitAt }, scene, cam: Object.assign(rig(V(0, 0.75, 0), 6.2, 0.62, 0.28, 5.0), { yaw: -0.5 }), eye0: V(0.35, 1.12, 1.22),   // bölmenin ucunda: hem kuzine hem salon görünür
     walk: [V(-1.2, 0, 0.3), V(-0.5, 0, 0.85), V(0.42, 0, 0.9), V(0.42, 0, -0.75), V(-1.5, 0, -0.35)], fitH: H, fitD: D,
     // Bölmenin ve masanın içinden geçmesinler: kuzineden salona bölmenin ucundaki geçitten (z≈0.85) geçilir,
     // sandalyelere masanın arkasındaki şeritlerden (kuzeyde z≈-0.75, güneyde z≈1.05) yaklaşılır

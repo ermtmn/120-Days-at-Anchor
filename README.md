@@ -176,6 +176,10 @@ npm run simulate     # denge testi (Node gerekir)
 
 1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
 
+### 0.45.2
+- Odalarda göz yüksekliği güverteyle aynı (`EYE_H`, mürettebatın göz hizası; önce 1,9–2,2 m gibi duruyordu), odaya girince bakış neredeyse düz (`ROOM_PITCH`). Köprü ve salonun başlangıç yeri/yönü buna göre değişti.
+- Kıç güverteden öne gelen kişi köşkün içinden geçmez: kıç köşeler yürünür, orta kat kapısından çıkan köşeyi dolaşır (`deckPath`). Sandalyeye giden, yerinin yanına oturmaz.
+
 ### 0.45.1
 - Kısa boylular minderin içine gömülmeden oturur (`SIT_Y`); paspas ve süpürge göğüs hizasında tutulur.
 - İş işaretleri dar ekranda üst üste binmez; yapılabilecek işler önce yer bulur (`placeMarks`). Yeni gözcü: `isaretler.py`.

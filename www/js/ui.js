@@ -13,7 +13,7 @@ import { createScene } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.45.1';
+const VERSION = '0.45.2';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -405,7 +405,7 @@ function drawMarks(t) {
 // üst şeridin ve alttaki düğmelerin altında kalmaz, üst üste binmez.
 function placeMarks(list, box) {
   const W2 = box.clientWidth || innerWidth, H2 = box.clientHeight || innerHeight, bar = $('#locbar'), wt = box.getBoundingClientRect().top;
-  const top = (bar ? bar.getBoundingClientRect().bottom - wt : 120) + 46, tm = $('#timers'), topR = tm && tm.childElementCount ? tm.getBoundingClientRect().bottom - wt + 46 : top, bot = H2 - 236;
+  const top = (bar ? bar.getBoundingClientRect().bottom - wt : 120) + 46, tm = $('#timers'), topR = tm && tm.childElementCount ? tm.getBoundingClientRect().bottom - wt + 46 : top, bot = H2 - 236, tmL = tm && tm.childElementCount ? tm.getBoundingClientRect().left - box.getBoundingClientRect().left - 24 : W2 - 130;
   const put = [], tags = scene.tagRects(), hitTag = (x, y) => tags.find(q => Math.abs(q.x - x) < q.w + 22 && y > q.y - q.h - 1 && y - 42 < q.y + q.h + 1), edge = { '-1': top + 60, 1: Math.max(topR, top + 60) };
   // önce yapılabilecek işler ve olaylar yer bulur; yapılmışlar boş yer kalırsa görünür
   const isAct = it => /\b(ev|ready|running)\b/.test(it.cls), clash = (x, y) => put.some(q => Math.abs(q.x - x) < 42 && Math.abs(q.y - y) < 41);
@@ -416,11 +416,11 @@ function placeMarks(list, box) {
     if (out && !act) { el.style.visibility = 'hidden'; continue; }
     const sd = p.behind ? p.side : x < W2 / 2 ? -1 : 1;
     if (out) { x = sd < 0 ? 30 : W2 - 30; y = edge[sd]; for (let k = 0, q; k < 4 && (q = hitTag(x, y)); k++) y = q.y + q.h + 45; edge[sd] = y + 48; }
-    else { x = Math.max(26, Math.min(W2 - 26, x)); y = Math.max(x > W2 - 130 ? topR : top, Math.min(bot, y));
+    else { x = Math.max(26, Math.min(W2 - 26, x)); y = Math.max(x > tmL ? topR : top, Math.min(bot, y));
       for (let k = 0; k < 6; k++) { const q = put.find(q => Math.abs(q.x - x) < 42 && Math.abs(q.y - y) < 40); if (!q) break; y = q.y + 42; }
       for (let k = 0, q; k < 5 && (q = hitTag(x, y)); k++) { const u = q.y - q.h - 3; y = u - 42 > top - 46 && !put.some(o => Math.abs(o.x - x) < 42 && Math.abs(o.y - u) < 40) && !hitTag(x, u) ? u : q.y + q.h + 45; } }
     if (clash(x, y) || y > bot || y < top) {   // sıkışık ekran: çakışmayan en yakın boş yer aranır (önce isimleri de örtmeyen)
-      let best = null, bd = 1e9; for (const tagOk of [false, true]) { for (let cx = 30; cx <= W2 - 26; cx += 22) for (let cy = cx > W2 - 130 ? topR : top; cy <= bot; cy += 14) { const d = Math.hypot(cx - x, (cy - y) * 0.8); if (d < bd && !clash(cx, cy) && (tagOk || !hitTag(cx, cy))) { bd = d; best = [cx, cy]; } } if (best) break; }
+      let best = null, bd = 1e9; for (const tagOk of [false, true]) { for (let cx = 30; cx <= W2 - 26; cx += 22) for (let cy = cx > tmL ? topR : top; cy <= bot; cy += 14) { const d = Math.hypot(cx - x, (cy - y) * 0.8); if (d < bd && !clash(cx, cy) && (tagOk || !hitTag(cx, cy))) { bd = d; best = [cx, cy]; } } if (best) break; }
       if (best) [x, y] = best; else if (!act) { el.style.visibility = 'hidden'; continue; } }
     put.push({ x, y }); el.classList.toggle('edgeL', out && sd < 0); el.classList.toggle('edgeR', out && sd > 0);
     el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`; el.style.visibility = '';

@@ -1482,7 +1482,7 @@ export function createScene(canvas) {
     if (lf > 0 && lt === lf) return path;
     if (lf > 0) {                         // önce aşağı in (aynı yandan)
       const sd = Math.sign(from.x) || 1;
-      const down = lf === 2 ? [V3(sd * 2.98, WG, 12.9), V3(sd * 2.9, DECK + 4.17, 12.6), V3(sd * 0.4, L1, 12.6), V3(sd * 0.22, L1, 12.1), V3(sd * 2.2, L1, 12.1), V3(sd * 2.2, L1, 11.9), V3(sd * 2.2, DECK, 9.95)] : [V3(sd * 2.2, L1, 11.9), V3(sd * 2.2, DECK, 9.95)];
+      const down = lf === 2 ? [V3(sd * 2.98, WG, 12.9), V3(sd * 2.9, DECK + 4.17, 12.6), V3(sd * 0.4, L1, 12.6), V3(sd * 0.22, L1, 12.1), V3(sd * 2.2, L1, 12.1), V3(sd * 2.2, L1, 11.9), V3(sd * 2.2, DECK, 9.95)] : [...(from.z > 12.3 ? [...(from.z > 13.5 ? [V3(sd * 2.6, L1, from.z)] : []), V3(sd * 2.6, L1, 13.3), V3(sd * 2.6, L1, 12.4)] : []), V3(sd * 2.2, L1, 11.9), V3(sd * 2.2, DECK, 9.95)];   // kapıdan ya da yandan gelen, köşkün köşesini dolaşır
       path.push(...down);
     }
     if (lt > 0) {                         // yukarı çık
@@ -1496,9 +1496,9 @@ export function createScene(canvas) {
   }
   // Ana güvertede yol bulma: ambar ağızları, direkler, merdivenler ve köşk engel; kişi engelin ya da merdivenin içinden geçmez.
   const CR = 0.2, GC = 0.1, GX0 = -30, GX1 = 30, GZ0 = -129, GZ1 = 215, GW = GX1 - GX0 + 1;
-  const crewBlock = () => [...MAIN_BLOCK, [-2.42, 11.95, 2.42, 18.23], ...ST_BLOCK];
+  const crewBlock = () => [...MAIN_BLOCK, [-2.42, 11.95, 2.42, 17.6], [-2.33, 17.5, 2.33, 18.2], ...ST_BLOCK];
   let _cb = null, _gf = null;
-  function crewFree(x, z) { _cb = _cb || crewBlock(); return z > -12.95 && z < 21.5 && Math.abs(x) < halfBreadth(z, DECK) - 0.27 && !_cb.some(r => x > r[0] - CR && x < r[2] + CR && z > r[1] - CR && z < r[3] + CR); }
+  function crewFree(x, z) { _cb = _cb || crewBlock(); return z > -12.95 && z < 21.5 && Math.abs(x) < halfBreadth(z, DECK) - (z > 17.4 && z < 18.7 ? 0.19 : 0.27) && !_cb.some(r => x > r[0] - CR && x < r[2] + CR && z > r[1] - CR && z < r[3] + CR); }
   const gFree = (i, j) => i >= GX0 && i <= GX1 && j >= GZ0 && j <= GZ1 && _gf[(j - GZ0) * GW + i - GX0] === 1;
   function nearFree(p) {                 // en yakın serbest hücre
     if (!_gf) { _gf = new Uint8Array(GW * (GZ1 - GZ0 + 1)); for (let j = GZ0; j <= GZ1; j++) for (let i = GX0; i <= GX1; i++) if (crewFree(i * GC, j * GC)) _gf[(j - GZ0) * GW + i - GX0] = 1; }
@@ -1753,6 +1753,7 @@ export function createScene(canvas) {
   const FP_FOV = [30, 84];
   // Güvertede de kaptanın gözünden yürünür (varsayılan); istenirse "kuşbakışı" yörünge görünümüne geçilir
   let deckWalk = true;
+  const ROOM_PITCH = 0.1;                               // odaya girince hafif aşağı; göz her yerde mürettebatın göz hizasında (EYE_H)
   const EYE_H = 1.12;                                   // göz yüksekliği (kişi boyu 1.2)
   const fpOn = () => active === 'deck' ? deckWalk : !!LOC[active]?.scene?.userData?.box;
   // Güvertede yürünebilir alan: baş kasarası ile köşk arası, küpeştelerin içi; ambar kapakları ve direk köşkleri engel
@@ -1819,7 +1820,7 @@ export function createScene(canvas) {
     P.x = deckPos.x; P.z = deckPos.z; P.y = deckPos.f + EYE_H;
   }
   function fpEyeDefault(k) {
-    const v = fpEye0(k); if (k === 'deck') return v; const L = LOC[k], N = roomNav(L, L.floors ? L.floor || 0 : 0); L.lastOk = null; if (N && !N.ok(v.x, v.z)) { const n = N.near(v); v.x = n.x; v.z = n.z; } return v;
+    const v = fpEye0(k); if (k === 'deck') return v; v.y = (LOC[k].scene.userData.box?.y0 || 0) + EYE_H; const L = LOC[k], N = roomNav(L, L.floors ? L.floor || 0 : 0); L.lastOk = null; if (N && !N.ok(v.x, v.z)) { const n = N.near(v); v.x = n.x; v.z = n.z; } return v;
   }
   function fpEye0(k) {
     if (k === 'deck') return new THREE.Vector3(-2.72, DECK + EYE_H, 10.4);   // iskele geçidinde, köşkün önünde, pruvaya bakarak
@@ -1846,7 +1847,7 @@ export function createScene(canvas) {
   }
   function roomStart(k) {
     if (LOC[k].floors && LOC[k].floor == null) LOC[k].floor = 0;
-    cam.fp = true; cam.yaw = cam.yaw0 ?? 0; cam.pitch = 0.34; cam.pitchR = [-0.95, 1.25];
+    cam.fp = true; cam.yaw = cam.yaw0 ?? 0; cam.pitch = ROOM_PITCH; cam.pitchR = [-0.95, 1.25];
     cam.zoom = 1; cam.eye = fpEyeDefault(k); cam.gEye = cam.eye.clone();
   }
   const _lk = new THREE.Vector3();
@@ -1993,7 +1994,7 @@ export function createScene(canvas) {
       const u = g.userData; if (u.loc !== active && u.exiting) { u.exiting = false; u.exitDone = true; u.path = []; if (lastState) setTimeout(() => setState(lastState), 0); }   // kapıya yürürken oyuncu odadan çıktıysa orada donup kalmaz, işine gider
       if (u.loc !== active && !(portal && u.loc === 'deck')) continue;
       const hd = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-      if (!u.path.length && hd(g.position, u.target) < 0.5 && hd(g.position, u.target) > 0.05 && peers(g).some(o => hd(o.position, u.target) < R_PERS && o.position.distanceTo(o.userData.target) < 0.05)) { u.target.x = g.position.x; u.target.z = g.position.z; }
+      if (u.mode === 'idle' && !u.path.length && hd(g.position, u.target) < 0.5 && hd(g.position, u.target) > 0.05 && peers(g).some(o => hd(o.position, u.target) < R_PERS && o.position.distanceTo(o.userData.target) < 0.05)) { u.target.x = g.position.x; u.target.z = g.position.z; }
       if (u.path.length && hd(g.position, u.target) < 0.06) { g.position.y = u.target.y; u.target.copy(u.path.shift()); }
       if (!u.seg || !u.seg.t.equals(u.target)) u.seg = { t: u.target.clone(), y0: g.position.y, len: Math.max(0.001, hd(g.position, u.target)) };
       if (u.mode === 'idle' && !u.path.length && !u.exiting && u.loc === active && u.loc !== 'deck' && !LOC[u.loc].floors) {   // kalabalıkta itilip eşyanın dibinde kaldıysa kimseyi beklemeden en yakın boş yere çıkar
@@ -2425,7 +2426,7 @@ export function createScene(canvas) {
       pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: cam.gZoom, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, ang: Math.atan2(b.y - a.y, b.x - a.x), yaw: cam.gYaw }; drag = null; return;
     }
     const now = performance.now();
-    if (now - lastTap < 280 && fpOn()) { cam.gZoom = 1; cam.gPitch = 0.34; cam.gYaw = cam.yaw0 ?? 0; cam.gEye = fpEyeDefault(active); }
+    if (now - lastTap < 280 && fpOn()) { cam.gZoom = 1; cam.gPitch = ROOM_PITCH; cam.gYaw = cam.yaw0 ?? 0; cam.gEye = fpEyeDefault(active); }
     else if (now - lastTap < 280 && cam.base) { cam.gTarget.copy(cam.base.target); cam.gZoom = 1; cam.gPitch = active !== 'deck' && LOC[active].scene?.userData?.box ? Math.min(cam.base.pitch, 0.3) : cam.base.pitch; cam.gYaw = active === 'deck' ? cam.base.yaw : (cam.yaw0 ?? 0); }
     lastTap = now;
     drag = { x: e.clientX, y: e.clientY, yaw: cam.gYaw, pitch: cam.gPitch, lx: e.clientX, ly: e.clientY, lt: now };
