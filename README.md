@@ -176,6 +176,10 @@ npm run simulate     # denge testi (Node gerekir)
 
 1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
 
+### 0.44.1
+- Oyunun adı **Dead Anchor** (bundle kimliği `com.azaleasan.demirde` aynı kalır).
+- Dış merdiven tek kişilik sıra ile kullanılır, kapıdan sırayla çıkılır (`stairHold`, `doorT`); oturan önce masaya döner. Gözcü: `merdiven.py`.
+
 ### 0.44.0
 - İşler (`www/js/work.js`): her işin aleti elde, kollar alete göre; kartta yazan neyse o yapılır. Yeni iş eklenince `work.js` ve `tools/gozcu/gorev.py` tablosu birlikte güncellenir. "Olta ve ağ tamiri" → "Olta tamiri".
 - Makine dairesine tatlı su yapıcı eklendi; tezgâh gerçek boyuna indi. İş başlatınca görüş işin yapıldığı yere döner.

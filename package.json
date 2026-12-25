@@ -1,9 +1,9 @@
 {
   "name": "120-days-at-anchor",
-  "version": "0.44.0",
+  "version": "0.44.1",
   "private": true,
   "type": "module",
-  "description": "120 Days at Anchor (Demirde) — Azaleasan mobil hayatta kalma oyunu",
+  "description": "Dead Anchor (eski adı 120 Days at Anchor) — Azaleasan mobil hayatta kalma oyunu",
   "scripts": {
     "serve": "npx --yes http-server www -p 8080 -c-1",
     "simulate": "node tools/simulate.mjs",

@@ -1,7 +1,7 @@
 // Arayüz metinleri (TR + EN)
 export const STR = {
   tr: {
-    title: '120 Days at Anchor',
+    title: 'Dead Anchor',
     subtitle: 'Hacizli gemide 120 gün. Mürettebatı ayakta tut.',
     captainName: 'Kaptanın adı', gender: 'Cinsiyet', male: 'Erkek', female: 'Kadın',
     flagLabel: 'Ülken', shipName: 'Geminin adı', shipPh: 'örn. Lodos', start: 'Başla', cont: 'Devam et', newGame: 'Yeni oyun',
@@ -81,7 +81,7 @@ export const STR = {
     endHardest: 'En zor kararın', endBest: 'Seni onlara en çok bağlayan kararın', stayed: 'Sonuna kadar kaldı', leftOn: d => `${d}. gün gemiden ayrıldı`, leftShort: d => `${d}. gün gitti`,
     statsL: { cards: 'karar', talks: 'birebir konuşma', fish: 'kez balık tutuldu', quests: 'görev', fights: 'kavga', half: 'akşam yarım pay' },
     shareJ: 'Jurnali paylaş', shareFail: 'Paylaşılamadı', captainShort: 'Kaptan',
-    shareText: (ship, d, title) => `${ship} demirde ${d} gün dayandı: "${title}". #120DaysAtAnchor #Demirde`,
+    shareText: (ship, d, title) => `${ship} demirde ${d} gün dayandı: "${title}". #DeadAnchor`,
     creditsT: 'Emeği geçenler',
     credits: 'Olta takımı ve kova: "Fishing Supplies Set", FrodoUndead (Sketchfab), CC BY 4.0 · Bayraklar: flag-icons (MIT) · Karakterler: MakeHuman (CC0), hareketler: Adobe Mixamo · Dokular: Poly Haven (CC0) · 3D: three.js (MIT)',
     changes: 'Dünden bugüne',
@@ -232,11 +232,11 @@ export const STR = {
     state: { busy: 'Şu an başka bir işte', doneToday: 'Bugün yapıldı', unavailable: 'Şu an gerekmiyor', nocrew: 'Gemide değil', night: 'Gece yapılmaz' },
     accident: n => `${n} acele ederken yaralandı.`,
     endDay: 'Günü bitir', eventsWaiting: n => `${n} olay bekliyor`, ok: 'Tamam',
-    notifTitle: '120 Days at Anchor', remindSet: 'Gemiyi hatırlat', remind1: (w, d) => `${d}. gün. ${w} güvertede seni soruyor, kaptan.`, remind2: d => `Gemi hâlâ demirde, ${d}. gün bıraktığın yerde duruyor.`, remind3: 'Mürettebat hâlâ gemide. Hazır olduğunda devam edebilirsin, kaptan.',
+    notifTitle: 'Dead Anchor', remindSet: 'Gemiyi hatırlat', remind1: (w, d) => `${d}. gün. ${w} güvertede seni soruyor, kaptan.`, remind2: d => `Gemi hâlâ demirde, ${d}. gün bıraktığın yerde duruyor.`, remind3: 'Mürettebat hâlâ gemide. Hazır olduğunda devam edebilirsin, kaptan.',
     capShort: 'Kaptan', brShort: 'Köprü', locs: { deck: 'Güverte', corridor: 'Koridor', bridge: 'Köprüüstü', captain: 'Kaptan kamarası', cabins: 'Kamaralar', mess: 'Salon', engine: 'Makine', hold: 'Ambar' }
   },
   en: {
-    title: '120 Days at Anchor',
+    title: 'Dead Anchor',
     subtitle: '120 days on an arrested ship. Keep your crew together.',
     captainName: 'Captain\'s name', gender: 'Gender', male: 'Male', female: 'Female',
     flagLabel: 'Your country', shipName: 'Ship\'s name', shipPh: 'e.g. Lodos', start: 'Start', cont: 'Continue', newGame: 'New game',
@@ -316,7 +316,7 @@ export const STR = {
     endHardest: 'Your hardest decision', endBest: 'The decision that bound them to you', stayed: 'Stayed to the end', leftOn: d => `Left the ship on day ${d}`, leftShort: d => `left day ${d}`,
     statsL: { cards: 'decisions', talks: 'one-to-one talks', fish: 'fishing trips', quests: 'tasks', fights: 'fights', half: 'half-ration nights' },
     shareJ: 'Share the log', shareFail: 'Could not share', captainShort: 'Captain',
-    shareText: (ship, d, title) => `${ship} held out ${d} days at anchor: "${title}". #120DaysAtAnchor`,
+    shareText: (ship, d, title) => `${ship} held out ${d} days at anchor: "${title}". #DeadAnchor`,
     creditsT: 'Credits',
     credits: 'Fishing tackle and bucket: "Fishing Supplies Set", FrodoUndead (Sketchfab), CC BY 4.0 · Flags: flag-icons (MIT) · Characters: MakeHuman (CC0), motion: Adobe Mixamo · Textures: Poly Haven (CC0) · 3D: three.js (MIT)',
     changes: 'Since yesterday',
@@ -467,7 +467,7 @@ export const STR = {
     state: { busy: 'Busy with another job', doneToday: 'Done today', unavailable: 'Not needed now', nocrew: 'Not aboard', night: 'Not at night' },
     accident: n => `${n} got hurt while rushing.`,
     endDay: 'End the day', eventsWaiting: n => `${n} event${n === 1 ? "" : "s"} waiting`, ok: 'OK',
-    notifTitle: '120 Days at Anchor', remindSet: 'Ship reminders', remind1: (w, d) => `Day ${d}. ${w} is on deck asking for you, captain.`, remind2: d => `The ship is still at anchor, day ${d}, right where you left it.`, remind3: 'The crew is still aboard. Carry on whenever you are ready, captain.',
+    notifTitle: 'Dead Anchor', remindSet: 'Ship reminders', remind1: (w, d) => `Day ${d}. ${w} is on deck asking for you, captain.`, remind2: d => `The ship is still at anchor, day ${d}, right where you left it.`, remind3: 'The crew is still aboard. Carry on whenever you are ready, captain.',
     capShort: 'Captain', brShort: 'Bridge', locs: { deck: 'Deck', corridor: 'Corridor', bridge: 'Bridge', captain: 'Captain\'s cabin', cabins: 'Cabins', mess: 'Mess', engine: 'Engine', hold: 'Hold' }
   }
 };

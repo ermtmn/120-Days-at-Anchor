@@ -1471,10 +1471,10 @@ export function createScene(canvas) {
   const upTo1 = sd => [V3(sd * 2.2, DECK, 9.95), V3(sd * 2.2, L1, 11.9)];
   const upToWing = sd => [...upTo1(sd), V3(sd * 2.2, L1, 12.1), V3(sd * 0.22, L1, 12.1), V3(sd * 0.4, L1, 12.6), V3(sd * 2.9, DECK + 4.17, 12.6), V3(sd * 2.98, WG, 12.9)];
   function roomRoute(loc, sd) {           // güverteden odaya: son nokta kapı/kaybolma noktası
-    if (loc === 'bridge' || loc === 'captain') return [...upToWing(sd), V3(sd * 3.0, WG, 13.6), V3(sd * 2.45, WG, 13.6)];   // üst kat
-    if (loc === 'mess' || loc.startsWith('cabin_')) return [...upTo1(sd), V3(sd * 2.6, L1, 12.4), V3(sd * 2.6, L1, 13.3), V3(sd * 2.32, L1, 13.3)];   // orta kat (yan kapı)
+    if (loc === 'bridge' || loc === 'captain') return [...upToWing(sd), V3(sd * 3.0, WG, 13.6), V3(sd * 2.6, WG, 13.6)];   // üst kat
+    if (loc === 'mess' || loc.startsWith('cabin_')) return [...upTo1(sd), V3(sd * 2.6, L1, 12.4), V3(sd * 2.6, L1, 13.3), V3(sd * 2.5, L1, 13.3)];   // orta kat (yan kapı)
     if (loc === 'hold') return [V3(sd * 1.32, DECK, -11.3), V3(sd * 1.32, DECK, -12.7), V3(sd * 1.15, DECK, -13.0)];
-    return [V3(sd * 2.64, DECK, 12.6), V3(sd * 2.2, DECK, 12.6)];   // ana güverte yan kapısı
+    return [V3(sd * 2.66, DECK, 12.6), V3(sd * 2.5, DECK, 12.6)];   // ana güverte yan kapısı
   }
   const lvl = q => q.y > DECK + 3 ? 2 : q.y > DECK + 1.5 ? 1 : 0;
   function deckPath(from, to) {
@@ -1638,6 +1638,7 @@ export function createScene(canvas) {
   let lastNight = '', mood = 'day', lightsOn = false, lightK = 0, moodK = 0, lastState = null;
   const tmp = { bot: new THREE.Color() };
 
+  let doorT = 0;
   function setState(s, opts = {}) {
     if (s.lang && s.lang !== tagLang && STR[s.lang]) { tagLang = s.lang; for (const [id, g] of Object.entries(crew)) if (g.userData.tag) drawTag(g.userData.tag, id); }
     lastState = DBG_WX ? { ...s, weather: DBG_WX } : s;
@@ -1675,12 +1676,16 @@ export function createScene(canvas) {
           u.target.copy(u.path.shift()); continue;
         }
         if (u.exiting) continue;
+        if (pl.loc === 'deck' && active === 'deck' && u.loc && u.loc !== 'deck' && !pl.snap) {   // kapıdan sırayla çıkılır: eşikte biri varsa arkadaki bekler
+          const q = roomRoute(u.loc, (Math.sign(pl.pos.x) || 1) * (stairUpBusy(Math.sign(pl.pos.x) || 1) ? -1 : 1)).pop();
+          if (Object.values(crew).some(o => o !== g && o.visible && o.userData.loc === 'deck' && Math.abs(o.position.y - q.y) < 0.8 && Math.hypot(o.position.x - q.x, o.position.z - q.z) < 0.5)) { g.visible = true; clearTimeout(doorT); doorT = setTimeout(() => lastState && setState(lastState), 700); continue; }
+        }
         u.exitDone = false;
         const from = u.loc;
         LOC[pl.loc].root.add(g); u.loc = pl.loc; crewLite(g, pl.loc === 'deck');
         // güverteye çıkıyor ve güverte ekrandaysa: kapıdan/merdivenden çıkıp yerine yürüsün
         if (pl.loc === 'deck' && active === 'deck' && from && from !== 'deck' && !pl.snap) {
-          const sd = Math.sign(pl.pos.x) || 1, r = roomRoute(from, sd).reverse();
+          let sd = Math.sign(pl.pos.x) || 1; if (stairUpBusy(sd)) sd = -sd; const r = roomRoute(from, sd).reverse();
           g.position.copy(r[0]); u.path = [...r.slice(1), ...deckPath(r[r.length - 1], pl.pos), pl.pos.clone()]; u.target.copy(u.path.shift()); u.dest = pl.pos.clone();
           continue;
         }
@@ -1747,7 +1752,7 @@ export function createScene(canvas) {
   const EYE_H = 1.12;                                   // göz yüksekliği (kişi boyu 1.2)
   const fpOn = () => active === 'deck' ? deckWalk : !!LOC[active]?.scene?.userData?.box;
   // Güvertede yürünebilir alan: baş kasarası ile köşk arası, küpeştelerin içi; ambar kapakları ve direk köşkleri engel
-  const DECK_BLOCK = [[-2.13, -10.2, 2.13, -3.82], [-2.13, -0.63, 2.13, 8.53], [-0.95, -12.95, 0.95, -11.65], [-1.95, -3.1, 1.95, -1.3]];
+  const DECK_BLOCK = [[-2.16, -10.2, 2.16, -3.82], [-2.16, -0.63, 2.16, 8.53], [-0.95, -12.95, 0.95, -11.65], [-1.95, -3.1, 1.95, -1.3]];
   const SIDE = 0.2;                                     // küpeşteden en az bu kadar içeride
   function deckClampMain(P) {                            // ana güvertede en yakın serbest noktaya it (başlangıç / iş odağı)
     P.z = Math.max(-12.85, Math.min(11.7, P.z));
@@ -1992,11 +1997,12 @@ export function createScene(canvas) {
       const dv = u.target.clone().sub(g.position); dv.y = 0;
       const dist = dv.length();
       if (dist > 0.05 && u.mode === 'idle' && !u.exiting && !u.yield) { u.stT = (u.stT || 0) + dt; if (u.stT > 4) { if (u.stP && hd(u.stP, g.position) < 0.12) { u.path = []; u.target.copy(g.position); } u.stT = 0; u.stP = g.position.clone(); } } else { u.stT = 0; u.stP = null; }   // yolu biri kapatmışsa olduğu yerde durur, yerinde yürümez
-      let clip, over = null; u.seated = u.mode === 'sit' && dist <= 0.05;
+      if (u.exiting && !u.path.length && dist > 0.05 && dist < 0.5 && u.blkT > 0.3) { u.target.x = g.position.x; u.target.z = g.position.z; continue; }   // kapının önü kalabalık: eşikten içeri girmiş sayılır
+      let clip, over = null; u.seated = u.mode === 'sit' && dist <= 0.05 && Math.abs(Math.atan2(Math.sin(u.face - g.rotation.y), Math.cos(u.face - g.rotation.y))) < 0.3;   // önce masaya döner, sonra oturur
       if (dist > 0.05) {
         dv.normalize(); const ox = g.position.x, oz = g.position.z, dx0 = dv.x, dz0 = dv.z, st = Math.min(dist, dt * 1.5);
         avoid(g, dv, u.path.length === 0 && dist < 0.5);
-        g.position.addScaledVector(dv, st);
+        if (!stairHold(g)) g.position.addScaledVector(dv, st);
         // başkasından kaçarken küpeşteye, merdivene ya da kapağa girmesin: o adımda kendi yolundan yürür
         if (u.loc === 'deck' && Math.abs(g.position.y - DECK) < 0.03 && !crewFree(g.position.x, g.position.z)) { g.position.x = ox + dx0 * st; g.position.z = oz + dz0 * st; dv.set(dx0, 0, dz0); }
         const RN = u.loc !== 'deck' && !LOC[u.loc].floors && u.loc === active ? crewNav(LOC[u.loc]) : null;
@@ -2013,7 +2019,7 @@ export function createScene(canvas) {
         }
         turnTo(g, u.faceTo ?? u.face, dt * 4);
         const smoking = u.mode === 'idle' && u.wander?.smoke != null && !u.path.length;
-        clip = u.fishBreak === 'sit' ? 'sit2' : u.fishBreak === 'stand' ? 'stand' : u.mode === 'job' ? JOB_CLIP[u.job] || 'stand' : u.mode === 'sleep' ? 'lie' : u.mode === 'sit' ? 'sit2' : u.talk ? 'talk' : u.wave ? 'wave' : smoking ? 'smoke' : IDLE_CLIP[id];
+        clip = u.fishBreak === 'sit' ? 'sit2' : u.fishBreak === 'stand' ? 'stand' : u.mode === 'job' ? JOB_CLIP[u.job] || 'stand' : u.mode === 'sleep' ? 'lie' : u.mode === 'sit' ? (u.seated || u.act ? 'sit2' : 'stand') : u.talk ? 'talk' : u.wave ? 'wave' : smoking ? 'smoke' : IDLE_CLIP[id];
         over = u.mode === 'sit' && u.relax ? 'smoke' : null;
         if (clip === 'smoke' || over) smokeStep(g);
       }
@@ -2097,6 +2103,10 @@ export function createScene(canvas) {
     for (const a of TURN) { const c = Math.cos(a), s = Math.sin(a), x = p.x + (nx * c - nz * s) * m, z = p.z + (nx * s + nz * c) * m; if (was && !ok(x, z)) continue; const w = far(g); p.x = x; p.z = z; if (!w) { g.userData.target.x = x; g.userData.target.z = z; } return true; }
     return false;
   }
+  // Dış merdiven tek kişilik: yukarı çıkacak kişi, inen varsa aşağıda bekler; kapıdan inecek kişi, çıkan varsa öbür yandan iner
+  const onStair = g => g.userData.loc === 'deck' && g.position.y > DECK + 0.03, goesUp = g => (g.userData.path[g.userData.path.length - 1] || g.userData.target).y > DECK + 1, ghost = g => onStair(g) && g.userData.blkT > 5;
+  const stairHold = g => g.userData.loc === 'deck' && !onStair(g) && g.userData.target.y > DECK + 0.1 && Object.values(crew).some(o => o !== g && o.visible && onStair(o) && !goesUp(o) && Math.sign(o.position.x) === Math.sign(g.position.x));
+  const stairUpBusy = sd => Object.values(crew).some(o => o.visible && o.userData.loc === 'deck' && goesUp(o) && far(o) && (Math.sign(o.position.x) || 1) === sd && (onStair(o) || Math.hypot(o.position.x - sd * 2.2, o.position.z - 9.95) < 0.6));
   function separate() {
     const list = Object.values(crew).filter(g => g.visible && g.userData.loc === active), pair = [];
     for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (Math.abs(list[i].position.y - list[j].position.y) < 0.8 && !(isFixed(list[i]) && isFixed(list[j]))) pair.push([list[i], list[j]]);
@@ -2113,7 +2123,7 @@ export function createScene(canvas) {
     }
     for (let it = 0; it < list.length; it++) {                       // son güvence
       let any = false;
-      for (const [a, b] of pair) if (gap(a, b) < R_TOUCH) for (const g of [a, b]) { const f = g.userData.fs; if (f && (g.position.x !== f.x || g.position.z !== f.z)) { const w = far(g); g.position.x = f.x; g.position.z = f.z; if (!w) { g.userData.target.x = f.x; g.userData.target.z = f.z; } any = true; } }
+      for (const [a, b] of pair) if (gap(a, b) < R_TOUCH && !(a.userData.fs && b.userData.fs && gap(a, b) >= Math.hypot(b.userData.fs.x - a.userData.fs.x, b.userData.fs.z - a.userData.fs.z) - 1e-5) && !(ghost(a) || ghost(b))) for (const g of [a, b]) { const f = g.userData.fs; if (f && (g.position.x !== f.x || g.position.z !== f.z)) { const w = far(g); g.position.x = f.x; g.position.z = f.z; if (!w) { g.userData.target.x = f.x; g.userData.target.z = f.z; } any = true; } }
       if (!any) break;
     }
   }

@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>120 Days</string>
+	<string>Dead Anchor</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -52,7 +52,7 @@
 	<key>GADApplicationIdentifier</key>
 	<string>ca-app-pub-3940256099942544~1458002511</string>
 	<key>NSUserTrackingUsageDescription</key>
-	<string>Your choice lets us show more relevant ads that keep the free part of 120 Days at Anchor going. You will see the same number of ads either way.</string>
+	<string>Your choice lets us show more relevant ads that keep the free part of Dead Anchor going. You will see the same number of ads either way.</string>
 	<key>SKAdNetworkItems</key>
 	<array>
 		<dict>

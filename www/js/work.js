@@ -81,7 +81,7 @@ const BUILD = {
     const g = new THREE.Group(), mic = new THREE.Group(), cord = [], N = 14, cm = BLACK(); mic.name = 'telsiz mikrofonu'; mic.add(box(0.036, 0.062, 0.022, cm), cyl(0.0125, 0.003, M(0x777d82, { metalness: 0.5 }), 0, 0.012, -0.012), box(0.006, 0.03, 0.012, M(0xb3261e), 0.02, 0.008, 0)); mic.children[1].rotation.x = Math.PI / 2; g.add(mic);
     for (let i = 0; i < N; i++) { const c = stick(0.0032, cm); cord.push(c); g.add(c); } let up = 0;
     return { g, tool: ['telsiz mikrofonu'], lean: 0.05, look: V(0.02, 1.1, 0.5), step(dt, t) { const q = Math.sin(t * 0.55) * 1.6; up += ((q > -0.4 ? 1 : 0) - up) * Math.min(1, dt * 2.5); },
-      arms(P) { const m = P.mouth(), k = up * up * (3 - 2 * up), p = lerp(V(-0.08, 0.93, 0.2), m.add(V(-0.012, -0.018, 0.04)), k); mic.position.copy(p); mic.rotation.set(-0.15 + (1 - k) * 0.4, 0, 0); const ax = V(0, 1, 0).applyQuaternion(mic.quaternion), q = P.handQ('r', V(0.75, 0.05, 0.55), ax); P.arm('r', p.clone().sub(P.inHand('r', [CUP_AT[0], 0.004, CUP_AT[2]], q)), q, 1, V(-0.5, -0.8, -0.2));
+      arms(P) { const m = P.mouth(), k = up * up * (3 - 2 * up), p = lerp(V(-0.1, 0.86, 0.13), m.add(V(-0.012, -0.018, 0.04)), k); mic.position.copy(p); mic.rotation.set(-0.15 + (1 - k) * 0.4, 0, 0); const ax = V(0, 1, 0).applyQuaternion(mic.quaternion), q = P.handQ('r', V(0.75, 0.05, 0.55), ax); P.arm('r', p.clone().sub(P.inHand('r', [CUP_AT[0], 0.004, CUP_AT[2]], q)), q, 1, V(-0.5, -0.8, -0.2));
         const a = p.clone().addScaledVector(ax, -0.03), b = V(0.06, 1.05, 0.3), pt = i => { const u = i / N, o = lerp(a, b, u); o.y -= Math.sin(Math.PI * u) * 0.16; return o; }; for (let i = 0; i < N; i++) cord[i].set(pt(i), pt(i + 1));
         P.onRod('l', V(0.15, 0.975, 0.2), V(-1, 0, 0), V(0, -0.2, 0.95)); } };
   },
