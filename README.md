@@ -176,6 +176,12 @@ npm run simulate     # denge testi (Node gerekir)
 
 1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
 
+### 0.43.0
+- Masada oturuş (`www/js/table.js`, `pose.js`): eller hesapla yerleşir; çay bardağı gerçekten tutulur, dudağa gelir, tabağına bırakılır. Eller tablanın üstünde kalır. Yaşar bir eliyle sigara, öbürüyle çay içer.
+- Olta iki elle kavranır; ayakta içilen sigara dudağa gelir.
+- Bakışlar (`talkStep`, scene.js): biri konuşur, dinleyenler ona, o muhatabına bakar; gece kartında konuşan kaptana bakar.
+- Sanal oyuncu: `tools/gozcu/temas.py` el-eşya temasını, masaya giren bedeni ve bakış açısını ölçer; `tools/player` bunu 120 gün boyunca her adımda yapar.
+
 ### 0.42.1 (yeni simge)
 - Uygulama simgesi: geminin son hâli, yazısız (`tools/logo`: çekim ve renk betikleri).
 

@@ -8,6 +8,7 @@ Düğmeye basan oyuncu (`tools/player`) çökme, taşma ve dengeyi bulur; bunlar
 | `gece_kartlari.py CIKTI` | Her gece olayı: üstteki saat, açılan yer, adı geçenler sahnede mi |
 | `esya.py` | Havada duran, iç içe geçen, çift olan eşya; eşyadan geçen oda yolları |
 | `davranis.py 40` | Mürettebat: eşyanın içinde, salonda ayakta, yerinde yürüyen, iç içe |
+| `temas.py` | El tuttuğu şeye değiyor mu (bardak, sigara, olta; santimetreyle), beden masaya giriyor mu, bardak dudağa geliyor mu, herkes konuşana bakıyor mu. Oynayan sanal oyuncu da 120 gün boyunca aynı denetimi yapar (`GÖZCÜ` satırları) |
 | `tur.py CIKTI --durum gece` | Her köşeden göz hizası kareler. **Kareler tek tek gözle incelenir**, yalnız çalıştırmak yetmez |
 | `titreme.py`, `kapali_levha.py`, `erisim.py`, `guverte_yolu.py`, `canli_izleme.py` | Yanıp sönen yüzey, kapanan levha, ulaşılamayan yer, güverte yolları |
 

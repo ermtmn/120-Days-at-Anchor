@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/addons/GLTFLoader.js';
 import { clone as cloneSkinned } from '../vendor/addons/SkeletonUtils.js';
+import { makePoser } from './pose.js';
 
 const BASE = 'models/crew/';
 // Yüz, saç, sakal ve kıyafetler portrelere göre modele işlenmiştir (tools/crew/build.py)
@@ -53,6 +54,7 @@ function buildPerson(id, src, anim) {
   const rest = {};
   for (const n of anim.bones) if (bones[n]) rest[n] = wquat(bones[n], new THREE.Quaternion());
   const pelRest = new THREE.Vector3().setFromMatrixPosition(bones.pelvis.matrixWorld);
+  const poser = makePoser(root, bones, rest);
   const AR = { rest, pelRest, hs: k, hq: holder.quaternion.clone() };
 
   const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qK = new THREE.Quaternion(), qKi = new THREE.Quaternion(),
@@ -60,7 +62,8 @@ function buildPerson(id, src, anim) {
   const B = anim.bones, NB = B.length, pel = bones.pelvis;
 
   const OVER = new Set(['clavicle_r', 'upperarm_r', 'lowerarm_r', 'hand_r', 'neck_01', 'Head']);   // üst katman: otururken sağ kolla sigara içmek gibi
-  function applyClip(cl, t, only = null) {
+  const UPR = { spine_01: 0.35, spine_02: 0.7, spine_03: 1, neck_01: 0.6, Head: 0.35, clavicle_l: 1, clavicle_r: 1 }, AX = new THREE.Vector3(1, 0, 0);   // dik oturuş: bel ve sırt kayıttaki kambur yerine hafif öne eğik
+  function applyClip(cl, t, only = null, lean = null) {
     root.updateMatrixWorld(true);
     const n = cl.n, f = ((t * cl.fps) % n + n) % n, i0 = Math.floor(f), i1 = cl.loop ? (i0 + 1) % n : Math.min(n - 1, i0 + 1), a = f - i0;
     wquat(root, qr); qK.copy(qr).multiply(AR.hq); qKi.copy(qK).invert();
@@ -75,7 +78,7 @@ function buildPerson(id, src, anim) {
       const o0 = (i0 * NB + k2) * 4, o1 = (i1 * NB + k2) * 4;
       qa.set(cl.q[o0 + 1], cl.q[o0 + 2], cl.q[o0 + 3], cl.q[o0]).normalize();
       qb.set(cl.q[o1 + 1], cl.q[o1 + 2], cl.q[o1 + 3], cl.q[o1]).normalize();
-      qa.slerp(qb, a);
+      qa.slerp(qb, a); if (lean != null && UPR[B[k2]]) qa.setFromAxisAngle(AX, lean * UPR[B[k2]]).premultiply(AR.hq.clone().invert()).multiply(AR.hq);
       tq.copy(qK).multiply(qa).multiply(qKi).multiply(qr).multiply(rq);
       b.parent.updateWorldMatrix(true, false); b.parent.matrixWorld.decompose(_p, pq, _s);
       b.quaternion.copy(pq.invert().multiply(tq)); b.updateMatrixWorld(true);
@@ -84,9 +87,14 @@ function buildPerson(id, src, anim) {
 
   let clip = 'stand', over = null, t0 = Math.random() * 10, speed = 1;
   return {
-    root, bones,
+    root, bones, poser,
     setClip(name, spd = 1, ov = null) { over = ov; if (anim.clips[name] && name !== clip) { clip = name; } speed = spd; },
-    update(t) { const cl = anim.clips[clip]; if (cl) applyClip(cl, (t + t0) * speed); if (over && anim.clips[over]) applyClip(anim.clips[over], t + t0, OVER); }
+    // act: masada oturuş (table.js) — bacaklar kayıttan, gövde dik, kollar hesapla; gaze: bakılan nokta (dünya)
+    update(t, dt = 0.016, gaze = null, act = null) {
+      const cl = anim.clips[clip]; if (cl) applyClip(cl, (t + t0) * speed, null, act ? act.lean : null); if (!act && over && anim.clips[over]) applyClip(anim.clips[over], t + t0, OVER);
+      if (act !== this.act0) { if (!act) { poser.relax('l'); poser.relax('r'); } this.act0 = act; }
+      poser.gaze(gaze, dt, act ? act.gazeK : 0.85); if (act) act.arms(poser);
+    }
   };
 }
 

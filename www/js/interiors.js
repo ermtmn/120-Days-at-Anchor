@@ -414,8 +414,9 @@ function directionFinder() {
 function teaGlass() {
   const g = new THREE.Group(), glass = M(0xdfe9ea, { transparent: true, opacity: 0.38, roughness: 0.05, side: THREE.DoubleSide }), v = a => a.map(([x, y]) => new THREE.Vector2(x, y));
   g.add(new THREE.Mesh(new THREE.LatheGeometry(v([[0, 0.003], [0.026, 0.003], [0.04, 0.009], [0.041, 0.007], [0.027, 0], [0, 0]]), 24), M(0xf1efe8, { roughness: 0.3 })));
-  g.add(new THREE.Mesh(new THREE.LatheGeometry(v([[0, 0.006], [0.0155, 0.007], [0.0185, 0.018], [0.0135, 0.034], [0.0175, 0.05], [0, 0.05]]), 20), M(0x9a2f0c, { roughness: 0.15 })));
-  const o = new THREE.Mesh(new THREE.LatheGeometry(v([[0.017, 0.005], [0.02, 0.018], [0.0148, 0.034], [0.02, 0.06]]), 20), glass); g.add(o);
+  const cup = new THREE.Group(); cup.name = 'cup'; g.add(cup); g.userData.cup = cup;   // elde kalkan bardak; tabak ve kaşık masada kalır
+  cup.add(new THREE.Mesh(new THREE.LatheGeometry(v([[0, 0.006], [0.0155, 0.007], [0.0185, 0.018], [0.0135, 0.034], [0.0175, 0.05], [0, 0.05]]), 20), M(0x9a2f0c, { roughness: 0.15 })));
+  const o = new THREE.Mesh(new THREE.LatheGeometry(v([[0.017, 0.005], [0.02, 0.018], [0.0148, 0.034], [0.02, 0.06]]), 20), glass); cup.add(o);
   const sp = box(0.05, 0.002, 0.005, M(0xc9cdcb, { metalness: 0.9, roughness: 0.25 }), 0.012, 0.0105, 0.029); sp.rotation.y = 0.35; g.add(sp); return g;
 }
 function bridge() {
@@ -655,10 +656,10 @@ function mess() {
   const lvl = box(0.05, 1, 0.02, new THREE.MeshBasicMaterial({ color: 0x4fb3ff }), -0.25, 0, D / 2 - 0.36); g.add(lvl);
   const exitAt = V(-W / 2 + 0.15, 1.2, -0.45);   // koridora çıkış kapısı
   const SEATS = { riza: V(0.86, 0, -0.23), hamdi: V(1.3, 0, -0.23), levan: V(1.75, 0, -0.23), deniz: V(0.86, 0, 0.71), yasar: V(1.3, 0, 0.74) }, tea = {};
-  for (const [id, p] of Object.entries(SEATS)) { const q = teaGlass(); q.position.set(p.x - 0.13, 0.515, p.z + (p.z > 0 ? -0.31 : 0.31)); q.rotation.y = p.x * 3; q.visible = false; q.userData.noWear = true; g.add(q); tea[id] = q; }   // oturanın önünde çayı
+  for (const [id, p] of Object.entries(SEATS)) { const q = teaGlass(); const S = p.z > 0 ? -1 : 1, L = id === 'yasar'; q.position.set(p.x + (L ? 1 : -1) * S * 0.095, 0.514, p.z + S * (L ? 0.335 : 0.315)); q.rotation.y = p.x * 3; q.visible = false; q.userData.noWear = true; g.add(q); tea[id] = q; }   // oturanın önünde çayı
   const tray = fullAshtray(); tray.position.set(1.52, 0.512, 0.3); g.add(tray);
   return {
-    setTea(f) { for (const id in tea) tea[id].visible = !!f(id); },
+    tea, setTea(f) { for (const id in tea) tea[id].visible = !!f(id); },
     exit: { floor: 1, at: exitAt }, scene, cam: rig(V(0, 0.75, 0), 6.2, 0.62, 0.28, 5.0), eye0: V(0.35, 1.28, 1.22),   // bölmenin ucunda: hem kuzine hem salon görünür
     walk: [V(-1.2, 0, 0.3), V(-0.5, 0, 0.85), V(0.42, 0, 0.9), V(0.42, 0, -0.75), V(-1.5, 0, -0.35)], fitH: H, fitD: D,
     // Bölmenin ve masanın içinden geçmesinler: kuzineden salona bölmenin ucundaki geçitten (z≈0.85) geçilir,

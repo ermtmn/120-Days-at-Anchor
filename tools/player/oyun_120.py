@@ -4,7 +4,9 @@ Oyun durumunu (__dbg.S) karar için değil, "dokunuş işledi mi" ölçümü iç
 Bekleme: telefonu bırakıp dönmüş gibi saat ileri alınır; toplamı TEMPO satırlarında yazılır.
 Ortam: TIP=ozenli|acemi, GUN=120
 """
-import json, os, re
+import json, os, re, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'gozcu'))
+from temas import LIB, LOOK, EL, CANLI
 TIP = os.environ.get('TIP', 'ozenli'); GUN = int(os.environ.get('GUN', '120'))
 IGNORE = [r'GPU stall', r'favicon', r'context lost', r'CONTEXT_LOST']
 LOC = dict(water='engine', gen='engine', maint='engine', fish='deck', net='deck', rain='deck', radio='bridge', watch='bridge', clean='hold', paint='deck', cook='mess', bread='mess')
@@ -94,6 +96,7 @@ def give(r, ids):
             if tap(r, '#sheet [data-act=start]', 'işi başlat', '__dbg.S.jobs.length'): break
         clear(r)
 def tempo(r):
+    r.log('GÖZCÜ', f"{Z.get('bakis', 0)} kez etrafına baktı")
     for a, b in ((1, 30), (31, 120)):
         L = [Z.get('gen', {}).get(d, -1) for d in range(a, b + 1)]; L = [x for x in L if x >= 0]
         if L: r.log('JENERATÖR', f"{a}-{b}. gün: {len(L)} akşamın {sum(L)}'i ışıklı (%{100 * sum(L) / len(L):.0f}), en uzun karanlık {max(map(len, ''.join(map(str, L)).split('1')))} gün")
@@ -103,9 +106,18 @@ def tempo(r):
             m = lambda k: sum(d[k] for d in L) / len(L)
             r.log('TEMPO', f"{n} ({len(L)} gün): dokunuş {m('taps'):.0f}, etrafa bakma {m('looks'):.1f}, bekleme {m('wait') / 60:.1f} dk, okuma {m('read'):.0f} harf, reklam {m('ads'):.1f}, elde ≈{(m('taps') * 1.6 + m('looks') * 1.2 + m('read') / 18) / 60:.1f} dk")
     for j, v in sorted(Z['find'].items(), key=lambda q: -sum(q[1]) / len(q[1])): r.log('ARAMA', f'"{j}" işareti: {len(v)} kez arandı, ortalama {sum(v) / len(v):.1f} kaydırma')
-    for k, t in (('ort', 'ÖRTÜLÜ'), ('olu', 'ÖLÜ'), ('kayip', 'KAYIP')):
+    for k, t in (('ort', 'ÖRTÜLÜ'), ('olu', 'ÖLÜ'), ('kayip', 'KAYIP'), ('gor', 'GÖZCÜ')):
         for m, n in sorted(Z.get(k, {}).items(), key=lambda q: -q[1])[:10]: r.log('TOPLAM', f'{n}× {t}: {m}')
 CL = None
+def gozle(r):   # oynarken etrafına da bakar: el-eşya teması, bakışlar, masaya giren beden (tools/gozcu/temas.py); üç kez üst üste görülen bildirilir
+    if not r.page.evaluate("()=>!!window.__dbg?.scene?._walk?.crew.yasar.userData.person"): return
+    if not r.page.evaluate("()=>!!window.__tm"): r.page.evaluate(LIB)
+    L = set(r.page.evaluate(LOOK)[0]) | set(r.page.evaluate(EL)) | set(r.page.evaluate(CANLI)); G = Z.setdefault('goz', {}); Z['bakis'] = Z.get('bakis', 0) + 1
+    for k in list(G):
+        if k not in {'|'.join(x.split('|')[:2]) for x in L}: G[k] = 0
+    for x in L:
+        k = '|'.join(x.split('|')[:2]); G[k] = G.get(k, 0) + 1
+        if G[k] == 3: r.log('GÖZCÜ', f"{Z['day']}. gün, {S(r, 'S.phase')}, {S(r, 'S.nightCard')}: {x}"); Z.setdefault('gor', {}).setdefault(k, 0); Z['gor'][k] += 1; shot(r, 'goz_' + re.sub(r'[^a-z]', '', k.lower())[:24])
 def play(r):
     global CL
     if 'w0' not in Z:   # 5. günden sonra düğmeler arası oyalanma kısalır (reklam süresi hariç), 120 gün makul sürede bitsin
@@ -117,7 +129,7 @@ def play(r):
         if r.a.dil.startswith('en') and not has(r, '[data-l=en].on'): r.log('HATA', 'telefon İngilizce ama oyun Türkçe açıldı')
         tap(r, '#cap', 'ad kutusu'); r.page.keyboard.type('Ermet', delay=50); r.page.keyboard.press('Enter'); tap(r, '#go', 'Başla')
         r.page.wait_for_function('()=>window.__dbg&&window.__dbg.scene&&window.__dbg.scene.ready', timeout=60000); r.wait(1.5); Z['boot'] = True; Z['c0'] = {k: Z[k] for k in ('taps', 'looks', 'wait', 'read', 'ads')}; return True
-    clear(r); st = S(r, "({d:S.day,p:S.phase,c:S.clock,e:S.events.length,j:S.jobs.length,n:S.nightCard,s:S.report&&S.report.seen,k:S.stats.cards})")
+    gozle(r); clear(r); st = S(r, "({d:S.day,p:S.phase,c:S.clock,e:S.events.length,j:S.jobs.length,n:S.nightCard,s:S.report&&S.report.seen,k:S.stats.cards})")
     if has(r, '.journalv'):
         aud(r, 'son_ekrani'); r.log('MAÇ', 'SON: ' + r.page.inner_text('.jhead').replace('\n', ' · ')[:230]); shot(r, 'son_ust'); r.page.evaluate("()=>document.querySelector('.journalv').scrollTo(0,9999)"); shot(r, 'son_alt'); tempo(r); Z['over'] = True; return True
     if st is None: return False
@@ -131,6 +143,10 @@ def play(r):
     d, one = st['d'], lambda n: (n, st['d']) not in Z['done'] and not Z['done'].add((n, st['d']))
     if not has(r, '#tabbar'): return False
     tab(r, 'deck')
+    if one('goz_' + st['p']) and (st['p'] != 'day' or d % 2):   # her akşam ve gece salona, gün aşırı başka bir bölüme uğrayıp insanlara bakar
+        was = S(r, '__dbg.scene.location'); r.page.evaluate("l=>{__dbg.scene.setLocation(l);__dbg.scene.setState(__dbg.S)}", 'mess' if st['p'] != 'day' else ['mess', 'bridge', 'engine', 'mess', 'hold'][d // 2 % 5])
+        for _ in range(7): r.page.wait_for_timeout(350); gozle(r)
+        r.page.evaluate("l=>{__dbg.scene.setLocation(l);__dbg.scene.setState(__dbg.S)}", was)
     if has(r, '#sheet.on'):
         txt(r, '#sheet')
         if has(r, '#sheet [data-act=report]'): aud(r, 'sabah_raporu'); tap(r, '#sheet [data-act=report]', 'rapor Tamam')
