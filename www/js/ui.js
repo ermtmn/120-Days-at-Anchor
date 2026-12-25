@@ -13,7 +13,7 @@ import { createScene } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.45.4';
+const VERSION = '0.45.5';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -234,7 +234,7 @@ function build() {
       <div id="tabc" class="tabc scroll"></div>
     </section><nav id="tabbar" class="tabbar"></nav>`;
   $('#cv').addEventListener('sceneready', () => { const l = $('#loading'); if (l) { l.classList.add('gone'); setTimeout(() => l.remove(), 500); } }, { once: true });
-  scene = createScene($('#cv'));
+  scene = createScene($('#cv')); bindAim($('#world'));
   $('#cv').addEventListener('fishcatch', e => Audio.sfx(e.detail));
   // 0.17: siyah ekranın asıl nedeni (sis) giderildi; eski geçici seçimi bir kez Yüksek'e döndür
   // 0.20: Yüksek artık kendi ışık hesabımızla (her cihazda çalışır); eski seçim bir kez Yüksek'e döner
@@ -424,7 +424,20 @@ function placeMarks(list, box) {
       if (best) [x, y] = best; else if (!act) { el.style.visibility = 'hidden'; continue; } }
     put.push({ x, y }); el.classList.toggle('edgeL', out && sd < 0); el.classList.toggle('edgeR', out && sd > 0);
     el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`; el.style.visibility = '';
+    const H = el._hs || (el._hs = []), now = performance.now(), l = H[H.length - 1]; if (!l || Math.hypot(l.x - x, l.y - y) > 3) { if (l) l.end = now; H.push({ x, y, t: now, end: 0 }); if (H.length > 24) H.shift(); }
   }
+}
+// İşaret, kişi yürüdükçe yer değiştirir: parmak yolda iken yerinden kayan işaret, son 0,35 sn içinde o noktadaysa dokunuş yine ona sayılır.
+function aimedMark(x, y) {
+  const b = $('#marks').getBoundingClientRect(), now = performance.now(); let best = null, bd = 24; const d0 = (h, t) => h.t <= t && (!h.end || h.end >= t);   // parmağın yola çıktığı an orada olan öncelikli
+  for (const el of document.querySelectorAll('#marks .mk.ev, #marks .mk.job')) for (const h of el._hs || []) { if (h.end && now - h.end > 350) continue; const d = Math.hypot(b.left + h.x - x, b.top + h.y - 19 - y) + (d0(h, now - 180) ? 0 : 12); if (d < bd) { bd = d; best = el; } }
+  return best;
+}
+function bindAim(w) {
+  let a = null;
+  w.addEventListener('touchstart', e => { a = null; const p = e.changedTouches[0], t = e.target.closest('.mk, .tmr') || e.target; if (e.touches.length > 1 || !(t.id === 'cv' || t.matches('.mk.ev, .mk.job, .tmr'))) return; const m = aimedMark(p.clientX, p.clientY); if (m && m !== t) a = { m, x: p.clientX, y: p.clientY }; }, { capture: true, passive: true });
+  w.addEventListener('touchend', e => { const p = e.changedTouches[0], q = a; a = null; if (!q || !q.m.isConnected || Math.hypot(p.clientX - q.x, p.clientY - q.y) > 14) return; e.preventDefault(); e.stopPropagation(); onMark(q.m); }, { capture: true });
+  w.addEventListener('touchcancel', () => { a = null; }, { capture: true });
 }
 
 // İşaretler kamerayla birlikte kayar: parmak kalkana kadar işaret yerinden oynarsa tarayıcı tıklamayı düşürür.
@@ -552,7 +565,7 @@ function jobSheet(id) {
   if (run) {
     foot = `<div class="timer" id="jobtimer">${fmt(E.remaining(run, now()))}</div>
       <div class="acts one"><button data-act="boost" class="adbtn" ${run.boosted ? 'disabled' : ''}>${icon('play')}<span><b>${t.boost[0]}</b><small>${t.boost[1]}</small></span></button></div>`;
-  } else if (st === 'ready') foot = `<button class="cta" data-act="start">${t.start2} · ${fmtDur(E.jobDur(S, id))}</button>`;
+  } else if (st === 'ready') foot = `<button class="cta" data-act="start" data-id="${id}">${t.start2} · ${fmtDur(E.jobDur(S, id))}</button>`;
   else foot = `<p class="muted">${t.state[st] || ''}</p>`;
   return `<div class="sh"><div class="shh">${icon(def.icon)}<b>${name}</b><button class="x" data-act="close" aria-label="${t.close}">×</button></div>
     <p>${desc}</p>

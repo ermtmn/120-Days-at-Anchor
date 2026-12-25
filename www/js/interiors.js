@@ -454,18 +454,18 @@ function bridge() {
   const mah = WD(0x7a3f22, 2, 1, { roughness: 0.5 }), mahD = WD(0x4e2614, 1, 1, { roughness: 0.55 }), brass = M(0xb08a4a, { metalness: 0.85, roughness: 0.3 }),
     blackM = M(0x15181b), grey = PT(0x6f767a, 1, 1, { metalness: 0.4, roughness: 0.5 }), cream = M(0xe9e1c8, { roughness: 0.6 });
   // ön perde: 6 büyük yuvarlak köşeli cam
-  const holes = []; for (let i = 0; i < 6; i++) holes.push([-W / 2 + 0.6 + i * ((W - 1.2) / 5), 1.38, 0.78, 0.7, 0.14]);
+  const holes = []; for (let i = 0; i < 6; i++) holes.push([-W / 2 + 0.6 + i * ((W - 1.2) / 5), 1.29, 0.78, 0.84, 0.14]);
   const fw = windowWall(W, H, holes, oldWallMat('#9a7556', 1 / 2.4, 1 / 1.6, 93)); fw.position.set(0, 0, -D / 2 - 0.02); g.add(fw);
   for (const [cx, cy] of holes) {
-    const fr = new THREE.Mesh(new THREE.ShapeGeometry(rrect(0.86, 0.78, 0.18)), mahD); fr.position.set(cx, cy, -D / 2 + 0.056); g.add(fr);
-    const ig = new THREE.ShapeGeometry(rrect(0.76, 0.68, 0.13)), inner = windowGlass(ig, view); inner.position.set(cx, cy, -D / 2 + 0.059); g.add(inner);
+    const fr = new THREE.Mesh(new THREE.ShapeGeometry(rrect(0.86, 0.92, 0.18)), mahD); fr.position.set(cx, cy, -D / 2 + 0.056); g.add(fr);
+    const ig = new THREE.ShapeGeometry(rrect(0.76, 0.82, 0.13)), inner = windowGlass(ig, view); inner.position.set(cx, cy, -D / 2 + 0.059); g.add(inner);
     const uvs = ig.attributes.uv, pos = ig.attributes.position; for (let i = 0; i < uvs.count; i++) uvs.setXY(i, (pos.getX(i) + cx + W / 2) / W, (pos.getY(i) + cy - 0.85) / 1.0);
     for (const dx of [-0.43, 0.43]) g.add(box(0.03, 0.03, 0.04, brass, cx + dx, cy, -D / 2 + 0.07));     // pirinç mandal
   }
   // pencere altı pervaz ve maun konsol (boydan boya), üstünde pirinç kenar
-  const CZ = -D / 2 + 0.36, CH = 0.92;
+  const CZ = -D / 2 + 0.36, CH = 0.77;   // konsol 1,14 m: üstünden güverte görünür
   g.add(box(W - 0.2, CH, 0.46, mah, 0, CH / 2, CZ), box(W - 0.16, 0.06, 0.52, mahD, 0, CH + 0.03, CZ + 0.02), box(W - 0.2, 0.02, 0.02, brass, 0, CH + 0.06, CZ + 0.28));
-  for (let x = -W / 2 + 0.5; x < W / 2 - 0.3; x += 0.7) { g.add(box(0.55, 0.62, 0.02, mahD, x + 0.3, 0.44, CZ + 0.235)); g.add(box(0.04, 0.04, 0.03, brass, x + 0.5, 0.48, CZ + 0.25)); }
+  for (let x = -W / 2 + 0.5; x < W / 2 - 0.3; x += 0.7) { g.add(box(0.55, 0.54, 0.02, mahD, x + 0.3, 0.39, CZ + 0.235)); g.add(box(0.04, 0.04, 0.03, brass, x + 0.5, 0.48, CZ + 0.25)); }
   // tavan: ahşap kirişler, pirinç lambalar (gemi lambası), saat ve barometre
   for (let z = -D / 2 + 0.3; z < D / 2; z += 0.6) g.add(box(W, 0.1, 0.12, mahD, 0, H - 0.05, z));
   const lamps = [];
@@ -483,18 +483,18 @@ function bridge() {
   }
   // orta: klasik ahşap dümen (maun jant, 8 kollu, pirinç göbek) ve dümen kaidesi
   { const sw = new THREE.Group(); sw.position.set(0, 0, -0.35); g.add(sw);
-    sw.add(box(0.42, 1.0, 0.38, mah, 0, 0.5, 0), box(0.46, 0.05, 0.42, mahD, 0, 1.02, 0), box(0.2, 0.2, 0.2, brass, 0, 1.02, 0.18));
-    const wheel = new THREE.Group(); wheel.position.set(0, 1.12, 0.32); sw.add(wheel);
+    sw.add(box(0.36, 0.74, 0.34, mah, 0, 0.37, 0), box(0.4, 0.045, 0.38, mahD, 0, 0.76, 0), box(0.16, 0.16, 0.2, brass, 0, 0.75, 0.16));
+    const wheel = new THREE.Group(); wheel.position.set(0, 0.79, 0.29); wheel.scale.setScalar(0.72); sw.add(wheel);   // göbek 1,15 m: jant göz hizasının altında
     wheel.add(new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.03, 8, 32), mah));
     for (let i = 0; i < 8; i++) { const a2 = i / 8 * Math.PI * 2, sp = box(0.025, 0.46, 0.025, mahD); sp.position.set(Math.cos(a2) * 0.23, Math.sin(a2) * 0.23, 0); sp.rotation.z = a2 - Math.PI / 2; wheel.add(sp);
       const hd = cyl(0.022, 0.12, mah, Math.cos(a2) * 0.4, Math.sin(a2) * 0.4, 0, 8); hd.rotation.z = a2 - Math.PI / 2; wheel.add(hd); }
     const hub = cyl(0.06, 0.06, brass, 0, 0, 0, 16); hub.rotation.x = Math.PI / 2; wheel.add(hub); }
   // pirinç pusula (binnacle) ve makine telgrafı
-  { const b2 = new THREE.Group(); b2.position.set(-0.9, 0, -0.25); g.add(b2);
+  { const b2 = new THREE.Group(); b2.position.set(-0.9, 0, -0.25); b2.scale.setScalar(0.8); g.add(b2);
     b2.add(cyl(0.16, 1.0, mah, 0, 0.5, 0, 16), cyl(0.2, 0.06, brass, 0, 1.02, 0, 20), new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), M(0x8fb0c2, { roughness: 0.05, metalness: 0.3 })).translateY(1.05));
     for (const sx of [-1, 1]) b2.add(new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 10), M(0x2c4a7a, { metalness: 0.5, roughness: 0.3 })).translateX(sx * 0.27).translateY(0.98)); }
   // tek makine, tek pervane: köprüde bir makine telgrafı olur (çift telgraf çift pervaneli gemidedir)
-  for (const tx of [0.95]) { const tg = new THREE.Group(); tg.position.set(tx, 0, -0.3); g.add(tg);
+  for (const tx of [0.95]) { const tg = new THREE.Group(); tg.position.set(tx, 0, -0.3); tg.scale.setScalar(0.82); g.add(tg);
     tg.add(cyl(0.075, 0.82, brass, 0, 0.41, 0, 20), cyl(0.13, 0.05, brass, 0, 0.025, 0, 24), cyl(0.215, 0.12, brass, 0, 1.05, 0, 40).rotateX(Math.PI / 2));
     const f = new THREE.Mesh(new THREE.CircleGeometry(0.2, 40), telegraphMat()); f.position.set(0, 1.05, 0.066); tg.add(f);
     // kol: göbekten yukarı STOP'un üstünden kasanın dışına uzanır, ucunda tutamak; yazıların üstünü kapatmaz
@@ -509,8 +509,8 @@ function bridge() {
   const df = directionFinder(); df.g.position.set(1.42, CH + 0.06, CZ + 0.02); g.add(df.g); scr.push(df.lamp);
   const es = echoSounder(); es.g.position.set(-2.05, CH + 0.06, CZ + 0.02); es.g.rotation.y = 0.12; g.add(es.g); scr.push(es.pen);
   for (const vx of [-0.45, 0.45]) {                                                                       // sesli haberleşme boruları
-    pipe(g, V(vx, 0.1, CZ + 0.26), V(vx, 1.15, CZ + 0.26), 0.03, brass);
-    const mouth = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.035, 0.1, 14, 1, true), brass); mouth.position.set(vx, 1.2, CZ + 0.26); g.add(mouth); }
+    pipe(g, V(vx, 0.1, CZ + 0.26), V(vx, 0.93, CZ + 0.26), 0.026, brass);
+    const mouth = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.035, 0.1, 14, 1, true), brass); mouth.position.set(vx, 0.97, CZ + 0.26); g.add(mouth); }
   // sol duvar: VHF telsiz (rafta), eski telefon
   const radio = vhfRadio(); radio.position.set(-W / 2 + 0.19, 0.99, -0.64); radio.rotation.y = Math.PI / 2; g.add(radio);
   g.add(box(0.34, 0.04, 0.74, mahD, -W / 2 + 0.2, 0.97, -0.64)); for (const dz of [-0.3, 0.3]) g.add(box(0.24, 0.16, 0.03, mahD, -W / 2 + 0.16, 0.87, -0.64 + dz));

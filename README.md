@@ -176,6 +176,11 @@ npm run simulate     # denge testi (Node gerekir)
 
 1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
 
+### 0.45.5
+- Tarık: sıvalı kollar (ön kol başka MakeHuman gövdesinden tamamlanır), kol saati, yansıtıcısı yalnız omuz ve kolda olan tulum. Nehir: inci küpe ve serbest saç tutamları.
+- Köprüüstü gerçek ölçüye indi: konsol 1,14 m, dümen küçüldü (göbek göz hizasının altında), camlar aşağı doğru büyüdü; dümenin başından ufuk görünür.
+- Parmak yoldayken kayan iş işareti dokunuşu kaybetmez (`aimedMark`, `bindAim`); gözcü: `dokunus.py`.
+
 ### 0.45.4
 - Tarık'ın portresi geldi: 3D yüz, kıvırcık saç, sakal ve lacivert tulum (`agiz.py` portredeki gülen ağzı model için kapatır → `build.py KAYNAK tarik`).
 - Gece kartında adı geçen eşya gerçekten elde: Tarık'ın telefonu, Levan'ın konservesi ve şişesi, Rıza'nın sigarası (`NIGHT_TOOL`). `gece_kartlari.py` bunu da denetler (`ESYA`).

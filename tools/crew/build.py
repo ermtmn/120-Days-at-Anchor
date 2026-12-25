@@ -146,11 +146,11 @@ def suit(H, m, P0, look):
     Lb = np.where(ok, L, 0); lf = gaussian_filter(Lb, 14) / np.maximum(gaussian_filter(ok.astype(float), 14), 1e-3); det = np.clip((L + 12) / (lf + 12), .45, 1.7)[ok]; sat = base.max(2)[ok] - base.min(2)[ok]; big = np.clip(lf[ok] / np.median(lf[ok]), .7, 1.25) ** .35
     fl = {}; c = look(H, X, dict(flat=fl, L=L[ok], rgb=base[ok], sat=sat, n=noise(S, S, 26, 26, 3)[ok], n2=noise(S, S, 5, 5, 4)[ok])); out = np.zeros((S, S, 3)); f_ = fl.get('m', np.zeros(len(X))); det = det * (1 - f_) + f_; out[ok] = np.clip(c * (det * big)[:, None], 0, 255)
     d = out.astype(np.uint8); mk = (~ok).astype(np.uint8) * 255; out = cv2.inpaint(cv2.resize(d, (512, 512)), cv2.resize(mk, (512, 512), interpolation=cv2.INTER_NEAREST), 2, cv2.INPAINT_TELEA); out = np.where(ok[..., None], d, cv2.resize(out, (S, S))); return jpg(cv2.resize(out, (768, 768), interpolation=cv2.INTER_AREA), 84)
-def overall(col, dirt):
+def overall(col, dirt, kisa=False):   # kisa: yansıtıcı yalnız omuzda (sıvalı kollu tulum)
     def f(H, X, q):
         B = H.G.bone; c = np.tile(np.array(col, float), (len(X), 1)); ax = np.abs(X[:, 0]); arm = lambda t: np.abs((X[:, 0] ** 2 + 0) ** .5 * 0 + ((np.stack([ax, X[:, 1], X[:, 2]], 1) - B['upperarm_l']) @ ((B['lowerarm_l'] - B['upperarm_l']) / np.linalg.norm(B['lowerarm_l'] - B['upperarm_l']))) - t)
         sh = B['upperarm_l'][1]; st = np.zeros(len(X)); E = lambda d, w: 1 - sm(w * .8, w, d); torso = (ax < .19) & (X[:, 1] > B['pelvis'][1] + .1)
-        st = np.maximum(st, E(np.abs(ax - .118), .021) * torso * (X[:, 1] > B['spine_02'][1] + .01)); st = np.maximum(st, E(np.abs(X[:, 1] - B['spine_02'][1] - .005), .021) * (ax < .2) * torso); st = np.maximum(st, E(arm(.13), .02) * (ax > .2)); st = np.maximum(st, E(np.abs(X[:, 1] - .36), .024) * (X[:, 1] < .7))
+        st = np.maximum(st, E(np.abs(ax - .118), .021) * torso * (X[:, 1] > (B['spine_03'][1] + .035 if kisa else B['spine_02'][1] + .01))); st = np.maximum(st, (not kisa) * E(np.abs(X[:, 1] - B['spine_02'][1] - .005), .021) * (ax < .2) * torso); st = np.maximum(st, (not kisa) * E(arm(.13), .02) * (ax > .2)); st = np.maximum(st, E(np.abs(X[:, 1] - .36), .024) * (X[:, 1] < .7))
         g = np.array([186, 184, 172.]); st = (st * (1 - .55 * sm(.55, .75, q['n2'])))[:, None]; c = c * (1 - st) + g * st; d = (sm(.52, .8, q['n']) * dirt)[:, None]; c = c * (1 - d) + np.array([38, 32, 28.]) * d
         belt = E(np.abs(X[:, 1] - B['pelvis'][1] - .06), .03) * (ax < .22); q['flat']['m'] = E(np.abs(X[:, 1] - B['pelvis'][1] - .055), .055) * (ax < .24); return c * (1 - .12 * belt)[:, None]
     return f
@@ -186,7 +186,7 @@ LOOK = dict(
  yasar=dict(paca=(42, 45, 53), b=dict(gobek=.085, yan=.13, om=1.05), suit=yasar_suit, hair=((104, 98, 92), (184, 178, 170)), fur=[]),
  levan=dict(paca=(44, 50, 63), b=dict(gobek=0, yan=0, om=1.02), suit=levan_suit, hair=None, fur=[(dots(beard, moustache(112, droop=26)), .0042, 5, ((20, 17, 16), (72, 58, 48)))]),
  deniz=dict(paca=(26, 28, 36), b=dict(gobek=-.006, yan=-.04, om=.97), suit=deniz_suit, hair=((30, 23, 19), (74, 57, 45)), fur=[]),
- tarik=dict(paca=(32, 38, 60), b=dict(gobek=-.008, yan=-.03, om=1.0), suit=overall((36, 42, 68), .35), hair=((26, 19, 16), (118, 84, 62)), fur=[], tisort=(24, 25, 29), boya=(lambda u, v, X: .55 * beard(u, v, X) * np.maximum(sm(745, 860, v), sm(.075, .055, X[:, 2])), ((40, 31, 27), (112, 84, 68)))))
+ tarik=dict(paca=(32, 38, 60), b=dict(gobek=-.008, yan=-.03, om=1.0), suit=overall((36, 42, 68), .35, True), sivali=((36, 42, 68), (186, 184, 172)), hair=((26, 19, 16), (118, 84, 62)), fur=[], tisort=(24, 25, 29), boya=(lambda u, v, X: .55 * beard(u, v, X) * np.maximum(sm(745, 860, v), sm(.075, .055, X[:, 2])), ((40, 31, 27), (112, 84, 68)))))
 def pts(m): return np.concatenate([(m['P'][m['I']] * np.array(w)[None, :, None]).sum(1) for w in ((1, 0, 0), (0, 1, 0), (0, 0, 1), (.33, .33, .34), (.5, .5, 0), (0, .5, .5), (.5, 0, .5), (.7, .15, .15), (.15, .7, .15), (.15, .15, .7))])
 def curls(H, src, name, k):    # başka kişinin saçı bu başa oturur; uçları bukle bukle kabarır
     F = Glb(f'{SRC}/{src}.glb'); G = H.G; f, h = F.bone['Head'], G.bone['Head']; top = lambda g: g.meshes['base.001']['P'][:, 1].max() - g.bone['Head'][1]; q = top(G) / top(F); m = dict(F.meshes[name]); P = (m['P'] - f) * q; c = np.array([0, .10 * q, .02]); d = P - c; y = sm(-.02, .06, d[:, 1])
@@ -198,8 +198,48 @@ def tint_curl(img, a, b, seed):     # kıvırcık: tutamlar halka halka
         x, y = R.integers(0, S, 2); r0 = R.uniform(9, 24); g = R.uniform(0, 360); w = R.uniform(110, 230); el_ = R.uniform(.55, .95); tone = R.uniform(0, 1) ** 1.6 * (.35 + .65 * n / 5200); rot = R.uniform(0, 180)
         for k in range(4): v = np.clip(tone + R.uniform(-.14, .14), 0, 1); cv2.ellipse(c, (int(x), int(y)), (int(r0 - k * 2.4), int((r0 - k * 2.4) * el_)), rot, g, g + w, [float(z) for z in a * (1 - v) + b * v], 1 + (k == 1), cv2.LINE_AA)
     return webp(Image.fromarray(np.dstack([c, al])).resize((512, 512), Image.LANCZOS), 84)
+def forearm(H, src='m1_casual'):   # sıvalı kol: kaynak gövdede elbise altında kalan ön kol yoktur, aynı dokulu başka gövdeden tamamlanır
+    F = Glb(f'{SRC}/{src}.glb'); G, m, q = H.G, H.m, F.meshes['base.001']; key = lambda U: np.round(U * 4096).astype(int); dic = {}
+    for i, u in enumerate(key(m['UV'])): dic.setdefault(tuple(u), i)
+    add = []; k = np.linalg.norm(G.bone['hand_l'] - G.bone['lowerarm_l']) / np.linalg.norm(F.bone['hand_l'] - F.bone['lowerarm_l'])
+    JM = np.array([G.joints.index(j) if j in G.joints else 0 for j in F.joints]); P, UV, J, W, I = [m['P']], [m['UV']], [m['J']], [m['W']], [m['I']]; n0 = len(m['P'])
+    for sd in 'lr':
+        e, w = F.bone['lowerarm_' + sd], F.bone['hand_' + sd]; d = w - e; t = ((q['P'] - e) @ d) / (d @ d); rr = np.linalg.norm(q['P'] - e - np.outer(t, d), axis=1); ok = (t > -.25) & (t < 1.05) & (rr < .07 / k) & (q['P'][:, 0] * (1 if sd == 'l' else -1) > .1)
+        sh = np.array([dic.get(tuple(u), -1) if o else -1 for u, o in zip(key(q['UV']), ok)]); tri = q['I'][ok[q['I']].all(1) & ~(sh[q['I']] >= 0).all(1)]; ids, inv = np.unique(tri, return_inverse=True); X = G.bone['lowerarm_' + sd] + (q['P'][ids] - e) * k; s0 = sh[ids]; c = s0 >= 0
+        off = m['P'][s0[c]] - X[c]; tr = cKDTree(X[c]); dd, ii = tr.query(X, k=8); g = np.exp(-(dd / .02) ** 2) + 1e-9; o = (off[ii] * g[..., None]).sum(1) / g.sum(1)[:, None]; X = X + o * np.exp(-(dd[:, 0] / .05) ** 2)[:, None]; X[c] = m['P'][s0[c]]
+        print('ön kol', sd, len(ids), 'ortak', int(c.sum()), 'kayma mm', (np.linalg.norm(off, axis=1).mean() * 1000).round(1)); P.append(X); UV.append(q['UV'][ids]); J.append(JM[q['J'][ids]]); W.append(q['W'][ids]); I.append(inv.reshape(-1, 3) + n0); n0 += len(ids)
+    m.update(P=np.concatenate(P), UV=np.concatenate(UV), J=np.concatenate(J), W=np.concatenate(W), I=np.concatenate(I)); m['N'] = smooth_normals(m['P'], m['I'])
+def rolled(H, s, sleeve, band, cut=.2):   # kolu kısaltır, ucuna yansıtıcı şeritli kıvrım ekler
+    G = H.G; P0 = s['P']; I = s['I']; out = []; keep = np.ones(len(I), bool); S = 64; tx = np.zeros((S, S, 3)) + sleeve; tx[int(.30 * S):int(.62 * S)] = band; tx *= (.9 + .2 * noise(S, S, 3, 3, 5))[..., None]
+    for sd in 'lr':
+        e, w = G.bone['lowerarm_' + sd], G.bone['hand_' + sd]; L = np.linalg.norm(w - e); d = (w - e) / L; t = ((P0 - e) @ d) / L; side = (P0[:, 0] * (1 if sd == 'l' else -1) > .15) & (np.linalg.norm(P0 - e - np.outer(t * L, d), axis=1) < .10) & (t < 1.3); keep &= ~((t[I] > cut - .05) & side[I]).all(1); a = np.cross(d, [0, 0, 1.]); a /= np.linalg.norm(a); b = np.cross(d, a)
+        q = P0[side & (t > cut - .22) & (t < cut + .12)]; v = q - e; v = v - np.outer(v @ d, d); c = v.mean(0); R0 = np.percentile(np.linalg.norm(v - c, axis=1), 62); NA = 28; prof = [(cut - .30, .000), (cut - .28, .006), (cut - .10, .0085), (cut + .03, .0075), (cut + .06, .003), (cut + .03, -.006), (cut - .04, -.016)]; P, U, F = [], [], []
+        for i in range(NA + 1):
+            g = i / NA * 2 * np.pi; rd = a * np.cos(g) + b * np.sin(g)
+            for j, (tt, h) in enumerate(prof): P.append(e + c + d * tt * L + rd * (R0 + h + .0012 * np.sin(5 * g + j))); U.append((i / NA, j / 6))
+        for i in range(NA):
+            for j in range(6): x = i * 7 + j; F += [(x, x + 1, x + 7), (x + 1, x + 8, x + 7)]
+        P, U, F = np.array(P), np.array(U, float), np.array(F); fn = tri_normals(P, F); F = F if (fn[2] @ (P[F[2, 0]] - e - c)) > 0 else F[:, ::-1]; near = cKDTree(P0).query(P)[1]; out.append(dict(name='kol_' + sd, P=P, N=smooth_normals(P, F), UV=U, J=s['J'][near], W=s['W'][near], I=F, mat=dict(ad='kol', rough=.9, double=True), img=jpg(tx, 86)))
+    return keep, out
+def watch(H, P0, t=.90):   # sol bilekte siyah kol saati
+    G = H.G; e, w = G.bone['lowerarm_l'], G.bone['hand_l']; L = np.linalg.norm(w - e); d = (w - e) / L; up = np.array([.45, .9, 0]); up -= d * (up @ d); up /= np.linalg.norm(up); b = np.cross(d, up); v = P0 - e; s = (v @ d) / L; q = v - np.outer(v @ d, d); q = q[(np.abs(s - t) < .055) & (P0[:, 0] > .2) & (np.linalg.norm(q, axis=1) < .06)]; c = q.mean(0); q = q - c; ang = np.arctan2(q @ b, q @ up); r = np.linalg.norm(q, axis=1); NA = 32; P, U, I = [], [], []
+    rad = lambda g: (lambda z: (z * r).sum() / z.sum())(np.exp(-(((ang - g + np.pi) % (2 * np.pi) - np.pi) / .35) ** 2) + 1e-9) + .0012
+    for i in range(NA + 1):
+        g = i / NA * 2 * np.pi; rd = up * np.cos(g) + b * np.sin(g)
+        for h, x in ((0, -.0095), (.0028, -.0085), (.0028, .0085), (0, .0095)): P.append(e + c + d * (t * L + x) + rd * (rad(g) + h)); U.append((.1, .1))
+    for i in range(NA):
+        for j in range(3): x = i * 4 + j; I += [(x, x + 1, x + 4), (x + 1, x + 5, x + 4)]
+    o = e + c + d * t * L + up * (rad(0) - .001); n = len(P)
+    for h, R in ((0, .0165), (.0075, .0165), (.0085, .0148), (.0085, 0)):
+        for i in range(NA + 1): g = i / NA * 2 * np.pi; P.append(o + up * h + (d * np.cos(g) + b * np.sin(g)) * R); U.append((.1, .1) if R > .0149 else (.6 + .38 * np.cos(g) * R / .0148, .6 + .38 * np.sin(g) * R / .0148))
+    for k in range(3):
+        for i in range(NA): x = n + k * (NA + 1) + i; I += [(x, x + 1, x + NA + 1), (x + 1, x + NA + 2, x + NA + 1)]
+    S = 256; f = np.zeros((S, S, 3), np.uint8); f[:] = (20, 21, 24); m = (int(.6 * S), int(.6 * S)); cv2.circle(f, m, int(.36 * S), (44, 48, 56), -1, cv2.LINE_AA)
+    for k in range(12): g = k * np.pi / 6; z = lambda R: (int(m[0] + np.cos(g) * R * S), int(m[1] + np.sin(g) * R * S)); cv2.line(f, z(.27), z(.33), (225, 228, 232), 4 if k % 3 == 0 else 2, cv2.LINE_AA)
+    cv2.line(f, m, (int(m[0] + .14 * S), int(m[1] - .1 * S)), (235, 235, 235), 5, cv2.LINE_AA); cv2.line(f, m, (int(m[0] - .1 * S), int(m[1] - .21 * S)), (235, 235, 235), 3, cv2.LINE_AA)
+    P, U, I = np.array(P), np.array(U, float), np.array(I); J = np.zeros((len(P), 4), int); J[:, 0] = G.joints.index('lowerarm_l'); W = np.zeros((len(P), 4)); W[:, 0] = 1; return dict(name='saat', P=P, N=smooth_normals(P, I), UV=U, J=J, W=W, I=I, mat=dict(ad='saat', rough=.45, double=True), img=jpg(f, 90))
 def make(who, dst):
-    H = Head(who); L = LOOK[who]; H.c.get('sac') and curls(H, *H.c['sac']); Hm = next((v for k, v in H.G.meshes.items() if 'short' in k), None); H.c['beard'] = L['fur'][0][0::3] if L['fur'] and who != 'hamdi' else None; H.c['tuy'] = L['fur'][0][0] if L['fur'] else None; H.c['kafa'] = (pts(Hm), np.array(L['hair'][0]) * .5 + np.array(L['hair'][1]) * .3) if L['hair'] else None; 
+    H = Head(who); L = LOOK[who]; H.c.get('sac') and curls(H, *H.c['sac']); Hm = next((v for k, v in H.G.meshes.items() if 'short' in k), None); L.get('sivali') and forearm(H); H.c['beard'] = L['fur'][0][0::3] if L['fur'] and who != 'hamdi' else None; H.c['tuy'] = L['fur'][0][0] if L['fur'] else None; H.c['kafa'] = (pts(Hm), np.array(L['hair'][0]) * .5 + np.array(L['hair'][1]) * .3) if L['hair'] else None; 
     if L.get('boya'): H.c['beard'] = L['boya']; H.c['tuy'] = dots(beard, moustache(120, droop=26))
     t = H.texture(); m = H.m
     if L.get('tisort'):     # yakanın içindeki tişört
@@ -207,7 +247,8 @@ def make(who, dst):
     P = bodyshape(H, H.warp(m['P']), m['J'], m['W'], L['b']); out = [dict(m, P=P, N=smooth_normals(P, m['I']), mat=dict(ad='skin', rough=.75), img=jpg(t, 86))]
     e = H.G.meshes['low-poly.001']; out.append(dict(e, P=H.warp(e['P']), mat=dict(ad='eye', rough=.4), img=jpg(np.asarray(e['img'].convert('RGB')).astype(float), 90)))
     for k, s in H.G.meshes.items():
-        if 'suit' in k: Q = bodyshape(H, s['P'], s['J'], s['W'], L['b']); out.append(dict(s, P=Q, mat=dict(ad='kiyafet', rough=.9), img=suit(H, s, s['P'], L['suit']))); Sp = Q
+        if 'suit' in k: Q = bodyshape(H, s['P'], s['J'], s['W'], L['b']); out.append(dict(s, P=Q, mat=dict(ad='kiyafet', rough=.9), img=suit(H, s, s['P'], L['suit']))); Sp = Q; roll = L.get('sivali') and rolled(H, dict(s, P=Q), *L['sivali'])
+        if 'suit' in k and L.get('sivali'): out[-1]['I'] = s['I'][roll[0]]; out += roll[1] + [watch(H, P)]
         if 'shoes' in k:      # bot koncu paçadaki yırtıktan görünmesin: paça rengini alır
             sh = np.asarray(s['img'].convert('RGB').resize((256, 256))).astype(float) * [.45, .4, .38]; T, B, _ = raster(s['UV'] * 256, np.zeros(len(s['P'])), s['I'], 256, 256); ok = T >= 0; y = (s['P'][s['I'][T[ok]]] * B[ok][:, :, None]).sum(1)[:, 1]; q = sh[ok]; q[y > .118] = L['paca']; sh[ok] = q; out.append(dict(s, mat=dict(ad='ayakkabi'), img=jpg(sh, 84)))
         if 'short' in k and L['hair']: Q = H.warp(s['P']); tp = Q[:, 1].max(); Q[:, 1] -= .010 * sm(.05, .11, Q[:, 2]) * sm(tp - .035, tp - .062, Q[:, 1]); Q[:, 2] += .002 * sm(.03, .11, Q[:, 2]); out.append(dict(s, P=Q, mat=dict(ad='sac', cut=.45, double=True), img=(tint_curl if H.c.get('sac') else tint_hair)(s['img'], *L['hair'], 11)))

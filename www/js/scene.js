@@ -1820,7 +1820,7 @@ export function createScene(canvas) {
     P.x = deckPos.x; P.z = deckPos.z; P.y = deckPos.f + EYE_H;
   }
   function fpEyeDefault(k) {
-    const v = fpEye0(k); if (k === 'deck') return v; v.y = (LOC[k].scene.userData.box?.y0 || 0) + EYE_H; const L = LOC[k], N = roomNav(L, L.floors ? L.floor || 0 : 0); L.lastOk = null; if (N && !N.ok(v.x, v.z)) { const n = N.near(v); v.x = n.x; v.z = n.z; } return v;
+    const v = fpEye0(k); if (k === 'deck') return v; v.y = (LOC[k].scene.userData.box?.y0 || 0) + EYE_H + (k === 'bridge' ? 0.05 : 0); const L = LOC[k], N = roomNav(L, L.floors ? L.floor || 0 : 0); L.lastOk = null; if (N && !N.ok(v.x, v.z)) { const n = N.near(v); v.x = n.x; v.z = n.z; } return v;
   }
   function fpEye0(k) {
     if (k === 'deck') return new THREE.Vector3(-2.72, DECK + EYE_H, 10.4);   // iskele geçidinde, köşkün önünde, pruvaya bakarak
