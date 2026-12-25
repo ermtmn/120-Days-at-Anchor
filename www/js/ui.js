@@ -13,7 +13,7 @@ import { createScene } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.45.0';
+const VERSION = '0.45.1';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -364,7 +364,7 @@ function drawMarks(t) {
   if (tb) {
     // düğmeler yalnız iş listesi değişince kurulur; her saniye sadece süre yazısı güncellenir (dokunuş kaybolmasın)
     const keyS = S.jobs.map(j => j.id).join(',') + lang;
-    if (tb.dataset.k !== keyS) { tb.dataset.k = keyS;
+    if (tb.dataset.k !== keyS) { tb.dataset.k = keyS; tb.classList.toggle('many', S.jobs.length > 4);   // kalabalıkta iki sütun, isimsiz
       tb.innerHTML = S.jobs.map(j => `<button class="tmr" data-job="${j.id}">${icon(JOBS[j.id].icon)}<b></b><small>${T().crew[JOBS[j.id].who][0]}</small></button>`).join('');
       tb.querySelectorAll('[data-job]').forEach(b => b.onclick = () => onMark(b)); }
     for (const j of S.jobs) { const bEl = tb.querySelector(`[data-job="${j.id}"] b`), v = fmt(E.remaining(j, t)); if (bEl && bEl.textContent !== v) bEl.textContent = v; }
@@ -407,7 +407,9 @@ function placeMarks(list, box) {
   const W2 = box.clientWidth || innerWidth, H2 = box.clientHeight || innerHeight, bar = $('#locbar'), wt = box.getBoundingClientRect().top;
   const top = (bar ? bar.getBoundingClientRect().bottom - wt : 120) + 46, tm = $('#timers'), topR = tm && tm.childElementCount ? tm.getBoundingClientRect().bottom - wt + 46 : top, bot = H2 - 236;
   const put = [], tags = scene.tagRects(), hitTag = (x, y) => tags.find(q => Math.abs(q.x - x) < q.w + 22 && y > q.y - q.h - 1 && y - 42 < q.y + q.h + 1), edge = { '-1': top + 60, 1: Math.max(topR, top + 60) };
-  list.sort((a, b) => a.p.d - b.p.d);
+  // önce yapılabilecek işler ve olaylar yer bulur; yapılmışlar boş yer kalırsa görünür
+  const isAct = it => /\b(ev|ready|running)\b/.test(it.cls), clash = (x, y) => put.some(q => Math.abs(q.x - x) < 42 && Math.abs(q.y - y) < 41);
+  list.sort((a, b) => isAct(b.it) - isAct(a.it) || a.p.d - b.p.d);
   for (const { el, p, it } of list) {
     const act = it.cls.includes('ev') || it.cls.includes('ready') || it.cls.includes('running');   // yapılmış/meşgul işler kenarda yer tutmaz
     let { x, y } = p; const out = p.behind || x < 14 || x > W2 - 14;
@@ -417,6 +419,9 @@ function placeMarks(list, box) {
     else { x = Math.max(26, Math.min(W2 - 26, x)); y = Math.max(x > W2 - 130 ? topR : top, Math.min(bot, y));
       for (let k = 0; k < 6; k++) { const q = put.find(q => Math.abs(q.x - x) < 42 && Math.abs(q.y - y) < 40); if (!q) break; y = q.y + 42; }
       for (let k = 0, q; k < 5 && (q = hitTag(x, y)); k++) { const u = q.y - q.h - 3; y = u - 42 > top - 46 && !put.some(o => Math.abs(o.x - x) < 42 && Math.abs(o.y - u) < 40) && !hitTag(x, u) ? u : q.y + q.h + 45; } }
+    if (clash(x, y) || y > bot || y < top) {   // sıkışık ekran: çakışmayan en yakın boş yer aranır (önce isimleri de örtmeyen)
+      let best = null, bd = 1e9; for (const tagOk of [false, true]) { for (let cx = 30; cx <= W2 - 26; cx += 22) for (let cy = cx > W2 - 130 ? topR : top; cy <= bot; cy += 14) { const d = Math.hypot(cx - x, (cy - y) * 0.8); if (d < bd && !clash(cx, cy) && (tagOk || !hitTag(cx, cy))) { bd = d; best = [cx, cy]; } } if (best) break; }
+      if (best) [x, y] = best; else if (!act) { el.style.visibility = 'hidden'; continue; } }
     put.push({ x, y }); el.classList.toggle('edgeL', out && sd < 0); el.classList.toggle('edgeR', out && sd > 0);
     el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`; el.style.visibility = '';
   }

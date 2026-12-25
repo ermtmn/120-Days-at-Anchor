@@ -176,6 +176,11 @@ npm run simulate     # denge testi (Node gerekir)
 
 1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
 
+### 0.45.1
+- Kısa boylular minderin içine gömülmeden oturur (`SIT_Y`); paspas ve süpürge göğüs hizasında tutulur.
+- İş işaretleri dar ekranda üst üste binmez; yapılabilecek işler önce yer bulur (`placeMarks`). Yeni gözcü: `isaretler.py`.
+- Yolu iş başındaki biri kapatmışsa öbür yandan dolaşılır (`yieldStep`, `mainPath(a, b, avoid)`); iskandil ana güvertenin kıçında, yağmur brandası ambarın kıç ucunda yapılır; böylece iki yan geçit aynı anda kapanmaz. Dörtten çok iş sürerken sayaçlar iki sütuna iner. Yağmurda boya ve güverte yıkama çıkmaz. Yeni gözcü: `hepbirden.py`.
+
 ### 0.45.0 (kaptanla birlikte 8 kişi)
 - Yeni mürettebat: **Nehir** (1. Zabit) ve **Tarık** (Gemici); kişilikleri senaryodan, olay örgüsü oyunun kendisinden. Kartları `www/js/cards_new.js`, gece olayları `nights.js`, kamaraları `interiors.js`.
 - Yeni işler: harita (`chart`), tank iskandili (`sound`), güverte yıkama (`wash`), bulaşık (`dishes`). Kişi başı tüketim ve başlangıç kumanyası yeni sayıya göre ayarlı; eski kayıtlar açılırken tamamlanır.

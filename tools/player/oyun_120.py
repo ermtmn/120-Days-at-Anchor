@@ -101,12 +101,12 @@ def isine_bak(r, j):   # başlattığı işin yanına gidip bakar: karakter kart
     l, w, _, al, _ = BEK[j]
     if Z.setdefault('isg', {}).get(j, 0) >= 6: return
     r.page.evaluate("l=>{__dbg.scene.setLocation(l);__dbg.scene.setState(__dbg.S)}", l)
-    for _ in range(60):
+    for _ in range(200):
         r.page.wait_for_timeout(300)
         q = r.page.evaluate("([w,j,al])=>{const s=__dbg.scene,g=s._walk.crew[w],u=g.userData;if(!__dbg.S.jobs.some(x=>x.id===j))return 2;if(u.job!==j||u.loc!==s.location||u.path.length)return 0;if(j==='fish')return s._rod.visible?1:0;if(u.act?.job!==j)return 0;const n=new Set();g.traverse(o=>n.add(o.name));return al.every(a=>n.has(a))&&u.act.miss<.012?1:0}", [w, j, al])
         if q: break
     Z['isg'][j] = Z['isg'].get(j, 0) + 1
-    if not q: r.log('GÖREV', f"{Z['day']}. gün {j}: {w} yazan işi yapmıyor ya da aleti yok"); shot(r, 'gorev_' + j); Z.setdefault('gor', {}).setdefault('görev ' + j, 0); Z['gor']['görev ' + j] += 1
+    if not q: r.log('GÖREV', f"{Z['day']}. gün {j}: {w} yazan işi yapmıyor ya da aleti yok " + str(r.page.evaluate("w=>{const s=__dbg.scene,g=s._walk.crew[w],u=g.userData,f=v=>v.x.toFixed(1)+','+v.y.toFixed(1)+','+v.z.toFixed(1);return [u.loc,s.location,u.job,u.mode,f(g.position),'→',f(u.target),u.path.length,'takılma',u.blkT,'yol verme',!!u.yield,'iş',u.act?.job,'kol',u.act?.miss,'kaptan',f(s._cam.eye)].join(' ')}", w))); shot(r, 'gorev_' + j); Z.setdefault('gor', {}).setdefault('görev ' + j, 0); Z['gor']['görev ' + j] += 1
     for _ in range(3): gozle(r); r.page.wait_for_timeout(200)
 def tempo(r):
     r.log('GÖREV', 'yerinde bakılan işler: ' + ' '.join(f'{k}×{v}' for k, v in Z.get('isg', {}).items()))

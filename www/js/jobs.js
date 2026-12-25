@@ -35,7 +35,7 @@ export const JOBS = {
   },
   paint: {
     who: 'hamdi', dur: 9 * 60, icon: 'h', once: true,
-    avail: s => fit(s, 'hamdi'),
+    avail: s => s.weather !== 'rain' && fit(s, 'hamdi'),   // yağmurda yapılmaz
     done: (s, r) => ({ h: 4, mo: { hamdi: 3 }, hp: { hamdi: -1 } })
   },
   // Yaşar (aşçı)
@@ -93,7 +93,7 @@ export const JOBS = {
   // Tarık (gemici)
   wash: {
     who: 'tarik', dur: 8 * 60, icon: 'clean', once: true,
-    avail: s => fit(s, 'tarik'),
+    avail: s => s.weather !== 'rain' && fit(s, 'tarik'),   // yağmurda yapılmaz
     done: (s, r) => ({ h: 1, m: 1, hp: { tarik: -1 } })
   },
   dishes: {

@@ -8,7 +8,8 @@ import { makePoser } from './pose.js';
 
 const BASE = 'models/crew/';
 // Yüz, saç, sakal ve kıyafetler portrelere göre modele işlenmiştir (tools/crew/build.py)
-export const CREW_HEIGHT = 1.2; // sahne birimi (gemi ölçeğine göre okunur boy)
+export const SIT_Y = 0.421;   // otururken kalça yüksekliği
+const CREW_HEIGHT = 1.2; // sahne birimi (gemi ölçeğine göre okunur boy)
 
 let assetsP = null;
 function loadAssets(ids) {
@@ -70,7 +71,7 @@ function buildPerson(id, src, anim) {
     const p0 = i0 * 3, p1 = i1 * 3;
     dp.set(cl.p[p0] + (cl.p[p1] - cl.p[p0]) * a, cl.p[p0 + 1] + (cl.p[p1 + 1] - cl.p[p0 + 1]) * a, cl.p[p0 + 2] + (cl.p[p1 + 2] - cl.p[p0 + 2]) * a).multiplyScalar(AR.hs / 1000);
     if (cl.inplace) { dp.x = 0; dp.z = 0; }
-    if (!only) { dp.applyQuaternion(AR.hq);
+    if (!only) { dp.applyQuaternion(AR.hq); if (cl.sit) dp.y += Math.max(0, SIT_Y - AR.pelRest.y - cl.p[1] * AR.hs / 1000);   // kısa boylu da minderin üstüne oturur, içine gömülmez
     tv.copy(dp).add(AR.pelRest).applyMatrix4(root.matrixWorld);
     pel.parent.updateWorldMatrix(true, false); mInv.copy(pel.parent.matrixWorld).invert(); pel.position.copy(tv.applyMatrix4(mInv)); }
     for (let k2 = 0; k2 < NB; k2++) {
@@ -85,6 +86,7 @@ function buildPerson(id, src, anim) {
     }
   }
 
+  for (const k3 of Object.keys(anim.clips)) if (k3.startsWith('sit')) anim.clips[k3].sit = true;
   let clip = 'stand', over = null, t0 = Math.random() * 10, speed = 1;
   return {
     root, bones, poser,

@@ -580,3 +580,4 @@ details.credits { color: var(--mute); font-size: 12px; padding: 4px 6px 10px; } 
 .jdec h4 { gap: 10px; } .jdec h4 span { white-space: nowrap; }
 /* Küçük ekranda 5 iş sürerken sayaçlar kartın kapatma düğmesini örtüyordu */
 #sheet { z-index: 6; }
+.timers.many { display: grid; grid-template-columns: auto auto; gap: 5px; justify-items: end; } .timers.many .tmr small { display: none; } .timers.many .tmr { min-height: 32px; padding: 4px 9px; }

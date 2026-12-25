@@ -8,6 +8,8 @@ Düğmeye basan oyuncu (`tools/player`) çökme, taşma ve dengeyi bulur; bunlar
 | `gece_kartlari.py CIKTI` | Her gece olayı: üstteki saat, açılan yer, adı geçenler sahnede mi |
 | `esya.py` | Havada duran, iç içe geçen, çift olan eşya; eşyadan geçen oda yolları |
 | `davranis.py 40` | Mürettebat: eşyanın içinde, salonda ayakta, yerinde yürüyen, iç içe |
+| `isaretler.py` | İş ve olay işaretleri dar ekranda birbirini, isimleri ya da sayaçları örtüyor mu, hepsine dokunulabiliyor mu |
+| `hepbirden.py` | Güvertedeki işler aynı anda verilince herkes işine varıyor mu, biri dar geçidi kapatıp ötekini bekletiyor mu |
 | `temas.py` | El tuttuğu şeye değiyor mu (bardak, sigara, olta; santimetreyle), beden masaya giriyor mu, bardak dudağa geliyor mu, herkes konuşana bakıyor mu. Oynayan sanal oyuncu da 120 gün boyunca aynı denetimi yapar (`GÖZCÜ` satırları) |
 | `gorev.py CIKTI` | Kartta yazan işle karakterin yaptığı aynı mı: her işi arayüzden başlatır; alet elde mi, el değiyor mu, hareket ediyor mu, bakış işte mi. **Kareleri gözle incele** |
 | `govde.py 60` | Gövde gerçek yüzeylerin içine giriyor mu. Oyunun yürüme haritasına sormaz (harita yanlışsa `davranis.py` göremez, bu görür) |

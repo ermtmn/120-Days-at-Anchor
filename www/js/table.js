@@ -7,7 +7,7 @@ const TOP = 0.514, RIM = 0.06 - CUP_H, RAD = 0.0175;
 const mix = (A, B, k) => ({ w: A.w.clone().lerp(B.w, k), q: A.q.clone().slerp(B.q, k), k: A.k + (B.k - A.k) * k });
 
 // cup: { home: V3 (tabağın yeri, dünya), cup: Group (elde taşınan bardak) }
-export function sitAct(side, tea, { smoke = false, seed = Math.random(), thick = 0 } = {}) {
+export function sitAct(side, tea, { smoke = false, seed = Math.random(), thick = 0, reach = 0 } = {}) {
   const sg = side === 'r' ? -1 : 1, os = side === 'r' ? 'l' : 'r';       // sağ el -x tarafında
   let ph = 'rest', T = seed * 6, D = 3 + seed * 6, sm = 'rest', sT = 0, sD = 2 + seed * 3, first = true;
   const fold = seed > 0.45;                                                // kimi kolunu önüne kavuşturur, kimi elini uzatır: herkes aynı durmasın
@@ -21,7 +21,7 @@ export function sitAct(side, tea, { smoke = false, seed = Math.random(), thick =
       if (act.frozen) dt = 0; else T += dt; if (T >= D && !act.frozen) { if (!(ph === 'rest' && (talking || sm !== 'rest'))) { T = 0; [ph, D] = NEXT[ph]; if (ph === 'rest') D = 5 + Math.random() * 8; } }
       if (smoke) { sT += dt; if (!act.frozen && sT >= sD && !(sm === 'rest' && ph !== 'rest')) { sT = 0; [sm, sD] = { rest: ['up', 1.0], up: ['drag', 1.6], drag: ['down', 1.1], down: ['rest', 5 + Math.random() * 6] }[sm]; } }
       act.ph = ph; act.sipping = ph === 'sip' || (ph === 'lift' && T > 0.6 * D) || sm === 'drag';
-      act.lean = 0.12 + Math.sin(t * 1.5 + seed * 9) * 0.008 - 0.05 * act.lift(); act.gazeK = 1 - 0.75 * act.lift();
+      act.lean = 0.12 + reach + Math.sin(t * 1.5 + seed * 9) * 0.008 - 0.05 * act.lift(); act.gazeK = 1 - 0.75 * act.lift();
     },
     lift() { return Math.max(ph === 'lift' ? S(T / D) : ph === 'sip' ? 1 : ph === 'lower' ? 1 - S(T / D) : 0, sm === 'up' ? S(sT / sD) : sm === 'drag' ? 1 : sm === 'down' ? 1 - S(sT / sD) : 0); },
     arms(P) {
