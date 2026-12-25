@@ -28,7 +28,7 @@ class Head:
             while T[y, x] < 0: x += 1 if x < 450 else -1
             L[k] = (uv[I[T[y, x]]] * B[y, x][:, None]).sum(0)
         s.LM = {k: s.at_uv(u) for k, u in L.items()}
-        b = s.G.meshes['eyebrow001.001']['P']; r = b[b[:, 0] < 0]; q = lambda i: r[i]; s.LM['RbO'] = q(r[:, 0].argmin()); s.LM['RbI'] = q(r[:, 0].argmax()); s.LM['RbM'] = q(np.where(abs(r[:, 0] - r[:, 0].mean()) < .008, r[:, 1], 0).argmax())
+        b = next(v for k, v in s.G.meshes.items() if 'eyebrow' in k)['P']; r = b[b[:, 0] < 0]; q = lambda i: r[i]; s.LM['RbO'] = q(r[:, 0].argmin()); s.LM['RbI'] = q(r[:, 0].argmax()); s.LM['RbM'] = q(np.where(abs(r[:, 0] - r[:, 0].mean()) < .008, r[:, 1], 0).argmax())
         for k in list(s.LM):
             if k[:2] == 'Rb': v = s.LM[k].copy(); v[0] *= -1; s.LM['L' + k[1:]] = v
         s.fit()
@@ -164,10 +164,10 @@ def box(c, s, col, H, bone, uvc, rot=None):
     P = np.array([[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)], float) * s / 2; F = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]; V, I, U = [], [], []
     for k, f in enumerate(F): b = len(V); V += [P[i] for i in f]; U += [uvc] * 4 if k != 3 else [(.02, .02), (.02, .98), (.98, .98), (.98, .02)]; I += [(b, b + 1, b + 2), (b, b + 2, b + 3)]
     V = np.array(V); V = V if rot is None else V @ rot.T; return V + c, np.array(U, float), np.array(I)
-def epaulettes(H, Ps, m):
+def epaulettes(H, Ps, m, bars=(.62, .8)):
     """omuzdaki apolet: lacivert zemin, sırma şeritler"""
     B = H.G.bone; S = 128; t = np.zeros((S, S, 3)) + [22, 26, 42]
-    for x in (.62, .8): t[:, int((x - .045) * S):int((x + .045) * S)] = [205, 160, 62]
+    for x in bars: t[:, int((x - .045) * S):int((x + .045) * S)] = [205, 160, 62]
     t[:6] = t[-6:] = [150, 118, 50]; out = []; b = 0; P, U, I, J = [], [], [], []
     for s in (1, -1):
         x0, x1 = .104, .166; top = lambda x: Ps[(np.abs(Ps[:, 0] - s * x) < .012) & (Ps[:, 1] > B['spine_03'][1] + .1)]; a, c = [q[q[:, 1].argmax()] for q in (top(x0), top(x1))]; d = c - a; L = np.linalg.norm(d); d /= L; z = np.array([0, 0, 1.]); n = np.cross(z, d) * s; z = np.cross(d, n) ; R = np.stack([d, n, z], 1); V, u, i = box((a + c) / 2 + n * .0015, np.array([L, .006, .05]), None, H, None, (.1, .5), R); P.append(V); U.append(u); I.append(i + b); b += len(V); J += [H.G.joints.index('clavicle_l' if s > 0 else 'clavicle_r')] * len(V)
