@@ -176,8 +176,12 @@ npm run simulate     # denge testi (Node gerekir)
 
 1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
 
+### 0.45.4
+- Tarık'ın portresi geldi: 3D yüz, kıvırcık saç, sakal ve lacivert tulum (`agiz.py` portredeki gülen ağzı model için kapatır → `build.py KAYNAK tarik`).
+- Gece kartında adı geçen eşya gerçekten elde: Tarık'ın telefonu, Levan'ın konservesi ve şişesi, Rıza'nın sigarası (`NIGHT_TOOL`). `gece_kartlari.py` bunu da denetler (`ESYA`).
+
 ### 0.45.3
-- Nehir'in portresi geldi: 3D yüzü portreye göre biçimlendi, beyaz zabit gömleği, yaka ve üç şeritli apolet (`tools/crew/extra.py KAYNAK nehir`, ölçüler `faces.py`). Tarık'ın portresi bekleniyor.
+- Nehir'in portresi geldi: 3D yüzü portreye göre biçimlendi, beyaz zabit gömleği, yaka ve üç şeritli apolet (`tools/crew/extra.py KAYNAK nehir`, ölçüler `faces.py`).
 
 ### 0.45.2
 - Odalarda göz yüksekliği güverteyle aynı (`EYE_H`, mürettebatın göz hizası; önce 1,9–2,2 m gibi duruyordu), odaya girince bakış neredeyse düz (`ROOM_PITCH`). Köprü ve salonun başlangıç yeri/yönü buna göre değişti.

@@ -119,6 +119,21 @@ const BUILD = {
         const a = p.clone().addScaledVector(ax, -0.03), b = V(0.06, 1.05, 0.3), pt = i => { const u = i / N, o = lerp(a, b, u); o.y -= Math.sin(Math.PI * u) * 0.16; return o; }; for (let i = 0; i < N; i++) cord[i].set(pt(i), pt(i + 1));
         P.onRod('l', V(0.15, 0.975, 0.2), V(-1, 0, 0), V(0, -0.2, 0.95)); } };
   },
+  // Gece olayı: telefonu havaya kaldırıp çekim arar, ekranı yüzüne ışık verir (en_zeynep)
+  phone() {
+    const g = new THREE.Group(), p = new THREE.Group(); p.name = 'telefon'; p.add(box(0.05, 0.104, 0.007, BLACK()), box(0.045, 0.096, 0.001, new THREE.MeshBasicMaterial({ color: 0xbfe0ff }), 0, 0, -0.0042)); g.add(p); const lk = V(-0.13, 1.3, 0.3), at = V();
+    return { g, tool: ['telefon'], lean: -0.02, look: lk, step(dt, t) { at.set(-0.14 + Math.sin(t * 0.6) * 0.05, 1.3 + Math.sin(t * 0.9) * 0.015, 0.27); lk.copy(at); p.position.copy(at); p.rotation.set(-0.35, 0, Math.sin(t * 0.6) * 0.12); },
+      arms(P) { const ax = V(0, 1, 0).applyQuaternion(p.quaternion); P.onRod('r', at.clone().addScaledVector(ax, -0.03), ax, V(0.35, 0.3, 0.88)); } };
+  },
+  // Gece olayı: elinde konserveyle donup kalır (s2n_theft); şişeyi elinde tutar (n_bottle)
+  can() {
+    const g = new THREE.Group(), p = new THREE.Group(), at = V(-0.13, 0.86, 0.24); p.name = 'konserve'; p.add(cyl(0.026, 0.07, STEEL(), 0, 0, 0), cyl(0.0265, 0.052, M(0xb23a2c), 0, 0, 0)); p.position.copy(at); g.add(p);
+    return { g, tool: ['konserve'], lean: 0.02, look: V(0, 1.05, 2), step() {}, arms(P) { P.onRod('r', at, UP, V(0.55, 0, 0.83)); } };
+  },
+  bottle() {
+    const g = new THREE.Group(), p = new THREE.Group(), at = V(-0.14, 0.88, 0.25), gl = M(0x2f5a35, { roughness: 0.2, metalness: 0.1 }); p.name = 'şişe'; p.add(cyl(0.022, 0.11, gl, 0, 0, 0), cyl(0.009, 0.03, gl, 0, 0.07, 0, 0.022), cyl(0.0085, 0.04, gl, 0, 0.1, 0), cyl(0.0225, 0.045, M(0xd9cba6), 0, -0.01, 0)); g.add(p);
+    return { g, tool: ['şişe'], lean: 0.02, look: V(0, 1.08, 2), step(dt, t) { at.set(-0.14, 0.88 + Math.sin(t * 1.6) * 0.012, 0.25); p.position.copy(at); }, arms(P) { P.onRod('r', at, UP, V(0.55, 0, 0.83)); } };
+  },
   // Köprüüstü vardiyası: dürbünle ufku tarar
   watch() {
     const g = new THREE.Group(), bi = new THREE.Group(), k = BLACK(); bi.name = 'dürbün'; g.add(bi);

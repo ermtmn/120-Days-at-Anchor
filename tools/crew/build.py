@@ -39,7 +39,7 @@ class Head:
     def fit(s):
         ph = faces.P[s.who]; K = [k for k in ph if k in s.LM]; X = np.array([s.LM[k] for k in K]); y = np.array([ph[k] for k in K], float); s.o = np.array([0, s.LM['nas'][1], s.hb[2] + .04]); s.f = 1.1; w = np.array([.35 if k[1:3] in ('jw', 'ja') or k in ('chin', 'nTip') or k[1] == 'b' else .5 if k[:3] == 'Rea' else 1 for k in K])
         def un(p): s.Rm = Ro.from_euler('yxz', p[:3]); s.s = p[3] * 1000; s.t = p[4:6] * 100
-        def res(p): un(p); return ((s.proj(X) - y) * w[:, None]).ravel()
+        def res(p): un(p); q = ((s.proj(X) - y) * w[:, None]).ravel(); return q if s.c.get('egim') is None else np.append(q, (p[1] - s.c['egim']) * 400)   # gülen yüzde baş eğimi yanılmasın
         r = least_squares(res, [.35, 0, 0, 1.0, 2.1, 1.3], loss='soft_l1', f_scale=4); un(r.x); d2 = y - s.proj(X); print(s.who, 'yön', np.degrees(r.x[:3]).round(1), 'ölçek', s.s.round(), 'artık px', np.abs(d2).mean().round(1), {k: tuple(v.round(0).astype(int)) for k, v in zip(K, d2) if np.abs(v).max() > 7})
         s.res2 = RBFInterpolator(X, d2, kernel='linear', smoothing=1e-4, degree=1)
         # baş uzayında yer değiştirme, sağ-sol bakışımlı
@@ -62,7 +62,7 @@ class Head:
         u, v = ref2(s, X); return s.c['tuy'](u, v, X) if s.c.get('tuy') else np.zeros(len(X))
     def texture(s):
         """portreyi yüz dokusuna işler (TX×TX)"""
-        im = np.asarray(Image.open(f'{ROOT}/www/img/crew/{s.who}.jpg').convert('RGB'));
+        im = np.asarray(Image.open(os.path.join(os.path.dirname(__file__), s.c['foto']) if s.c.get('foto') else f'{ROOT}/www/img/crew/{s.who}.jpg').convert('RGB'));
         if s.c.get('inpaint'): im = im.copy(); mk = np.zeros(im.shape[:2], np.uint8); [mk.__setitem__((slice(b, d), slice(a, c)), 255) for a, b, c, d in s.c['inpaint']]; im = cv2.inpaint(im, mk, 5, cv2.INPAINT_TELEA)
         im = im.astype(float); base = np.asarray(s.m['img'].convert('RGB').resize((TX, TX), Image.LANCZOS)).astype(float); m = s.m
         k = m['P'][m['I']][:, :, 1].min(1) > s.hb[1] - .12; I = m['I'][k]; T, B, _ = raster(m['UV'] * TX, np.zeros(len(m['P'])), I, TX, TX); ok = T >= 0; tr = I[T[ok]]; b = B[ok][:, :, None]; X = (m['P'][tr] * b).sum(1); N0 = smooth_normals(m['P'], m['I']); N = (N0[tr] * b).sum(1)
@@ -185,16 +185,32 @@ LOOK = dict(
  hamdi=dict(paca=(196, 72, 26), b=dict(gobek=.036, yan=.07, om=1.07), suit=overall((214, 78, 28), .3), hair=((44, 37, 32), (104, 94, 84)), fur=[(moustache(118, 764, 828, 24), .0062, 5, ((30, 25, 23), (74, 64, 57)))]),
  yasar=dict(paca=(42, 45, 53), b=dict(gobek=.085, yan=.13, om=1.05), suit=yasar_suit, hair=((104, 98, 92), (184, 178, 170)), fur=[]),
  levan=dict(paca=(44, 50, 63), b=dict(gobek=0, yan=0, om=1.02), suit=levan_suit, hair=None, fur=[(dots(beard, moustache(112, droop=26)), .0042, 5, ((20, 17, 16), (72, 58, 48)))]),
- deniz=dict(paca=(26, 28, 36), b=dict(gobek=-.006, yan=-.04, om=.97), suit=deniz_suit, hair=((30, 23, 19), (74, 57, 45)), fur=[]))
+ deniz=dict(paca=(26, 28, 36), b=dict(gobek=-.006, yan=-.04, om=.97), suit=deniz_suit, hair=((30, 23, 19), (74, 57, 45)), fur=[]),
+ tarik=dict(paca=(32, 38, 60), b=dict(gobek=-.008, yan=-.03, om=1.0), suit=overall((36, 42, 68), .35), hair=((26, 19, 16), (118, 84, 62)), fur=[], tisort=(24, 25, 29), boya=(lambda u, v, X: .55 * beard(u, v, X) * np.maximum(sm(745, 860, v), sm(.075, .055, X[:, 2])), ((40, 31, 27), (112, 84, 68)))))
 def pts(m): return np.concatenate([(m['P'][m['I']] * np.array(w)[None, :, None]).sum(1) for w in ((1, 0, 0), (0, 1, 0), (0, 0, 1), (.33, .33, .34), (.5, .5, 0), (0, .5, .5), (.5, 0, .5), (.7, .15, .15), (.15, .7, .15), (.15, .15, .7))])
+def curls(H, src, name, k):    # başka kişinin saçı bu başa oturur; uçları bukle bukle kabarır
+    F = Glb(f'{SRC}/{src}.glb'); G = H.G; f, h = F.bone['Head'], G.bone['Head']; top = lambda g: g.meshes['base.001']['P'][:, 1].max() - g.bone['Head'][1]; q = top(G) / top(F); m = dict(F.meshes[name]); P = (m['P'] - f) * q; c = np.array([0, .10 * q, .02]); d = P - c; y = sm(-.02, .06, d[:, 1])
+    n = d / np.linalg.norm(d, axis=1, keepdims=True); b = np.sin(P[:, 0] * 210 + 2 * np.sin(P[:, 2] * 130)) * np.sin(P[:, 2] * 190 + 2 * np.sin(P[:, 1] * 150)); P = c + d * (1 + (k - 1) * y)[:, None] + n * (b * .0042 * (.35 + .65 * y) + .001 + .003 * y)[:, None]
+    J = np.array([G.joints.index(j) if j in G.joints else G.joints.index('Head') for j in F.joints]); m.update(P=P + h, J=J[m['J']], N=smooth_normals(P, m['I'])); G.meshes = {**{a: v for a, v in G.meshes.items() if 'short' not in a}, name: m}
+def tint_curl(img, a, b, seed):     # kıvırcık: tutamlar halka halka
+    S = 1024; I = img.convert('RGBA').resize((S, S), Image.LANCZOS); al = np.asarray(I)[..., 3]; R = np.random.default_rng(seed); a, b = np.array(a, float), np.array(b, float); c = np.zeros((S, S, 3), np.uint8); c[:] = a * .8
+    for n in range(5200):      # bukleler: aynı merkezli birkaç kısa yay
+        x, y = R.integers(0, S, 2); r0 = R.uniform(9, 24); g = R.uniform(0, 360); w = R.uniform(110, 230); el_ = R.uniform(.55, .95); tone = R.uniform(0, 1) ** 1.6 * (.35 + .65 * n / 5200); rot = R.uniform(0, 180)
+        for k in range(4): v = np.clip(tone + R.uniform(-.14, .14), 0, 1); cv2.ellipse(c, (int(x), int(y)), (int(r0 - k * 2.4), int((r0 - k * 2.4) * el_)), rot, g, g + w, [float(z) for z in a * (1 - v) + b * v], 1 + (k == 1), cv2.LINE_AA)
+    return webp(Image.fromarray(np.dstack([c, al])).resize((512, 512), Image.LANCZOS), 84)
 def make(who, dst):
-    H = Head(who); L = LOOK[who]; H.c['beard'] = L['fur'][0][0::3] if L['fur'] and who != 'hamdi' else None; H.c['tuy'] = L['fur'][0][0] if L['fur'] else None; H.c['kafa'] = (pts(H.G.meshes['short01.001']), np.array(L['hair'][0]) * .5 + np.array(L['hair'][1]) * .3) if L['hair'] else None; t = H.texture(); m = H.m; P = bodyshape(H, H.warp(m['P']), m['J'], m['W'], L['b']); out = [dict(m, P=P, N=smooth_normals(P, m['I']), mat=dict(ad='skin', rough=.75), img=jpg(t, 86))]
+    H = Head(who); L = LOOK[who]; H.c.get('sac') and curls(H, *H.c['sac']); Hm = next((v for k, v in H.G.meshes.items() if 'short' in k), None); H.c['beard'] = L['fur'][0][0::3] if L['fur'] and who != 'hamdi' else None; H.c['tuy'] = L['fur'][0][0] if L['fur'] else None; H.c['kafa'] = (pts(Hm), np.array(L['hair'][0]) * .5 + np.array(L['hair'][1]) * .3) if L['hair'] else None; 
+    if L.get('boya'): H.c['beard'] = L['boya']; H.c['tuy'] = dots(beard, moustache(120, droop=26))
+    t = H.texture(); m = H.m
+    if L.get('tisort'):     # yakanın içindeki tişört
+        T, Bc, _ = raster(m['UV'] * TX, np.zeros(len(m['P'])), m['I'], TX, TX); ok = T >= 0; X = (m['P'][m['I'][T[ok]]] * Bc[ok][:, :, None]).sum(1); nk = H.G.bone['neck_01']; w = sm(.004, -.002, X[:, 1] - (nk[1] - .012 - .30 * np.clip(X[:, 2] - nk[2], 0, .1))) * (np.abs(X[:, 0]) < .17); t[ok] = t[ok] * (1 - w[:, None]) + np.array(L['tisort'], float) * w[:, None]
+    P = bodyshape(H, H.warp(m['P']), m['J'], m['W'], L['b']); out = [dict(m, P=P, N=smooth_normals(P, m['I']), mat=dict(ad='skin', rough=.75), img=jpg(t, 86))]
     e = H.G.meshes['low-poly.001']; out.append(dict(e, P=H.warp(e['P']), mat=dict(ad='eye', rough=.4), img=jpg(np.asarray(e['img'].convert('RGB')).astype(float), 90)))
     for k, s in H.G.meshes.items():
         if 'suit' in k: Q = bodyshape(H, s['P'], s['J'], s['W'], L['b']); out.append(dict(s, P=Q, mat=dict(ad='kiyafet', rough=.9), img=suit(H, s, s['P'], L['suit']))); Sp = Q
         if 'shoes' in k:      # bot koncu paçadaki yırtıktan görünmesin: paça rengini alır
             sh = np.asarray(s['img'].convert('RGB').resize((256, 256))).astype(float) * [.45, .4, .38]; T, B, _ = raster(s['UV'] * 256, np.zeros(len(s['P'])), s['I'], 256, 256); ok = T >= 0; y = (s['P'][s['I'][T[ok]]] * B[ok][:, :, None]).sum(1)[:, 1]; q = sh[ok]; q[y > .118] = L['paca']; sh[ok] = q; out.append(dict(s, mat=dict(ad='ayakkabi'), img=jpg(sh, 84)))
-        if 'short' in k and L['hair']: Q = H.warp(s['P']); tp = Q[:, 1].max(); Q[:, 1] -= .010 * sm(.05, .11, Q[:, 2]) * sm(tp - .035, tp - .062, Q[:, 1]); Q[:, 2] += .002 * sm(.03, .11, Q[:, 2]); out.append(dict(s, P=Q, mat=dict(ad='sac', cut=.45, double=True), img=tint_hair(s['img'], *L['hair'], 11)))
+        if 'short' in k and L['hair']: Q = H.warp(s['P']); tp = Q[:, 1].max(); Q[:, 1] -= .010 * sm(.05, .11, Q[:, 2]) * sm(tp - .035, tp - .062, Q[:, 1]); Q[:, 2] += .002 * sm(.03, .11, Q[:, 2]); out.append(dict(s, P=Q, mat=dict(ad='sac', cut=.45, double=True), img=(tint_curl if H.c.get('sac') else tint_hair)(s['img'], *L['hair'], 11)))
     for n, (d, l, c, col) in enumerate(L['fur']): out.append(shells(H, P, t, d, l, c, col, 20 + n, f'kil{n}'))
     if who == 'levan': out += [beanie(H, P), hood(H, P)]
     if who == 'deniz': out.append(epaulettes(H, Sp, None))

@@ -1,8 +1,8 @@
-# Nehir (portreli, kadın gövdesi) ve portresi henüz olmayan Tarık: MakeHuman (CC0) gövdesi, saç ve kıyafet boyanıp oyunun biçimine çevrilir.
+# Nehir (kadın gövdesi; öbürleri build.py ile): MakeHuman (CC0) gövdesi, saç ve kıyafet boyanıp oyunun biçimine çevrilir.
 # Portre fotoğrafı gelince faces.py + build.py yoluna geçer.  python3 tools/crew/extra.py KAYNAK_KLASOR
 import sys, os, numpy as np
 from PIL import Image
-SRC = sys.argv[1]; KIM = sys.argv[2:]; sys.argv = [sys.argv[0], SRC, 'yok']
+SRC = sys.argv[1]; sys.argv = [sys.argv[0], SRC, 'yok']
 import build as B
 from glb import Glb
 jpg, sm = B.jpg, B.sm
@@ -51,10 +51,4 @@ def nehir():   # portresi var: yüzü build.py'deki yolla portreye oturur, üst�
     ey, br, el, sh = M['low-poly.001'], M['eyebrow002.001'], M['eyelashes01.001'], M['shoes04.001']; W = lambda m: dict(m, P=H.warp(m['P'])); si = rgb(sh['img'], 256) * .6; T, Bc, _ = B.raster(sh['UV'] * 256, np.zeros(len(sh['P'])), sh['I'], 256, 256); ok = T >= 0; yy = (sh['P'][sh['I'][T[ok]]] * Bc[ok][:, :, None]).sum(1)[:, 1]; q = si[ok]; q[yy > .085] = [24, 26, 34]; si[ok] = q   # ayakkabı koncu paçadan görünmesin
     out('nehir', G, [dict(b, P=P, mat=dict(ad='skin', rough=.62), img=jpg(B.cv2.resize(t.astype(np.float32), (1024, 1024)), 88)), dict(W(ey), mat=dict(ad='eye', rough=.4), img=jpg(rgb(ey['img']), 90)), dict(s, mat=dict(ad='kiyafet', rough=.9), img=paint(s, look)),
         dict(sh, mat=dict(ad='ayakkabi', rough=.8), img=jpg(si, 84)), dict(hair, mat=dict(ad='sac', cut=.42, double=True), img=B.tint_hair(hair['img'], (24, 17, 14), (62, 44, 35), 31)), e, collar(H, G, s['P'])])
-def tarik():
-    G = Glb(f'{SRC}/m1_work.glb'); M = G.meshes; b = M['base.001']; s = next(v for k, v in M.items() if 'suit' in k)
-    def look(X, r): shirt = r.mean(1) > 205; c = np.where(shirt[:, None], [196., 60, 44], [52., 74, 92]); return c, np.zeros(len(X), bool)
-    hr = next(v for k, v in M.items() if any(q in k for q in ('short', 'hair', 'afro', 'curl'))) if any(any(q in k for q in ('short', 'hair', 'afro', 'curl')) for k in M) else None; sho = next(v for k, v in M.items() if 'shoes' in k); eb = next(v for k, v in M.items() if 'eyebrow' in k)
-    out('tarik', G, [dict(b, mat=dict(ad='skin', rough=.62), img=skin(b, [.95, .87, .80])), dict(M['low-poly.001'], mat=dict(ad='eye', rough=.4), img=jpg(rgb(M['low-poly.001']['img']) * [.8, .72, .66], 90)), dict(s, mat=dict(ad='kiyafet', rough=.9), img=paint(s, look)),
-        dict(sho, mat=dict(ad='ayakkabi', rough=.8), img=jpg(rgb(sho['img'], 256) * .7, 84)), dict(hr, mat=dict(ad='sac', cut=.42, double=True), img=B.tint_hair(hr['img'], (34, 25, 20), (62, 45, 33), 33)), brow(eb, (26, 18, 14)), brow(M['eyelashes01.001'], (16, 12, 10))])
-if __name__ == '__main__': [globals()[w]() for w in KIM or ('nehir', 'tarik')]
+if __name__ == '__main__': nehir()

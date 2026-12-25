@@ -2024,14 +2024,14 @@ export function createScene(canvas) {
         }
         turnTo(g, u.faceTo ?? u.face, dt * 4);
         const smoking = u.mode === 'idle' && u.wander?.smoke != null && !u.path.length;
-        clip = u.fishBreak === 'sit' ? 'sit2' : u.fishBreak === 'stand' ? 'stand' : u.mode === 'job' ? JOB_CLIP[u.job] || 'stand' : u.mode === 'sleep' ? 'lie' : u.mode === 'sit' ? (u.seated || u.act ? 'sit2' : 'stand') : u.talk ? 'talk' : u.wave ? 'wave' : smoking ? 'smoke' : IDLE_CLIP[id];
+        clip = u.fishBreak === 'sit' ? 'sit2' : u.fishBreak === 'stand' ? 'stand' : u.mode === 'job' ? JOB_CLIP[u.job] || 'stand' : u.mode === 'sleep' ? 'lie' : u.mode === 'sit' ? (u.seated || u.act ? 'sit2' : 'stand') : id === 'riza' && lastState?.phase === 'night' && lastState.nightCard === 's1n_stars' ? 'smoke' : u.talk ? 'talk' : u.wave ? 'wave' : smoking ? 'smoke' : IDLE_CLIP[id];
         over = u.mode === 'sit' && u.relax ? 'smoke' : null;
         if (clip === 'smoke' || over) smokeStep(g);
       }
       const tea = u.seated && u.loc === 'mess' && LOC.mess.tea?.[id];         // masada: çayını gerçekten eline alır
       if (tea) { if (!u.act || u.act.smoking !== u.relax) { u.act?.home(); u.act = sitAct(id === 'yasar' ? 'l' : 'r', { home: tea.position, inv: tea.quaternion.clone().invert(), cup: tea.userData.cup }, { smoke: u.relax, reach: id === 'nehir' ? 0.06 : 0, seed: SIT_SEED[id], thick: id === 'levan' ? 0.006 : 0 }); } u.act.step(dt, t, u.speaking); }
-      else if (u.mode === 'job' && dist <= 0.05 && !u.path.length && u.job !== 'fish') {      // işin aleti elinde: kartta ne yazıyorsa onu yapar
-        if (!u.act || u.act.job !== u.job) { u.act?.home(); const A = u.act = workAct(u.job); if (A) { A.home = () => g.remove(A.tool); g.add(A.tool); crewLite(g, u.loc === 'deck'); } } u.act?.step(dt, t); }
+      else if (dist <= 0.05 && !u.path.length && (nTool = nightTool(id, u) || (u.mode === 'job' && u.job !== 'fish' && u.job))) {      // işin aleti elinde: kartta ne yazıyorsa onu yapar
+        if (!u.act || u.act.job !== nTool) { u.act?.home(); const A = u.act = workAct(nTool); if (A) { A.home = () => g.remove(A.tool); g.add(A.tool); crewLite(g, u.loc === 'deck'); } } u.act?.step(dt, t); }
       else if (u.act) { u.act.home(); u.act = null; }
       if (u.exiting && clock.elapsedTime - (u.exitT || 0) > 40) { u.exiting = false; u.exitDone = true; if (lastState) setState(lastState); }   // takılırsa
       if (u.chef) { const on = u.loc === 'mess'; for (const c of u.chef) c.visible = on && !(c.userData.skirt && u.seated); }
@@ -2056,6 +2056,8 @@ export function createScene(canvas) {
 
   // Bakışlar: bir arada duranlardan biri konuşur, dinleyen herkes ona, o da konuştuğu kişiye bakar. Kart açıksa konuşan kaptana (kameraya) bakar;
   // kaptan birine iyice yaklaşınca o da başını çevirir. Ayaktaki kişi, boynu yetmeyecekse gövdesiyle de döner.
+  const NIGHT_TOOL = { en_zeynep: ['tarik', 'phone'], s2n_theft: ['levan', 'can'], n_bottle: ['levan', 'bottle'] }; let nTool = null;      // gece kartında adı geçen eşya gerçekten elinde
+  const nightTool = (id, u) => { const s = lastState, q = s?.phase === 'night' && NIGHT_TOOL[s.nightCard]; return q && q[0] === id && u.mode === 'idle' ? q[1] : null; };
   const SIT_SEED = { riza: 0.62, hamdi: 0.2, yasar: 0.35, levan: 0.85, deniz: 0.5, nehir: 0.55, tarik: 0.3 };
   const talk = { spk: null, to: null, until: 0 }, headAt = g => g.userData.person.bones.Head.getWorldPosition(new THREE.Vector3()).add(_up06);
   const _up06 = new THREE.Vector3(0, 0.03, 0);

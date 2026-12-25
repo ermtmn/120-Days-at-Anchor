@@ -3,6 +3,7 @@
 import asyncio, sys, os
 from playwright.async_api import async_playwright
 out = sys.argv[1]; os.makedirs(out, exist_ok=True)
+ESYA = {'en_zeynep': ['tarik', 'telefon'], 's2n_theft': ['levan', 'konserve'], 'n_bottle': ['levan', 'şişe']}   # kartta adı geçen, kişinin elinde görünmesi gereken eşya
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
@@ -19,6 +20,7 @@ async def main():
             if r['clock'] != hm: e.append(f"saat {r['clock']}≠{hm}")
             if r['n'] and r['gor'] < min(r['n'], 1 if r['loc'] in ('deck', 'corridor') else 2): e.append(f"olaydaki kişiler ekranda görünmüyor ({r['gor']}/{r['n']})")
             if r['miss']: e.append('sahnede yok: ' + ','.join(r['miss']))
+            if i in ESYA and not await pg.evaluate("([w,t])=>{const u=__dbg.scene._walk.crew[w].userData;return !!u.act?.tools?.includes(t)&&u.act.miss<.02}", ESYA[i]): e.append(f"kartta yazan {ESYA[i][1]} {ESYA[i][0]} elinde değil")
             bad += bool(e); print('BULGU' if e else 'tamam', i, hm, r['loc'], '; '.join(e)); await pg.screenshot(path=f'{out}/{i}.jpg', type='jpeg', quality=85)
         print('toplam', len(ids), 'bulgu', bad, errs[:4]); await b.close()
 asyncio.run(main())
