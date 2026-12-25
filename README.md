@@ -176,6 +176,9 @@ npm run simulate     # denge testi (Node gerekir)
 
 1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
 
+### 0.45.6
+- Kilerde yakalanan Levan kaptana bakar; elinde telefon olan Tarık telefonuna bakar.
+
 ### 0.45.5
 - Tarık: sıvalı kollar (ön kol başka MakeHuman gövdesinden tamamlanır), kol saati, yansıtıcısı yalnız omuz ve kolda olan tulum. Nehir: inci küpe ve serbest saç tutamları.
 - Köprüüstü gerçek ölçüye indi: konsol 1,14 m, dümen küçüldü (göbek göz hizasının altında), camlar aşağı doğru büyüdü; dümenin başından ufuk görünür.

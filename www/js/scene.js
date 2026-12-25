@@ -2070,8 +2070,9 @@ export function createScene(canvas) {
       const hear = next ? ids.filter(j => j !== next && near(next, j)) : []; talk.spk = next || null; talk.to = hear[Math.random() * hear.length | 0] || null; talk.until = t + 3.5 + Math.random() * 4;
     }
     for (const [id, g] of L) {
-      const u = g.userData; let who = null;
-      if (card && ids.includes(card)) who = id === card ? 'kaptan' : near(id, card) ? card : null;
+      const u = g.userData, nt = nightTool(id, u); let who = null; if (nt === 'phone') continue;      // telefonuna bakıyor
+      if (nt === 'can') who = 'kaptan';                                                            // suçüstü: gözü kaptanda
+      else if (card && ids.includes(card)) who = id === card ? 'kaptan' : near(id, card) ? card : null;
       else if (talk.spk && ids.length > 1) who = id === talk.spk ? talk.to : near(id, talk.spk) ? talk.spk : null;
       if (u.mode === 'idle' && fpOn() && Math.hypot(cam3.x - g.getWorldPosition(_lk2).x, cam3.z - _lk2.z) < 1.3) who = 'kaptan';
       if (who === 'kaptan' && u.mode === 'sit') { const p = g.getWorldPosition(_lk2), a = Math.atan2(cam3.x - p.x, cam3.z - p.z) - u.face; if (Math.cos(a) < 0.17) who = null; }   // kaptan arkasındaysa boynunu burmaz
