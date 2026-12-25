@@ -11,9 +11,9 @@ from govde import YUZEY
 from gorev import BEK
 TIP = os.environ.get('TIP', 'ozenli'); GUN = int(os.environ.get('GUN', '120'))
 IGNORE = [r'GPU stall', r'favicon', r'context lost', r'CONTEXT_LOST']
-LOC = dict(water='engine', gen='engine', maint='engine', fish='deck', net='deck', rain='deck', radio='bridge', watch='bridge', clean='hold', paint='deck', cook='mess', bread='mess')
-WHO = dict(gen='riza', maint='riza', water='riza', clean='hamdi', paint='hamdi', cook='yasar', bread='yasar', fish='levan', net='levan', rain='deniz', radio='deniz', watch='deniz')
-AD = dict(riza='Rıza', hamdi='Hamdi', yasar='Yaşar', levan='Levan', deniz='Deniz')
+LOC = dict(chart='bridge', sound='deck', wash='deck', dishes='mess', water='engine', gen='engine', maint='engine', fish='deck', net='deck', rain='deck', radio='bridge', watch='bridge', clean='hold', paint='deck', cook='mess', bread='mess')
+WHO = dict(chart='nehir', sound='nehir', wash='tarik', dishes='tarik', gen='riza', maint='riza', water='riza', clean='hamdi', paint='hamdi', cook='yasar', bread='yasar', fish='levan', net='levan', rain='deniz', radio='deniz', watch='deniz')
+AD = dict(riza='Rıza', hamdi='Hamdi', yasar='Yaşar', levan='Levan', deniz='Deniz', nehir='Nehir', tarik='Tarık')
 Z = dict(boot=False, day=1, taps=0, looks=0, wait=0, read=0, ads=0, days=[], find={}, aud=set(), last='', idle=0, done=set(), over=False)
 JS = r"""()=>{ if(window.__o) return; let off=0; const n0=Date.now.bind(Date); Date.now=()=>n0()+off; window.__ileri=ms=>{off+=ms};
  const vis=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>1&&r.height>1&&s.visibility!=='hidden'&&s.display!=='none'&&+s.opacity>.05&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth};

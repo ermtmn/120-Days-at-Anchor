@@ -7,6 +7,7 @@ from govde import ac
 BEK = {  # iş: (bölüm, kişi, kart metninde geçmesi gereken, eldeki aletler, değen el sayısı)
  'gen': ('engine', 'riza', 'Jeneratör', ['kurma kolu', 'gaz kolu'], 2), 'maint': ('engine', 'riza', 'filtre', ['filtre', 'fırça'], 2), 'water': ('engine', 'riza', 'su', ['vana'], 2),
  'clean': ('hold', 'hamdi', 'Ambar', ['süpürge'], 2), 'paint': ('deck', 'hamdi', 'boya', ['rulo', 'boya kovası'], 2), 'cook': ('mess', 'yasar', 'Yemek', ['kepçe'], 1), 'bread': ('mess', 'yasar', 'Ekmek', ['merdane'], 2),
+ 'chart': ('bridge', 'nehir', 'demir mevkisi', ['pergel', 'paralel cetvel'], 2), 'sound': ('deck', 'nehir', 'iskandil', ['iskandil makarası'], 2), 'wash': ('deck', 'tarik', 'güverte', ['paspas'], 2), 'dishes': ('mess', 'tarik', 'bulaşık', ['tabak', 'sünger'], 2),
  'fish': ('deck', 'levan', 'olta', ['kamış'], 2), 'net': ('deck', 'levan', 'olta', ['olta', 'iplik'], 2), 'rain': ('deck', 'deniz', 'branda', ['branda ipi'], 2), 'radio': ('bridge', 'deniz', 'elsiz', ['telsiz mikrofonu'], 1), 'watch': ('bridge', 'deniz', 'vardiya', ['dürbün'], 2)}
 TUTUNUR = ('cook', 'radio')   # sol el bilerek ocak rayını / raf kenarını kavrar
 OLC = """async([j,w,al])=>{const T=await import('three'),s=__dbg.scene,g=s._walk.crew[w],u=g.userData,V=()=>new T.Vector3(),o=[];const V2=V();
@@ -15,7 +16,7 @@ OLC = """async([j,w,al])=>{const T=await import('three'),s=__dbg.scene,g=s._walk
  const tv=[];for(const [a,t] of tools)t.traverse(m=>{if(!m.isMesh)return;const P=m.geometry.attributes.position,I=m.geometry.index,n=I?I.count:P.count;for(let i=0;i<n;i+=3)tv.push(new T.Triangle(...[0,1,2].map(k=>V().fromBufferAttribute(P,I?I.getX(i+k):i+k).applyMatrix4(m.matrixWorld))))});
  const near={l:9,r:9},c=V();u.person.root.updateMatrixWorld(true);u.person.root.traverse(m=>{if(!m.isSkinnedMesh||!/base/.test(m.name))return;const J=m.geometry.attributes.skinIndex,W=m.geometry.attributes.skinWeight;for(let i=0;i<m.geometry.attributes.position.count;i++){let k=0;for(let q=1;q<4;q++)if(W.getComponent(i,q)>W.getComponent(i,k))k=q;const b=m.skeleton.bones[J.getComponent(i,k)].name;if(!/^(hand|thumb|index|middle)/.test(b))continue;m.getVertexPosition(i,V2);m.localToWorld(V2);const sd=b.slice(-1);for(const t of tv){t.closestPointToPoint(V2,c);const d=c.distanceTo(V2);if(d<near[sd])near[sd]=d}}});
  const h=u.person.bones.Head.getWorldPosition(V()),f=V().set(0,0,1).applyQuaternion(g.getWorldQuaternion(new T.Quaternion()).multiply(u.person.poser.headD()));let gz=0;if(u.act?.look){const t=u.person.root.localToWorld(u.act.look.clone());gz=f.angleTo(t.sub(h.add(V().set(0,.03,0))))*180/Math.PI}
- const tp=tools.map(([a,t])=>{const b=new T.Box3().setFromObject(t);return b.min.toArray().concat(b.max.toArray())}).flat();return {o,l:near.l*146,r:near.r*146,gz,tp,miss:u.act?.miss||0}}"""
+ const yz=Math.min(...['l','r'].map(k=>{const H=u.person.bones['hand_'+k]||u.person.bones['wrist.'+(k==='l'?'L':'R')];return H?H.getWorldPosition(V()).distanceTo(h):9}));const tp=tools.map(([a,t])=>{const b=new T.Box3().setFromObject(t);return b.min.toArray().concat(b.max.toArray())}).flat();return {o,yz:yz*146,l:near.l*146,r:near.r*146,gz,tp,miss:u.act?.miss||0}}"""
 async def main():
     out = sys.argv[1]; os.makedirs(out, exist_ok=True); tum = {}
     async with async_playwright() as p:
@@ -43,6 +44,7 @@ async def main():
                 if n < el: o.append(f"el alete değmiyor (sol {A['l']:.1f}, sağ {A['r']:.1f} cm)")
                 if max(q['miss'] for q in (A, B, D)) > .012: o.append(f"kol yetişmiyor {D['miss'] * 146:.1f} cm")
                 hr = max(max(abs(x - y) for x, y in zip(A['tp'] or [0], q['tp'] or [0])) for q in (B, D))
+                if min(q['yz'] for q in (A, B, D)) < 22 and j not in ('radio', 'watch'): o.append(f"el yüze değiyor ({min(q['yz'] for q in (A, B, D)):.0f} cm)")
                 if hr * 146 < .4 and j != 'radio': o.append('alet hiç hareket etmiyor')
                 if max(q['gz'] for q in (A, B, D)) > 32:   # baş en çok 47° eğilir, kalanı göz indirir
                      o.append(f"işine bakmıyor {D['gz']:.0f}°")

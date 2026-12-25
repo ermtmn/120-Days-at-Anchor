@@ -13,7 +13,7 @@ import { createScene } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.44.1';
+const VERSION = '0.45.0';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -253,7 +253,7 @@ function build() {
       E.sleep(S); render(); if (ad && S.phase !== 'end') M.interstitial(); return; }
     if (st.act === 'event') {
       // Bekleyen ilk olayın bölümüne git ve kartı aç
-      haptic(); const id = S.events[0]; goLoc(eventLoc(CARD_BY_ID[id])); sheet = { type: 'event', id }; renderSheet(); return;
+      haptic(); const id = S.events[0]; goLoc(eventLoc(CARD_BY_ID[id])); sheet = { type: 'event', id }; renderSheet(); { const w = CARD_BY_ID[id].speaker; if (E.CREW.includes(w)) setTimeout(() => scene?.focusCast(w), 60); } return;
     }
     if (st.act === 'advance') {
       haptic(); const n0 = S.events.length, d = E.advance(S); E.save(S);
@@ -272,8 +272,8 @@ function destroy() { if (scene) scene.dispose(); scene = null; built = false; la
 
 // Konuşmacı → sahnedeki yer ve bölüm
 const LOCS = ['deck', 'corridor', 'bridge', 'captain', 'mess', 'engine', 'hold'];   // kamaralar kaldırıldı (mürettebat geceleri orada uyur)
-const LOC_ICON = { cabin_riza: 'bed', cabin_hamdi: 'bed', cabin_yasar: 'bed', cabin_levan: 'bed', cabin_deniz: 'bed', deck: 'deck', corridor: 'door', bridge: 'wheel', captain: 'cap', cabins: 'bed', mess: 'bowl', engine: 'gear', hold: 'hold' };
-const JOB_LOC = { water: ['engine', 'evap'], gen: ['engine', 'gen'], maint: ['engine', 'bench'], fish: ['deck', 'stern'], net: ['deck', 'net'], rain: ['deck', 'hatch'], radio: ['bridge', 'radio'], watch: ['bridge', 'wheel'], clean: ['hold', 'floor'], paint: ['deck', 'paint'], cook: ['mess', 'stove'], bread: ['mess', 'counter'] };
+const LOC_ICON = { cabin_riza: 'bed', cabin_hamdi: 'bed', cabin_yasar: 'bed', cabin_levan: 'bed', cabin_deniz: 'bed', cabin_nehir: 'bed', cabin_tarik: 'bed', deck: 'deck', corridor: 'door', bridge: 'wheel', captain: 'cap', cabins: 'bed', mess: 'bowl', engine: 'gear', hold: 'hold' };
+const JOB_LOC = { water: ['engine', 'evap'], gen: ['engine', 'gen'], maint: ['engine', 'bench'], fish: ['deck', 'stern'], net: ['deck', 'net'], rain: ['deck', 'hatch'], radio: ['bridge', 'radio'], watch: ['bridge', 'wheel'], clean: ['hold', 'floor'], paint: ['deck', 'paint'], cook: ['mess', 'stove'], bread: ['mess', 'counter'], chart: ['bridge', 'chart'], sound: ['deck', 'sound'], wash: ['deck', 'wash'], dishes: ['mess', 'sink'] };
 function anchorKey(speaker) {
   if (E.CREW.includes(speaker)) return speaker;
   return { agent: 'radio', radio: 'radio', captain: 'desk', deck: 'hatch' }[speaker] || 'radio';
@@ -460,7 +460,7 @@ function renderSheet() {
   let html = '';
   // Evre değişince ilgili bölüme geç: akşam salon, gece kamaralar, sabah güverte
   if (S.phase !== lastPhase) { lastPhase = S.phase; const N = S.phase === 'night' && NIGHT[S.nightCard];   // gece olayı nerede geçiyorsa sahne orada açılır
-    goLoc(N ? N.loc : { evening: 'mess', night: 'deck', day: 'deck' }[S.phase] || 'deck', !!N); if (N?.loc === 'corridor') { scene.setFloor(1); renderLocbar(); } }
+    goLoc(N ? N.loc : { evening: 'mess', night: 'deck', day: 'deck' }[S.phase] || 'deck', !!N); if (N?.loc === 'corridor') { scene.setFloor(1); renderLocbar(); }  setTimeout(() => scene?.focusCast(), 60); }
   if (S.phase === 'evening') html = eveningSheet();
   else if (S.phase === 'night') html = S.nightCard ? cardSheet(CARD_BY_ID[S.nightCard], true) : '';
   else if (!S.report.seen) html = reportSheet();
@@ -660,7 +660,7 @@ function crewView() {
     const need = p.health < 40 ? 'health' : p.trust < 40 ? 'trust' : p.morale < 40 ? 'morale' : 'none';
     const can = E.canTalk(S, id), open = crewOpen === id;
     const res = talkRes && talkRes.id === id ? talkRes : null;
-    const reply = res ? (res.mem ? memLine({ ...res.mem, ago: S.day - res.mem.d }) : res.ctx && t.ctxLines[res.ctx.k] ? t.ctxLines[res.ctx.k][E.CREW.indexOf(id) % 2](res.ctx.o ? t.crew[res.ctx.o][0] : '') : res.topic === 'scold' && res.fair === false ? t.scoldUnfair[id][Math.min(1, Math.max(0, (res.unfairN || 1) - 1))] : t.replies[id][res.topic][res.warm && (res.topic !== 'ask' || ['hopeful', 'tired'].includes(res.mood)) ? 0 : 1]) : '';
+    const reply = res ? (res.mem ? memLine({ ...res.mem, ago: S.day - res.mem.d }) : res.ctx && t.ctxLines[res.ctx.k] ? (t.ctxWho[res.ctx.k]?.[id] ? () => t.ctxWho[res.ctx.k][id] : t.ctxLines[res.ctx.k][E.CREW.indexOf(id) % 2])(res.ctx.o ? t.crew[res.ctx.o][0] : '') : res.topic === 'scold' && res.fair === false ? t.scoldUnfair[id][Math.min(1, Math.max(0, (res.unfairN || 1) - 1))] : t.replies[id][res.topic][res.warm && (res.topic !== 'ask' || ['hopeful', 'tired'].includes(res.mood)) ? 0 : 1]) : '';
     const names = l => l.length ? l.map(o => t.crew[o][0]).join(', ') : '';
     const good = E.CREW.filter(o => o !== id && S.crew[o].onboard && SO.rel(S, id, o) >= SO.FRIEND);
     const bad = E.CREW.filter(o => o !== id && S.crew[o].onboard && SO.rel(S, id, o) <= -15);
@@ -903,7 +903,7 @@ function endView() {
   app.innerHTML = `<div class="journalv">
     <div class="jhead"><small>${t.journal} · ${flagEmoji(S.flag || 'TR')} ${esc(mvName(S.ship))} · ${esc(S.captain)}</small>
       <h2>${title}</h2><p>${text}</p></div>
-    <div class="jnums"><div><b>${J.day}</b><span>${t.survived}</span></div><div><b>${J.trust}</b><span>${t.avgTrust}</span></div><div><b>${J.crew.filter(c => c.onboard).length}/5</b><span>${t.crewLeft}</span></div></div>
+    <div class="jnums"><div><b>${J.day}</b><span>${t.survived}</span></div><div><b>${J.trust}</b><span>${t.avgTrust}</span></div><div><b>${J.crew.filter(c => c.onboard).length}/${E.CREW.length}</b><span>${t.crewLeft}</span></div></div>
     <h3 class="jh">${t.crewTitle}</h3>${crewRows}
     ${dec(J.hardest && J.hardest.d < 0 ? J.hardest : null, t.endHardest)}
     ${dec(J.best && J.best.d > 0 ? J.best : null, t.endBest)}
@@ -945,7 +945,7 @@ async function journalImage(J, title) {
   x.fillStyle = '#eef3f7'; x.font = `800 84px ${F}`; x.fillText(title, 72, 210);
   x.fillStyle = '#9fb3c4'; x.font = `500 34px ${F}`; x.fillText(`${mvName(S.ship)} · ${countryName(S.flag || 'TR', lang)} · ${t.captainShort} ${S.captain}`, 72, 262);
   // sayılar
-  const nums = [[J.day, t.survived], [J.trust, t.avgTrust], [`${J.crew.filter(q => q.onboard).length}/5`, t.crewLeft]];
+  const nums = [[J.day, t.survived], [J.trust, t.avgTrust], [`${J.crew.filter(q => q.onboard).length}/${E.CREW.length}`, t.crewLeft]];
   nums.forEach(([v, l], i) => { const bx = 72 + i * 320; x.fillStyle = 'rgba(255,255,255,0.06)'; x.beginPath(); x.roundRect(bx, 350, 290, 160, 24); x.fill();
     x.fillStyle = '#eef3f7'; x.font = `800 72px ${F}`; x.fillText(String(v), bx + 28, 440); x.fillStyle = '#9fb3c4'; x.font = `500 28px ${F}`; x.fillText(l, bx + 28, 486); });
   // mürettebat

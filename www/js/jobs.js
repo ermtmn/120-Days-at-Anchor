@@ -78,6 +78,28 @@ export const JOBS = {
     who: 'deniz', dur: 8 * 60, icon: 'wheel', once: true,
     avail: s => fit(s, 'deniz'),
     done: (s, r) => ({ h: 2, mo: { deniz: 1 } })
+  },
+  // Nehir (1. zabit)
+  chart: {
+    who: 'nehir', dur: 7 * 60, icon: 'map', once: true,
+    avail: s => fit(s, 'nehir'),
+    done: (s, r) => ({ h: 1, mo: { nehir: 2 } })
+  },
+  sound: {
+    who: 'nehir', dur: 8 * 60, icon: 'h', once: true,
+    avail: s => fit(s, 'nehir'),
+    done: (s, r) => ({ h: 2, mo: { nehir: 1 } })
+  },
+  // Tarık (gemici)
+  wash: {
+    who: 'tarik', dur: 8 * 60, icon: 'clean', once: true,
+    avail: s => fit(s, 'tarik'),
+    done: (s, r) => ({ h: 1, m: 1, hp: { tarik: -1 } })
+  },
+  dishes: {
+    who: 'tarik', dur: 6 * 60, icon: 'bowl', once: true,
+    avail: s => fit(s, 'tarik'),
+    done: (s, r) => ({ hp: { all: 1 }, mo: { yasar: 1 } })
   }
 };
 export const JOB_IDS = Object.keys(JOBS);

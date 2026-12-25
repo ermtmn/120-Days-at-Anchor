@@ -6,7 +6,7 @@ import { NIGHT, nightOf } from '../../www/js/nights.js';
 import { JOBS, JOB_IDS } from '../../www/js/jobs.js';
 const hm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 const inR = (c, a, b) => a <= b ? c >= a && c <= b : c >= a || c <= b;
-const NAMES = { riza: /Rıza/, hamdi: /Hamdi/, yasar: /Yaşar/, levan: /Levan/, deniz: /\bDeniz\b(?! suyu)/ };
+const NAMES = { riza: /Rıza/, hamdi: /Hamdi/, yasar: /Yaşar/, levan: /Levan/, deniz: /\bDeniz\b(?! suyu)/, nehir: /Nehir/, tarik: /Tarık/ };
 const found = new Map(), add = (id, m) => { const k = id + ' | ' + m; found.set(k, (found.get(k) || 0) + 1); };
 // yazım: iki dilde de sayı/saat/ad aynı mı
 for (const c of CARDS) {

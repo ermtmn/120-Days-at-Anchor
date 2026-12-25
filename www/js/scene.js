@@ -24,10 +24,10 @@ import { flagEmoji, countryName } from './countries.js';
 import { hullBand, halfBreadth, topY, deckShape, sheerLine, KEEL, Z_STERN, Z_BOW } from './hull.js';
 
 const FACE_CAM = -2.6;          // kameraya dönük bakış
-const JOB_FACE = { gen: 0, fish: -Math.PI / 2, rain: -Math.PI / 2, clean: 0, paint: -Math.PI / 2, net: 0 };
+const JOB_FACE = { gen: 0, fish: -Math.PI / 2, rain: -Math.PI / 2, clean: 0, paint: -Math.PI / 2, net: 0, sound: 0, wash: 0 };
 const JOB_CLIP = { fish: 'fishidle', net: 'sit2' };   // öbür işlerde ayakta; kollar ve alet work.js'te
-const IDLE_CLIP = { riza: 'stand', hamdi: 'stand2', yasar: 'smoke', levan: 'lookout', deniz: 'stand' };
-const CREW_COLORS = { riza: 0x3b5f8a, hamdi: 0xd08a2e, yasar: 0xe8e2d4, levan: 0x5d8a4e, deniz: 0xc0504d };
+const IDLE_CLIP = { riza: 'stand', hamdi: 'stand2', yasar: 'smoke', levan: 'lookout', deniz: 'stand', nehir: 'stand', tarik: 'stand2' };
+const CREW_COLORS = { riza: 0x3b5f8a, hamdi: 0xd08a2e, yasar: 0xe8e2d4, levan: 0x5d8a4e, deniz: 0xc0504d, nehir: 0x8a6fc0, tarik: 0xe0654a };
 const DECK = 2.5;
 
 // Sahnedeki yerler (işlerin ve konuşmacıların yeri)
@@ -38,17 +38,17 @@ export const SPOTS = {
   bridge: new THREE.Vector3(0, DECK + 6.6, 13), // köprüüstü (telsiz)
   galley: new THREE.Vector3(-1.6, DECK, 11.4),  // kuzine kapısı
   bow: new THREE.Vector3(0, DECK + 1, -17),
-  paint: new THREE.Vector3(-2.6, DECK + 1.75, -5.2), net: new THREE.Vector3(0.05, DECK + 1.6, 9.15)
+  paint: new THREE.Vector3(-2.6, DECK + 1.75, -5.2), net: new THREE.Vector3(0.05, DECK + 1.6, 9.15), sound: new THREE.Vector3(1.95, DECK + 1.6, 8.95), wash: new THREE.Vector3(-1.0, DECK + 1.6, 10.55)
 };
 const IDLE = {
   riza: new THREE.Vector3(2.5, DECK, 9.4), hamdi: new THREE.Vector3(0.2, DECK, 10.6),
-  yasar: new THREE.Vector3(-1.3, DECK, 11.2), levan: new THREE.Vector3(-2.2, DECK, 9.1),
+  yasar: new THREE.Vector3(-1.3, DECK, 11.2), levan: new THREE.Vector3(-2.2, DECK, 9.1), nehir: new THREE.Vector3(2.4, DECK, 8.7), tarik: new THREE.Vector3(-0.75, DECK, 10.2),
   deniz: new THREE.Vector3(1.2, DECK, 9.1)
 };
 const WORK = {
   engine: new THREE.Vector3(1.6, DECK, 11.5), stern: new THREE.Vector3(-2.65, DECK, 5.6),
   hatch: new THREE.Vector3(2.45, DECK, 5.6),
-  paint: new THREE.Vector3(-2.6, DECK, -5.2), net: new THREE.Vector3(0.05, DECK, 9.15)
+  paint: new THREE.Vector3(-2.6, DECK, -5.2), net: new THREE.Vector3(0.05, DECK, 9.15), sound: new THREE.Vector3(1.95, DECK, 8.95), wash: new THREE.Vector3(-1.0, DECK, 10.55)
 };
 
 
@@ -1461,8 +1461,8 @@ export function createScene(canvas) {
   }).catch(e => console.warn('mürettebat modelleri yüklenemedi', e));
 
   // Kim nerede: iş → işin yeri; akşam salonda; gece kamarasında; gündüz her biri kendi yerinde
-  const DAY_LOC = { riza: s => s.gen === 'on' ? 'engine' : 'deck', hamdi: () => 'deck', yasar: () => 'mess', levan: () => 'deck', deniz: () => 'bridge' };
-  const JOB_AT = { water: ['riza', 'engine'], gen: ['riza', 'engine'], maint: ['riza', 'engine'], fish: ['levan', 'deck'], net: ['levan', 'deck'], rain: ['deniz', 'deck'],
+  const DAY_LOC = { riza: s => s.gen === 'on' ? 'engine' : 'deck', hamdi: () => 'deck', yasar: () => 'mess', levan: () => 'deck', deniz: () => 'bridge', nehir: () => 'bridge', tarik: () => 'deck' };
+  const JOB_AT = { chart: ['nehir', 'bridge'], sound: ['nehir', 'deck'], wash: ['tarik', 'deck'], dishes: ['tarik', 'mess'], water: ['riza', 'engine'], gen: ['riza', 'engine'], maint: ['riza', 'engine'], fish: ['levan', 'deck'], net: ['levan', 'deck'], rain: ['deniz', 'deck'],
     radio: ['deniz', 'bridge'], watch: ['deniz', 'bridge'], clean: ['hamdi', 'hold'], paint: ['hamdi', 'deck'], cook: ['yasar', 'mess'], bread: ['yasar', 'mess'] };
   // ---------- Güvertede yürüyüş yolları: merdivenler, kapılar ----------
   // Odaya giden kişi güvertede kapıya ya da merdivenden yukarı yürür, kapı açılır, içeri girer (ve tersi).
@@ -1558,20 +1558,21 @@ export function createScene(canvas) {
     return L.cnav = base;
   }
   const roomPath = (L, a, b) => L.route ? L.route(a, b) : L.floors ? [] : crewNav(L)?.path(a, b) || [];
-  const seatAt = (id, relax) => ({ loc: 'mess', pos: LOC.mess.seats[id], face: LOC.mess.seats[id].z > 0 ? Math.PI : 0, mode: 'sit', relax });
+  const seatAt = (id, relax) => ({ loc: 'mess', pos: LOC.mess.seats[id], face: (LOC.mess.seatFace?.[id] ?? (LOC.mess.seats[id].z > 0 ? Math.PI : 0)), mode: 'sit', relax });
   // Gece olayında adı geçenler olayın yerindedir
-  const NIGHT_DECK = [[-2.55, 8.3], [-1.75, 9.15], [-0.7, 9.3], [0.5, 9.3], [1.7, 9.2]], NIGHT_STAND = { n_feud: [[0.5, -0.75], [1.05, -0.75]], s2n_theft: [[-1.5, -0.35]], n_rats: [[-1.5, -0.35]] };
+  const NIGHT_DECK = [[-2.55, 8.3], [-1.75, 9.15], [-0.7, 9.3], [0.5, 9.3], [1.7, 9.2], [-1.2, 10.3], [0.0, 10.4]], NIGHT_STAND = { n_feud: [[0.5, -0.75], [1.05, -0.75]], s2n_theft: [[-1.5, -0.35]], n_rats: [[-1.5, -0.35]] };
   function nightPlace(id, s) {
     const N = s.nightCard && nightOf(s.nightCard, s.pair), i = N ? N.cast.indexOf(id) : -1, L = i >= 0 && LOC[N.loc]; if (!L) return null;
     if (N.loc === 'deck') return { loc: 'deck', pos: safeSpot(V3(NIGHT_DECK[i][0], DECK, NIGHT_DECK[i][1])), face: 0, mode: 'idle', talk: true };
     if (N.loc === 'mess') { const st = NIGHT_STAND[s.nightCard]; return st ? { loc: 'mess', pos: V3(st[i][0], 0, st[i][1]), face: st.length > 1 ? Math.PI / 2 * (i ? -1 : 1) : 0.6, mode: 'idle', talk: true } : seatAt(id); }
     if (N.loc === 'corridor') { const w = L.walk[1 + i]; return { loc: 'corridor', pos: V3(w.x, L.floors[1], w.z), face: -Math.PI / 2, mode: 'idle', talk: true }; }
+    if (s.nightCard === 'en_radar') return { loc: 'bridge', pos: crewNav(L).near(V3(2.05, 0, -0.6)), face: Math.PI, mode: 'idle', talk: true };
     return { loc: N.loc, pos: crewNav(L).near(V3(N.loc === 'captain' ? -0.12 : 0.1, 0, N.loc === 'captain' ? -0.4 : 0.35)), face: 0, mode: 'idle', talk: true };
   }
   function placeFor(id, s, job) {
     if (job) {
       const [, loc] = JOB_AT[job];
-      if (loc === 'deck') return { loc, pos: WORK[{ fish: 'stern', rain: 'hatch', paint: 'paint', net: 'net' }[job]], face: JOB_FACE[job], mode: 'job' };
+      if (loc === 'deck') return { loc, pos: WORK[{ fish: 'stern', rain: 'hatch', paint: 'paint', net: 'net', sound: 'sound', wash: 'wash' }[job]], face: JOB_FACE[job], mode: 'job' };
       const L = LOC[loc]; return { loc, pos: L.work[job], face: L.workFace?.[job] ?? Math.PI, mode: 'job' };
     }
     // Gece: biri güvertede nöbette (her gece sırayla), ikisi salonda çay başında, diğerleri kamarada uyur
@@ -1579,10 +1580,10 @@ export function createScene(canvas) {
       const np = nightPlace(id, s); if (np) { np.snap = true; return np; }   // olayın kişileri yürüyerek gelmez, sahne açılınca yerindedir
       const on = CREW_ORDER.filter(x => s.crew[x]?.onboard), k = on.indexOf(id), n = on.length || 1, w = s.day % n;
       if (k === w) return { loc: 'deck', pos: new THREE.Vector3(-2.65, DECK, -9.5), face: Math.PI, mode: 'idle' };
-      if (LOC.mess && (k === (w + 1) % n || k === (w + 2) % n)) return { loc: 'mess', pos: LOC.mess.seats[id], face: LOC.mess.seats[id].z > 0 ? Math.PI : 0, mode: 'sit' };
+      if (LOC.mess && (k === (w + 1) % n || k === (w + 2) % n)) return { loc: 'mess', pos: LOC.mess.seats[id], face: (LOC.mess.seatFace?.[id] ?? (LOC.mess.seats[id].z > 0 ? Math.PI : 0)), mode: 'sit' };
       const C = LOC['cabin_' + id]; if (C) return { loc: 'cabin_' + id, pos: C.bed, face: C.bedFace ?? 0, mode: 'sleep' };   // herkes kendi kamarasında uyur
     }
-    if (s.phase === 'evening' && LOC.mess) return { loc: 'mess', pos: LOC.mess.seats[id], face: LOC.mess.seats[id].z > 0 ? Math.PI : 0, mode: 'sit' };
+    if (s.phase === 'evening' && LOC.mess) return { loc: 'mess', pos: LOC.mess.seats[id], face: (LOC.mess.seatFace?.[id] ?? (LOC.mess.seats[id].z > 0 ? Math.PI : 0)), mode: 'sit' };
     const w = crew[id]?.userData.wander;
     if (w?.loc === 'mess' && s.phase === 'day' && LOC.mess) return seatAt(id, id === 'yasar');   // salonda boş duran ayakta beklemez, oturur
     if (w && s.phase === 'day') return { loc: w.loc, pos: w.pos, face: w.face, mode: 'idle' };
@@ -1630,7 +1631,7 @@ export function createScene(canvas) {
 
   // ---------- Durum ----------
   let wetTarget = 0.12, weather = 'clear';
-  const CREW_SPEAKER = Object.fromEntries(CARDS.map(c => [c.id, ['riza', 'hamdi', 'yasar', 'levan', 'deniz'].includes(c.speaker) ? c.speaker : null]));
+  const CREW_SPEAKER = Object.fromEntries(CARDS.map(c => [c.id, ['riza', 'hamdi', 'yasar', 'levan', 'deniz', 'nehir', 'tarik'].includes(c.speaker) ? c.speaker : null]));
   let wanderT = 0;
   const DBG_WX = (() => { try { return new URLSearchParams(location.search).get('wx'); } catch { return null; } })();
   const DBG_WEAR = (() => { try { const v = new URLSearchParams(location.search).get('wear'); return v == null ? null : +v; } catch { return null; } })();
@@ -1846,7 +1847,7 @@ export function createScene(canvas) {
     cam.zoom = 1; cam.eye = fpEyeDefault(k); cam.gEye = cam.eye.clone();
   }
   const _lk = new THREE.Vector3();
-  const CREW_ORDER = ['riza', 'hamdi', 'yasar', 'levan', 'deniz'];
+  const CREW_ORDER = ['riza', 'hamdi', 'yasar', 'levan', 'deniz', 'nehir', 'tarik'];
   const clock = { last: performance.now() / 1000, elapsedTime: 0, getDelta() { const n = performance.now() / 1000, d = n - this.last; this.last = n; this.elapsedTime += d; return d; } };
   let running = true, raf = 0;
   function frame() {
@@ -2051,7 +2052,7 @@ export function createScene(canvas) {
 
   // Bakışlar: bir arada duranlardan biri konuşur, dinleyen herkes ona, o da konuştuğu kişiye bakar. Kart açıksa konuşan kaptana (kameraya) bakar;
   // kaptan birine iyice yaklaşınca o da başını çevirir. Ayaktaki kişi, boynu yetmeyecekse gövdesiyle de döner.
-  const SIT_SEED = { riza: 0.62, hamdi: 0.2, yasar: 0.35, levan: 0.85, deniz: 0.5 };
+  const SIT_SEED = { riza: 0.62, hamdi: 0.2, yasar: 0.35, levan: 0.85, deniz: 0.5, nehir: 0.55, tarik: 0.3 };
   const talk = { spk: null, to: null, until: 0 }, headAt = g => g.userData.person.bones.Head.getWorldPosition(new THREE.Vector3()).add(_up06);
   const _up06 = new THREE.Vector3(0, 0.03, 0);
   function talkStep(t) {
@@ -2319,6 +2320,16 @@ export function createScene(canvas) {
   // Ekran koordinatı (işaretler için). key: mürettebat id'si ya da bölümün bir noktası
   const v = new THREE.Vector3();
   const _av = new THREE.Vector3();
+  // Gece olayı açılınca kaptan olaydaki kişilere döner; salonda masanın, köprüde konsolun karşısına geçer
+  const CAST_EYE = { mess: [[0.42, 1.12], [0.42, -0.85], [2.25, -0.82], [2.3, 1.15]], bridge: [[1.0, 0.75]] };
+  function focusCast(who = null) {
+    const s = lastState, N = who ? { loc: active, cast: [who] } : s?.phase === 'night' && s.nightCard && nightOf(s.nightCard, s.pair); if (!N || N.loc !== active || !N.cast.length || !fpOn()) return; const L = N.cast.map(i => crew[i]).filter(g => g?.visible && g.userData.loc === active); if (!L.length) return;
+    const c = cam, m = L.reduce((a, g) => a.add(g.position), new THREE.Vector3()).multiplyScalar(1 / L.length), es = CAST_EYE[active]; if (!c.gEye) return;
+    // bakış yerlerinden kişilerin birbirine en yakın göründüğü, kimsenin burnunun dibi olmayan seçilir
+    let e = null, best = 9e9; for (const q of es || []) { const an = L.map(g => Math.atan2(g.position.x - q[0], g.position.z - q[1])), dm = Math.min(...L.map(g => Math.hypot(g.position.x - q[0], g.position.z - q[1]))); let sp = 0; for (const a of an) for (const b of an) sp = Math.max(sp, Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))); const sc = sp + (dm < 0.7 ? 2 : 0) + (es.indexOf(q) ? 0.12 : 0); if (sc < best) { best = sc; e = q; } }
+    if (e && !(N.loc === 'mess' && (NIGHT_STAND[s.nightCard] || L.some(g => g.userData.mode !== 'sit')))) { c.gEye.x = c.eye.x = e[0]; c.gEye.z = c.eye.z = e[1]; LOC[active].lastOk = null; }
+    const dx = c.gEye.x - m.x, dz = c.gEye.z - m.z, d = Math.hypot(dx, dz); if (d < 0.25) return; const y = Math.atan2(dx, dz); c.gYaw = c.yaw = y; c.gPitch = c.pitch = d < 1.6 ? 0.3 : 0.2;   // yüzler kartın üstünde kalsın
+  }
   // İsim etiketlerinin ekrandaki yeri: iş işaretleri bunların üstünü kapatmasın
   function tagRects() {
     const W = canvas.clientWidth, H = canvas.clientHeight, o = []; for (const g of Object.values(crew)) { const s = g.userData.tag, U = s?.userData; if (!s?.visible || s.material.opacity < 0.25 || U.sx == null) continue; o.push({ x: (U.sx / camera.aspect * 0.5 + 0.5) * W, y: (-U.sy * 0.5 + 0.5) * H, w: U.w * TAG_H / 2, h: TAG_H / 2 }); } return o;
@@ -2359,7 +2370,7 @@ export function createScene(canvas) {
   const ZR = () => fpOn() ? [0.35, 1] : active === 'deck' ? [0.12, 3.5] : [0.32, 1.75];   // odada 1 = en geniş açı
   // Güvertedeki işe dokununca kamera işi yapan kişinin önüne gelir (kişi, açılan kartın üstünde kalır)
   // kamera kıç taraftan, işin yapıldığı küpeşte boyunca bakar; hedef kişinin biraz arkasında, böylece kişi ekranın üst yarısında kalır
-  const FOCUS = { fish: [-2.65, 5.6, -0.4], rain: [2.45, 5.6, 0.4], paint: [-2.6, -5.2, -0.4], net: [0.05, 9.15, 0.4] };
+  const FOCUS = { fish: [-2.65, 5.6, -0.4], rain: [2.45, 5.6, 0.4], paint: [-2.6, -5.2, -0.4], net: [0.05, 9.15, 0.4], sound: [1.95, 8.95, 0.4], wash: [-1.0, 10.55, 0.4] };
   function focusJob(id) {
     if (active !== 'deck') {                                  // odada: başı işin yapıldığı yere çevir
       const p = LOC[active]?.work?.[id], c = cam; if (!p || !c.gEye) return; const e = LOC[active].workEye?.[id]; if (e) { c.gEye.x = c.eye.x = e.x; c.gEye.z = c.eye.z = e.z; LOC[active].lastOk = null; } const dx = c.gEye.x - p.x, dz = c.gEye.z - p.z; if (Math.hypot(dx, dz) < 0.3) return;
@@ -2474,7 +2485,7 @@ export function createScene(canvas) {
   frame();
 
   return {
-    setState, resize, anchorOf, tagRects, setLocation, locOfCrew, setGfx, setFloor, exitHere: () => LOC[active]?.exit || null, get fpActive() { return fpOn(); }, setDeckWalk, get deckWalk() { return deckWalk; }, focusJob, get floor() { return LOC[active]?.floor ?? 0; }, doorsHere: () => { const L = LOC[active]; return L?.doors ? Object.entries(L.doors).filter(([, d]) => d.floor === (L.floor || 0)) : []; },
+    setState, resize, anchorOf, tagRects, focusCast, setLocation, locOfCrew, setGfx, setFloor, exitHere: () => LOC[active]?.exit || null, get fpActive() { return fpOn(); }, setDeckWalk, get deckWalk() { return deckWalk; }, focusJob, get floor() { return LOC[active]?.floor ?? 0; }, doorsHere: () => { const L = LOC[active]; return L?.doors ? Object.entries(L.doors).filter(([, d]) => d.floor === (L.floor || 0)) : []; },
     get location() { return active; }, get _loc() { return LOC; }, get _cam() { return cam; }, get _portal() { return portal; }, _roomNav: roomNav, _crewNav: crewNav, get _info() { return renderer.info; }, _camera: camera, get _rod() { return props.rod; }, _smokeAt: SMOKE_AT[0], _held: heldCheck, _walk: { floorAt, DECK, pos: deckPos, crewFree, mainPath, deckPath, roomRoute, crew },
     get ready() { return firstFrame; },
     get gpu() { try { const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); return (ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) + ' · WebGL' + (renderer.capabilities.isWebGL2 ? '2' : '1') + ' · ' + renderer.capabilities.precision; } catch (e) { return ''; } },

@@ -28,7 +28,7 @@ async def main():
         await pg.fill('#cap', 'E'); await pg.click('#go'); await pg.wait_for_function('window.__dbg&&__dbg.scene._walk.crew.yasar.userData.person', timeout=120000); await pg.wait_for_timeout(2500)
         await pg.add_style_tag(content='.hdr,.locbar,.vstick,#marks,.timers,#sheet,.toast,#endday,.cta,nav,.floorbar,[data-exit]{display:none!important}')
         await pg.evaluate(SET, [ST[opt.get('durum', 'gunduz')], opt.get('kart'), opt.get('gun'), opt.get('yer')]); await pg.wait_for_timeout(int(opt.get('bekle', 6000)))
-        names = ['riza', 'hamdi', 'yasar', 'levan', 'deniz']; P = []
+        names = ['riza', 'hamdi', 'yasar', 'levan', 'deniz', 'nehir', 'tarik']; P = []
         for a in pts:
             v = a.split(',')
             P.append(('who', v[0], [float(q) for q in v[1:]]) if v[0] in names else ('at', None, [v[0]] + [float(q) for q in v[1:]]))

@@ -7,13 +7,13 @@ export { FUEL_DAY };
 
 import * as SO from './social.js';
 import { NIGHT } from './nights.js';
-export const CREW = ['riza', 'hamdi', 'yasar', 'levan', 'deniz'];
+export const CREW = ['riza', 'hamdi', 'yasar', 'levan', 'deniz', 'nehir', 'tarik'];
 export const RES = ['f', 'w', 'u', 'c', 'h'];
 export const FULL_DAYS = 120;
 export const DAY_EVENTS = 2;           // günde 2 olay + 1 gece olayı
 export const CARGOS = ['cement', 'corn', 'scrap', 'rebar'];
 
-const FOOD_PER = 1.1, WATER_PER = 1.25;
+const FOOD_PER = 0.825, WATER_PER = 0.94;   // kişi başı günlük (%); 8 kişilik gemide toplam tüketim eskisiyle aynı
 
 function rng(s) {
   let t = (s.seed = (s.seed + 0x6D2B79F5) >>> 0);
@@ -25,7 +25,7 @@ const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
 
 // ---------- Kumanya (kiler) ----------
 // Yiyecek göstergesi (res.f, %) kilerdeki kalemlerin toplam kalorisinden hesaplanır.
-// %100 = 6 kişinin ~15 günlük erzakı. Taze olanlar (balık, patates, soğan) önce tüketilir ve önce bozulur.
+// %100 = 8 kişinin ~15 günlük erzakı. Taze olanlar (balık, patates, soğan) önce tüketilir ve önce bozulur.
 export const PANTRY = {
   fish:    { unit: 'kg',  kcal: 1000, fresh: true },
   potato:  { unit: 'kg',  kcal: 770,  fresh: true },
@@ -67,7 +67,7 @@ function useSupplies(s, n) {
 }
 export function addSupply(s, id, q) { if (!s.supplies) initSupplies(s); s.supplies[id] = (s.supplies[id] || 0) + q; }
 export const PANTRY_IDS = Object.keys(PANTRY);
-export const FULL_KCAL = 227000;
+export const FULL_KCAL = 302000;
 export const TANKS = { w: 12000, u: 8000 };          // litre: tatlı su ve yakıt tankı kapasitesi
 const kcalOf = s => PANTRY_IDS.reduce((a, id) => a + (s.pantry[id] || 0) * PANTRY[id].kcal, 0);
 function syncFood(s) { s.res.f = clamp(kcalOf(s) / FULL_KCAL * 100); }
@@ -298,6 +298,8 @@ export function migrate(s) {
   if (!s.weather) s.weather = 'clear';
   if (!s.sea) s.sea = 'calm';
   if (!s.flag) s.flag = 'TR';
+  if (!s.crew.nehir && s.pantry) { for (const id of PANTRY_IDS) s.pantry[id] = (s.pantry[id] || 0) * FULL_KCAL / 227000; syncFood(s); }   // 6 kişilik kiler 8 kişiye göre büyür
+  for (const id of CREW) if (!s.crew[id]) s.crew[id] = { trust: 55, morale: 60, health: 90, onboard: true };   // eski kayıt: Nehir ile Tarık gemiye katılır
   if (s.clock == null) s.clock = s.phase === 'night' ? NIGHT_AT : DAY_START;
   if (s.phase === 'night' && s.nightCard && NIGHT[s.nightCard]) s.clock = NIGHT[s.nightCard].at;   // eski kayıt: saat olayın saatine gelir
   s.ship = 'Azaleasan'; s.imo = '7704277';   // gemi herkes için aynı
@@ -339,7 +341,7 @@ const ONCE = new Set(['d_rations', 'd_post', 'd_visa', 'd_salary', 'd_intern', '
 const REPEAT_CD = 24;
 // Kartta adı geçen tayfa (konuşan dahil). Biri gemiden ayrıldıysa kart gelmez: gitmiş adam kavga edemez, nöbet tutamaz.
 // İngilizce metne bakılır: Türkçede "Deniz" cümle başında deniz anlamına da gelebiliyor.
-const NAMES = { riza: 'Rıza', hamdi: 'Hamdi', yasar: 'Yaşar', levan: 'Levan', deniz: 'Deniz' };
+const NAMES = { riza: 'Rıza', hamdi: 'Hamdi', yasar: 'Yaşar', levan: 'Levan', deniz: 'Deniz', nehir: 'Nehir', tarik: 'Tarık' };
 const CAST = Object.fromEntries(CARDS.map(c => { const tx = [c.text.en, c.left.label.en, c.right.label.en].join(' ');
   return [c.id, CREW.filter(id => id === c.speaker || tx.includes(NAMES[id]))]; }));
 export const castOk = (s, c) => CAST[c.id].every(id => s.crew[id].onboard);
@@ -735,7 +737,7 @@ function endOfDay(s) {
     // 120. gün: kim kaldı, sana ne kadar güveniyorlar, gemi satıldı mı?
     const all = ids.length === CREW.length, tr = avgTrust(s);
     if (all && tr >= 55) return finish(s, 'home');
-    if (s.flags.sold && ids.length >= 3) return finish(s, 'paid');
+    if (s.flags.sold && ids.length >= 4) return finish(s, 'paid');
     return finish(s, 'survived');
   }
   s.day++;

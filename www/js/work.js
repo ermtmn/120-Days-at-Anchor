@@ -9,7 +9,7 @@ const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.
 const box = (w, h, d, m, x, y, z) => mesh(new THREE.BoxGeometry(w, h, d), m, x, y, z), cyl = (r, h, m, x, y, z, r2 = r, n = 16) => mesh(new THREE.CylinderGeometry(r, r2, h, n), m, x, y, z);
 // a ile b arasında çubuk; set() ile yeri değişir
 function stick(r, m, r2 = r) { const o = mesh(new THREE.CylinderGeometry(r2, r, 1, 10), m); o.set = (a, b) => { const d = b.clone().sub(a); o.position.copy(a).lerp(b, 0.5); o.scale.set(1, d.length(), 1); o.quaternion.setFromUnitVectors(UP, d.normalize()); return o; }; return o; }
-const lerp = (a, b, k) => a.clone().lerp(b, k);
+const S3 = x => x * x * (3 - 2 * x), lerp = (a, b, k) => a.clone().lerp(b, k);
 // Çubuğu kavrayan el: k çubuğun boyunca yer
 const hold = (P, s, a, b, k, f) => P.onRod(s, lerp(a, b, k), b.clone().sub(a).normalize(), f);
 const FR = () => V(0.45, -0.25, 0.8), FL = () => V(-0.45, -0.25, 0.8);
@@ -40,13 +40,47 @@ const BUILD = {
     return { g, tool: ['rulo', 'boya kovası'], lean: 0.16, look: V(-0.06, 0.5, 0.42), step(dt, t) { const h = Math.sin(t * 1.9), x = -0.07 + Math.sin(t * 0.33) * 0.05; roll.position.set(x, 0.47 + h * 0.09, 0.375); roll.rotation.x = h * 3; b.copy(roll.position).add(V(0, 0.03, -0.035)); a.set(-0.12, 0.79 + h * 0.055, 0.12); pole.set(a, b); frame.set(b, roll.position); can.position.set(0.185, 0.64, 0.1); can.rotation.x = Math.sin(t * 1.9) * 0.05; },
       arms(P) { hold(P, 'r', a, b, 0.2, FR()); P.onRod('l', can.position, V(0, 0, 1), V(-0.2, -1, 0)); } };
   },
+  // Harita: pergelle mevki ölçer, öbür eliyle paralel cetveli tutar
+  chart() {
+    const g = new THREE.Group(), y = 0.702, z = 0.36, dv = new THREE.Group(), rl = new THREE.Group(), br = M(0xc9a24a, { metalness: 0.8, roughness: 0.3 }); dv.name = 'pergel'; rl.name = 'paralel cetvel'; g.add(dv, rl);
+    const la = stick(0.0035, br, 0.0018), lb = stick(0.0035, br, 0.0018), hd = cyl(0.0105, 0.05, br, 0, 0.145, 0); dv.add(la, lb, hd); for (const s of [0, 1]) rl.add(box(0.3, 0.006, 0.026, M(0x1d2023, { roughness: 0.4 }), s * 0.012, 0.004, s * 0.04)); for (const s of [-0.09, 0.09]) rl.add(box(0.012, 0.004, 0.05, br, s, 0.009, 0.02)); const nb = cyl(0.0115, 0.034, br, 0.02, 0.024, 0.0); rl.add(nb); rl.position.set(0.13, y, z + 0.02); rl.rotation.y = 0.12;
+    const dot = box(0.012, 0.001, 0.012, M(0xc0281e), -0.05, y + 0.001, z + 0.03); g.add(dot); const p = V();
+    return { g, tool: ['pergel', 'paralel cetvel'], lean: 0.26, look: V(0, y, z + 0.06), step(dt, t) { const c = t * 0.6, k = Math.floor(c) + S3(Math.min(1, (c % 1) * 2.2)), x = -0.09 + ((k % 4) < 2 ? k % 4 : 4 - k % 4) * 0.035, up = Math.max(0, Math.sin(Math.min(1, (c % 1) * 2.2) * Math.PI)) * 0.018; dv.position.set(x, y + up, z); la.set(V(0, 0.125, 0), V(-0.018, 0.001, 0.006)); lb.set(V(0, 0.125, 0), V(0.018, 0.001, -0.006)); },
+      arms(P) { p.copy(dv.position).y += 0.145; P.onRod('r', p, V(0, 1, 0), V(0.5, 0, 0.75)); P.onRod('l', V(0.02, 0.026, 0).applyEuler(rl.rotation).add(rl.position), V(0, 1, 0), V(-0.5, 0, 0.8)); } };
+  },
+  // Tank iskandili: şerit metrenin ucundaki ağırlığı borudan sarkıtır, geri sarar
+  sound() {
+    const g = new THREE.Group(), st = STEEL(), reel = new THREE.Group(), tape = stick(0.0035, M(0xe9d9a0)), bob = cyl(0.01, 0.06, M(0xb08a4a, { metalness: 0.8, roughness: 0.3 })), hd = cyl(0.0115, 0.085, BLACK(), 0.0, 0, 0); reel.name = 'iskandil makarası'; hd.rotation.z = Math.PI / 2; g.add(reel, tape, bob);
+    const dr = new THREE.Group(); reel.add(dr); dr.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.022, 24).rotateZ(Math.PI / 2), st), mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.026, 20).rotateZ(Math.PI / 2), M(0xe9d9a0))); hd.position.x = 0.055; reel.add(hd); const cr = cyl(0.011, 0.07, WOOD()); cr.rotation.z = Math.PI / 2; dr.add(cr);
+    g.add(cyl(0.045, 0.14, st, 0, 0.07, 0.36), cyl(0.056, 0.02, st, 0, 0.13, 0.36), cyl(0.034, 0.004, BLACK(), 0, 0.142, 0.36)); const cap = cyl(0.05, 0.022, M(0xb3261e), 0.12, 0.011, 0.36); g.add(cap); let a = 0; const c = V(), q = V();
+    return { g, tool: ['iskandil makarası'], lean: 0.12, look: V(0, 0.5, 0.42), step(dt, t) { const k = Math.sin(t * 0.5) * 0.5 + 0.5, v = Math.cos(t * 0.5); a += dt * v * 5; reel.position.set(0, 0.74, 0.25); dr.rotation.x = a; cr.position.set(-0.048, 0.036, 0); const y = 0.19 + (1 - k) * 0.3; bob.position.set(0, k > 0.55 ? 0.06 : y, 0.36); bob.visible = k <= 0.55; tape.set(V(0, 0.735, 0.298), V(0, k > 0.55 ? 0.1 : y + 0.03, 0.36)); },
+      arms(P) { q.set(-0.048, 0.036, 0).applyAxisAngle(V(1, 0, 0), a).add(reel.position); P.onRod('r', q, V(1, 0, 0), V(0, -0.3, 0.9)); P.onRod('l', c.copy(reel.position).add(V(0.062, 0, 0)), V(-1, 0, 0), V(0, 0.15, 0.95)); } };
+  },
+  // Güverteyi yıka: paspas ve deniz suyu kovası
+  wash() {
+    const g = new THREE.Group(), pole = stick(0.0105, WOOD()), mop = new THREE.Group(), wet = new THREE.Mesh(new THREE.CircleGeometry(0.42, 28), M(0x3a1512, { transparent: true, opacity: 0.42, roughness: 0.05, metalness: 0.3 })); pole.name = 'paspas'; wet.rotation.x = -Math.PI / 2; wet.position.set(0, 0.006, 0.52); wet.scale.set(1.2, 0.8, 1); g.add(pole, mop, wet);
+    mop.add(cyl(0.03, 0.05, M(0x9aa2a8, { metalness: 0.5 }), 0, 0.075, 0)); for (let i = 0; i < 16; i++) { const q = i / 16 * Math.PI * 2, s = stick(0.009, M(i % 2 ? 0xe6e2d6 : 0xd2cdbf, { roughness: 1 }), 0.007).set(V(Math.cos(q) * 0.016, 0.06, Math.sin(q) * 0.016), V(Math.cos(q) * (0.075 + (i % 3) * 0.012), 0.012, Math.sin(q) * (0.075 + (i % 3) * 0.012))); mop.add(s); }
+    const bk = new THREE.Group(); bk.position.set(-0.42, 0, 0.28); bk.add(cyl(0.09, 0.17, M(0xc9cfd2, { metalness: 0.7, roughness: 0.35 }), 0, 0.085, 0, 0.068), cyl(0.084, 0.004, M(0x4d7f92, { roughness: 0.05 }), 0, 0.15, 0)); const hn = mesh(new THREE.TorusGeometry(0.085, 0.004, 6, 20, Math.PI), STEEL(), 0, 0.165, 0); hn.rotation.set(-1.2, 0, 0); bk.add(hn); g.add(bk);
+    let a = V(), b = V();
+    return { g, tool: ['paspas'], lean: 0.2, look: V(0, 0.05, 0.62), step(dt, t) { const h = Math.sin(t * 2.1); b.set(h * 0.1, 0.09, 0.47 + Math.abs(h) * 0.03); a.set(-0.02 + h * 0.02, 0.88, 0.17); pole.set(b, a); mop.position.set(b.x, 0, b.z); mop.rotation.y = h * 0.9; }, arms(P) { hold(P, 'l', b, a, 0.9, V(-0.5, 0.1, 0.8)); hold(P, 'r', b, a, 0.62, V(0.5, 0.1, 0.8)); } };
+  },
+  // Bulaşık: bir elde tabak, öbüründe sünger
+  dishes() {
+    const g = new THREE.Group(), pl = new THREE.Group(), wh = M(0xf4f2ec, { roughness: 0.25 }), sp = new THREE.Group(), sb = box(0.05, 0.026, 0.07, M(0xe9c23a, { roughness: 1 }), 0, 0, 0); pl.name = 'tabak'; sp.name = 'sünger'; g.add(pl, sp); sp.add(sb, box(0.05, 0.008, 0.07, M(0x3f8a4a, { roughness: 1 }), 0, 0.017, 0));
+    pl.add(mesh(new THREE.LatheGeometry([[0, 0.004], [0.05, 0.004], [0.082, 0.015], [0.084, 0.012], [0.052, -0.002], [0, -0.002]].map(e => new THREE.Vector2(...e)), 32), wh)); pl.children[0].material.side = THREE.DoubleSide; pl.position.set(0.05, 0.75, 0.29); pl.rotation.set(0.95, 0, -0.12);
+    for (let i = 0; i < 4; i++) { const q = pl.children[0].clone(); q.position.set(0.3, 0.632 + i * 0.013, 0.33); g.add(q); } const foam = M(0xffffff, { roughness: 0.4, transparent: true, opacity: 0.85 }); for (let i = 0; i < 22; i++) { const q = i * 2.4; g.add(mesh(new THREE.SphereGeometry(0.012 + (i % 4) * 0.005, 8, 6), foam, Math.cos(q) * 0.11 * Math.sqrt(i / 22), 0.575, 0.41 + Math.sin(q) * 0.08 * Math.sqrt(i / 22))); }
+    const p = V(), e = V();
+    return { g, tool: ['tabak', 'sünger'], lean: 0.2, look: V(0.03, 0.74, 0.3), step(dt, t) { const q = t * 4.2; p.set(Math.cos(q) * 0.028, 0.026, Math.sin(q) * 0.028).applyEuler(pl.rotation).add(pl.position); sp.position.copy(p); sp.rotation.copy(pl.rotation); },
+      arms(P) { const n = V(0, 1, 0).applyEuler(pl.rotation), u = V(-1, 0, 0).applyEuler(pl.rotation); const q = P.palmQ('r', V(0.55, 0.15, 0.5).addScaledVector(n, -V(0.55, 0.15, 0.5).dot(n)).normalize(), n.clone().negate()); P.arm('r', p.clone().addScaledVector(n, 0.028).sub(P.inHand('r', [0.085, 0, 0], q)), q, 0.12, V(-0.7, -0.6, -0.3));
+        e.set(0.078, 0.01, 0).applyEuler(pl.rotation).add(pl.position); P.onRod('l', e, V(0, 0, -1).applyEuler(pl.rotation).normalize(), V(-0.7, 0.1, 0.5)); } };
+  },
   // Ambarı temizle: iki elle süpürür
   clean() {
     const g = new THREE.Group(), pole = stick(0.0105, WOOD()), head = new THREE.Group(), dust = box(0.26, 0.012, 0.05, M(0x6b4a30, { roughness: 1 })); pole.name = 'süpürge'; g.add(pole, head, dust);
     head.add(box(0.26, 0.035, 0.05, M(0x7a4c26), 0, 0.075, 0), box(0.25, 0.06, 0.04, M(0x3a2c1e, { roughness: 1 }), 0, 0.03, 0)); const bk = new THREE.Group(); bk.position.set(0.42, 0, 0.1); bk.add(cyl(0.085, 0.16, M(0x3f7fb5), 0, 0.08, 0, 0.065), cyl(0.08, 0.004, M(0x7f98a0, { roughness: 0.1 }), 0, 0.14, 0)); g.add(bk);
     let a = V(), b = V();
-    return { g, tool: ['süpürge'], lean: 0.2, look: V(0, 0.05, 0.6), step(dt, t) { const h = Math.sin(t * 1.7), l = Math.max(0, Math.cos(t * 1.7)) * 0.02; b.set(-0.02 + h * 0.05, 0.085 + l, 0.46 + h * 0.1); a.set(0.03 - h * 0.015, 1.02, 0.12 + h * 0.03); pole.set(b, a); head.position.set(b.x, l, b.z); dust.position.set(0, 0.007, 0.62); },
-      arms(P) { hold(P, 'l', b, a, 0.9, V(-0.5, 0.1, 0.8)); hold(P, 'r', b, a, 0.66, V(0.5, 0.1, 0.8)); } };
+    return { g, tool: ['süpürge'], lean: 0.2, look: V(0, 0.05, 0.6), step(dt, t) { const h = Math.sin(t * 1.7), l = Math.max(0, Math.cos(t * 1.7)) * 0.02; b.set(-0.02 + h * 0.05, 0.085 + l, 0.46 + h * 0.1); a.set(0.03 - h * 0.015, 0.89, 0.16 + h * 0.03); pole.set(b, a); head.position.set(b.x, l, b.z); dust.position.set(0, 0.007, 0.62); },
+      arms(P) { hold(P, 'l', b, a, 0.9, V(-0.5, 0.1, 0.8)); hold(P, 'r', b, a, 0.62, V(0.5, 0.1, 0.8)); } };
   },
   // Yağmur suyu: brandanın ipini iki elle çekip gerer
   rain() {

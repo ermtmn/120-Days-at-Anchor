@@ -11,7 +11,7 @@
 //  - Konuşmada ("Nasılsın?") ve sabah raporunda bu kararları söyler: "Geçen hafta Yaşar'ı kayırdın".
 //  - Yakın zamanda kırılan kişinin güveni zor kazanılır; yakın zamanda kollanan kişinin güveni zor kaybedilir.
 
-export const CREW_IDS = ['riza', 'hamdi', 'yasar', 'levan', 'deniz'];
+export const CREW_IDS = ['riza', 'hamdi', 'yasar', 'levan', 'deniz', 'nehir', 'tarik'];
 const clamp = (v, a = -100, b = 100) => Math.max(a, Math.min(b, v));
 export const key = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 export const FRIEND = 30, ENEMY = -30;
@@ -20,11 +20,14 @@ export const FRIEND = 30, ENEMY = -30;
 const START = {
   'hamdi|riza': 25, 'riza|yasar': 10, 'levan|riza': 0, 'deniz|riza': 5,
   'hamdi|yasar': 5, 'hamdi|levan': -5, 'deniz|hamdi': -20,
-  'levan|yasar': 20, 'deniz|yasar': 10, 'deniz|levan': 5
+  'levan|yasar': 20, 'deniz|yasar': 10, 'deniz|levan': 5,
+  // Nehir sorularıyla Hamdi'yi yorar, Deniz'i yetiştirir; Tarık herkesin küçük kardeşi, Hamdi'nin sabrını zorlar
+  'deniz|nehir': 20, 'hamdi|nehir': -10, 'nehir|riza': 10, 'nehir|yasar': 10, 'levan|nehir': 5, 'nehir|tarik': 15,
+  'levan|tarik': 12, 'hamdi|tarik': -5, 'tarik|yasar': 18, 'riza|tarik': 0, 'deniz|tarik': 10
 };
 export function initSocial(s) {
-  if (!s.rel) { s.rel = {}; for (const [k, v] of Object.entries(START)) s.rel[k] = v; }
-  if (!s.mem) { s.mem = {}; for (const id of CREW_IDS) s.mem[id] = []; }
+  if (!s.rel) { s.rel = {}; } for (const [k, v] of Object.entries(START)) if (s.rel[k] == null) s.rel[k] = v;
+  if (!s.mem) { s.mem = {}; } for (const id of CREW_IDS) if (!s.mem[id]) s.mem[id] = [];
 }
 export const rel = (s, a, b) => (a === b ? 100 : s.rel?.[key(a, b)] ?? 0);
 export function bump(s, a, b, v) { if (a === b || !s.rel) return; const k = key(a, b); s.rel[k] = clamp((s.rel[k] ?? 0) + v); }

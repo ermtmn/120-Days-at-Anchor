@@ -9,14 +9,14 @@ export const STR = {
     res: { f: 'Yiyecek', w: 'Su', u: 'Yakıt', c: 'Nakit', h: 'Gövde', m: 'Moral' },
     crew: {
       riza: ['Rıza', 'Başmakinist'], hamdi: ['Hamdi', 'Lostromo'], yasar: ['Yaşar', 'Aşçı'],
-      levan: ['Levan', 'Gemici'], deniz: ['Deniz', '2. Zabit']
+      levan: ['Levan', 'Gemici'], deniz: ['Deniz', '2. Zabit'], nehir: ['Nehir', '1. Zabit'], tarik: ['Tarık', 'Gemici']
     },
     speakers: { agent: 'Acente (telsiz)', radio: 'Telsiz', deck: 'Güverte', captain: 'Kaptan kamarası' },
     cargo: { cement: 'çuvallı çimento', corn: 'dökme mısır', scrap: 'hurda demir', rebar: 'inşaat demiri' },
     sType: 'Tip', sCat: 'Kategori', sBuilt: 'İnşa yılı', dragHint: 'Döndürmek için kaydır', sSize: 'Boy × en', sPort: 'Bağlama limanı',
     morning: 'Sabah raporu', anchorage: 'Port Azaleasan demir yeri', toDecisions: 'Güne başla',
     news: {
-      first: 'Haciz kararı dün tebliğ edildi. Gemi boş, ambarlar balastta. Armatör telefonlara çıkmıyor, maaşlar dört aydır ödenmedi. Gece jeneratör durdu. Beş adamın gözü sende: onları bu gemide kaptan olarak sen tutacaksın.',
+      first: 'Haciz kararı dün tebliğ edildi. Gemi boş, ambarlar balastta. Armatör telefonlara çıkmıyor, maaşlar dört aydır ödenmedi. Gece jeneratör durdu. Yedi kişinin gözü sende: onları bu gemide kaptan olarak sen tutacaksın.',
       rain: 'Gökyüzü kurşun rengi, yağmur başlıyor. Ambar kapaklarını kontrol edin, su toplamak için fırsat.',
       cloudy: 'Hava kapalı. Liman grilikler içinde kayboldu, rüzgâr serinledi.',
       calm: 'Deniz çarşaf gibi. Limanda hayat akıyor, sizin için akmıyor.',
@@ -90,7 +90,7 @@ export const STR = {
     workers: ['Çalışana öncelik', 'Hamdi ve Levan memnun, Yaşar ve Deniz değil'],
     swipeHint: 'Kartı sağa veya sola kaydır',
     end: {
-      home: ['Hepimiz eve', '120. gün. Yeni bekçi ekip gemiye çıktı. Beşi de yanındaydı; sana güvenerek, birbirine tutunarak iskeleden indiler. Kimse kimseyi geride bırakmadı.'],
+      home: ['Hepimiz eve', '120. gün. Yeni bekçi ekip gemiye çıktı. Yedisi de yanındaydı; sana güvenerek, birbirine tutunarak iskeleden indiler. Kimse kimseyi geride bırakmadı.'],
       paid: ['Maaşlar ödendi', 'Gemi açık artırmada satıldı, alacaklar ödendi. Herkes sona kadar kalmadı; ama kalanlar paralarını alıp eve döndü.'],
       survived: ['120 gün', 'Süre doldu, yeni bekçiler geldi. Dayandınız. Ama aranızda kırgınlıklar kaldı ve paranızın akıbeti hâlâ belirsiz.'],
       storm: ['Fırtına', 'Lodos demiri tarattı, gemi kayalığa oturdu. Sahil güvenlik herkesi kurtardı; gemi kurtarılamadı.'],
@@ -139,7 +139,14 @@ export const STR = {
       hamdi: 'Lostromo. Güvertenin düzeni ondan sorulur. Sert görünür ama mürettebatı bir arada tutan odur.',
       yasar: 'Aşçı. Az malzemeyle mucize yaratır. Gemide en uzun süredir o var, herkesin derdini dinler.',
       levan: 'Gürcü gemici. Batum\'da annesine para gönderiyor. Az konuşur, çok çalışır; iyi balık tutar.',
-      deniz: '2. Zabit. Seyir ve haberleşme ondan sorulur; telsizi ve telefonu elinden düşmez, dışarıya haber ulaştırmaya çalışır. Zabit olarak ilk gemisi.'
+      deniz: '2. Zabit. Seyir ve haberleşme ondan sorulur; telsizi ve telefonu elinden düşmez, dışarıya haber ulaştırmaya çalışır. Zabit olarak ilk gemisi.',
+      nehir: '1. Zabit. Sakin ve keskin: soru sorar, cevabı bekler. Emniyet ve vardiya ondan sorulur. Kızı Ada sekiz yaşında; doğum günlerini telefondan kutluyor.',
+      tarik: 'Gemici, 22 yaşında. Çok konuşur, en olmadık anda şaka yapar. Nişanlısı Zeynep düğün için gün sayıyor; tek korkusu geç kalmak.'
+    },
+    ctxWho: {   // genel cümle bu kişiye uymuyorsa kendi cümlesi
+      sulk: { nehir: '"İyiyim." (Gözünü kaçırmıyor, tam tersine: sana bakıp özür bekliyor.)' },
+      sickHome: { nehir: '"Ateşim var. Ada hastalanınca başında ben beklerdim. Şimdi kimse beklemesin istiyorum."', tarik: '"Hastayım kaptan. Zeynep duyarsa yüzerek gelir. Söylemeyin."', deniz: '"Hasta yatarken annemi düşünüyorum. Bana ıhlamur kaynatırdı."', hamdi: '"Hanım burada olsa beni böyle bırakmazdı."', yasar: '"Rahmetli hanım olsa çorba yapardı. Şimdi çorbayı ben yapıyorum, kendime."', levan: '"Annem duymasın. O da hasta. İki hasta çok."' },
+      homesick: { hamdi: '"Evdekiler artık sormuyor ne zaman döneceğimi. Alıştılar galiba. Bu daha çok koyuyor."', yasar: '"Beni evde bekleyen yok evlat. Garip olan, yine de özlüyorum."', levan: '"Annem \'ne zaman\' diyor. Ben \'yakında\' diyorum. Her hafta aynı."', deniz: '"Annemle babam her gün yazıyor. Cevap yazacak bir şey bulamıyorum."', nehir: '"Ada teleskopla denize bakıyormuş, belki gemi görürüm diye. Hangi denize baktığını sormadım."', tarik: '"Zeynep dün \'iyi geceler\' yazmadı. Belki uyumuştur. Uyumuştur değil mi kaptan?"' }
     },
     ctxLines: {
       sick: [() => '"İyi değilim kaptan. Ateşim var, dizlerim titriyor. Biraz yatsam geçer belki."', () => '"Midem bulanıyor, başım dönüyor. Ama sordun ya, iyi geldi."'],
@@ -165,7 +172,9 @@ export const STR = {
       hamdi: ['"Hayırdır kaptan? Bütün gün güvertede ter döktüm. Kime kızgınsan ona bağır."', '"Yine mi? Bu sefer susmam. Adamlara sor bakalım ne düşünüyorlar."'],
       yasar: ['"Ben ne yaptım kaptan? Yemek zamanında, mutfak temiz... Gönlün bir şeye kırgın, bana çıkıyor."', '"Kaptan, kazanda ne varsa onu pişiriyorum. Bağırınca tencere dolmuyor."'],
       levan: ['"Anlamadım kaptan. Ne yanlış yaptım? Söylerseniz düzeltirim."', '"Bağırıyorsunuz ama neden, kimse bilmiyor. Ben de bilmiyorum."'],
-      deniz: ['"Kaptan, saygısızlık etmek istemem ama bunu hak edecek bir şey yapmadım. Seyir defteri ortada."', '"Kayıtlara bakın. Ortada bir hata yok. Bu bağırma kime yarıyor?"']
+      deniz: ['"Kaptan, saygısızlık etmek istemem ama bunu hak edecek bir şey yapmadım. Seyir defteri ortada."', '"Kayıtlara bakın. Ortada bir hata yok. Bu bağırma kime yarıyor?"'],
+      nehir: ['"Bitti mi kaptan? Güzel. Şimdi neyi yanlış yaptığımı sorayım. Beklerim."', '"İkinci oldu. Bana değil, kendinize bağırıyorsunuz. Jurnale ikisini de yazdım."'],
+      tarik: ['"Vallahi bu sefer ben yapmadım kaptan! Genelde ben yaparım, ama bu sefer ben değilim."', '"Şaka da yapmadım ki... Ne dediysem suç oldu. Sustum, o da suç."']
     },
     scoldWhy: { n_fight: 'gece kavga etti', c_drunk: 'nöbette içti', feud: 'kavgaya karıştı', accident: 'acele edip kaza yaptı' },
     scoldHasWhy: w => 'Sebep var: ' + w, scoldNoWhy: 'Ortada bir sebep yok: haksız bulur, itiraz eder',
@@ -204,6 +213,20 @@ export const STR = {
         promise: ['"Size inanıyorum kaptan, gerçekten."', '"Hep aynı şeyi söylüyorsunuz ama hiçbir şey değişmiyor."'],
         share: ['"Olmaz kaptan... ama çok açım, sağ olun."', '"Teşekkürler."'],
         scold: ['"Haklısınız kaptan, toparlanacağım."', '"Ben de insanım kaptan!" Gözleri doldu.']
+      },
+      nehir: {
+        ask: ['"İyiyim. Siz iyi misiniz? Üç gündür kimse sormadı, ben soruyorum."', '"Cevabını bilmediğim bir soru var. O yüzden iyi değilim."'],
+        family: ['"Ada bana pastadan bir dilim ayırmış, kimse yemesin diye üstüne adımı yazmış. Dondurucuda duruyor."', '"Kızımı bu gemiye getirmeyelim kaptan. Konuşmada bile."'],
+        promise: ['"Peki. Tarih istemiyorum, doğruyu istiyorum."', '"Bunu geçen hafta da söylediniz. O gün ne değişmişti?"'],
+        share: ['"İkiye bölelim. Yarısını yerseniz yarısını yerim."', '"Teşekkür ederim. Gerek yoktu."'],
+        scold: ['"Anlaşıldı kaptan. Düzeltirim."', '"Bağırdınız, duydum. Emri de söyleyecek misiniz?"']
+      },
+      tarik: {
+        ask: ['"İyiyim kaptan! Yani açım, uykusuzum, nişanlım küs. Onun dışında tatil gibi."', '"Şaka yapasım gelmiyor kaptan. Siz düşünün artık."'],
+        family: ['"Zeynep gelinliği dolaba asmış. Her gün bakıyormuş. Ben de her gün denize bakıyorum, ödeştik."', '"Annem çaya tuz atıyor, gözlüğü yok. Başka zaman anlatırım."'],
+        promise: ['"Siz dediyseniz olur. Zeynep\'e de öyle yazayım mı? Yazmayayım. Yazayım mı?"', '"Söz dediniz ya, geçen seferki söz bitti mi?"'],
+        share: ['"Olmaz kaptan... Tamam, oldu. Allah razı olsun."', '"Sağ olun kaptan."'],
+        scold: ['"Haklısınız. Sustum. Bakın, susuyorum. Hâlâ susuyorum."', 'Tarık ilk defa cevap vermedi. Küpeşteye gidip arkasını döndü.']
       }
     }, diagEmpty: 'Hata kaydı yok', diagClear: 'Temizle',
     trust: 'Güven', morale: 'Moral', health: 'Sağlık', leftTag: 'Gemide değil',
@@ -224,9 +247,13 @@ export const STR = {
       bread: ['Ekmek yap', 'Yaşar un ile ekmek pişirir; gemi taze ekmek kokar. Moral artar. Günde bir kez.'],
       net: ['Olta tamiri', 'Levan sandığa oturup oltayı onarır: kopan misinayı değiştirir, halkaları yeniden sarar. Sonraki balık avı daha bereketli olur. Günde bir kez.'],
       radio: ['Telsiz nöbeti', 'Deniz telsizi dinler, acenteyi ve limanı arar. Bazen iyi bir haber, bazen bir yardım çıkar. Günde bir kez.'],
-      watch: ['Köprüüstü vardiyası', 'Deniz demir yerini, zinciri ve havayı izler. Gemi güvende kalır. Günde bir kez.']
+      watch: ['Köprüüstü vardiyası', 'Deniz demir yerini, zinciri ve havayı izler. Gemi güvende kalır. Günde bir kez.'],
+      chart: ['Harita ve demir mevkisi', 'Nehir haritada demir mevkisini işaretler, kaymayı pergelle ölçer. Gemi güvende kalır. Günde bir kez.'],
+      sound: ['Tank iskandili', 'Nehir güvertedeki borudan şerit metre sarkıtıp balast tanklarını ölçer; su alan yer erken fark edilir. Günde bir kez.'],
+      wash: ['Güverteyi yıka', 'Tarık kovayla deniz suyu çekip güverteyi paspaslar. Tuz ve pas akar, ortalık açılır. Günde bir kez.'],
+      dishes: ['Bulaşık', 'Tarık evyede tabakları yıkar. Kuzine temiz kalır, kimse hastalanmaz; Yaşar sevinir. Günde bir kez.']
     },
-    jobDone: { clean: 'Ambar temizlendi. Herkes biraz daha iyi.', gen: 'Jeneratör çalıştı, ışıklar yandı.', fish: 'Levan balıkla döndü.', rain: 'Variller doldu.', maint: 'Rıza makineyi elden geçirdi.', water: 'Tatlı su tankı biraz doldu.', paint: 'Hamdi küpeşteyi boyadı.', cook: 'Yaşar\'ın yemeği hazır.', bread: 'Gemi taze ekmek kokuyor.', net: 'Oltalar ve ağ onarıldı.', radio: 'Deniz telsiz nöbetini bitirdi.', watch: 'Vardiya sorunsuz geçti.' },
+    jobDone: { chart: 'Demir yerinde, gemi kaymamış.', sound: 'Tanklar ölçüldü, su alan yer yok.', wash: 'Güverte tertemiz.', dishes: 'Bulaşık bitti, bu sefer tabak kırılmadı.', clean: 'Ambar temizlendi. Herkes biraz daha iyi.', gen: 'Jeneratör çalıştı, ışıklar yandı.', fish: 'Levan balıkla döndü.', rain: 'Variller doldu.', maint: 'Rıza makineyi elden geçirdi.', water: 'Tatlı su tankı biraz doldu.', paint: 'Hamdi küpeşteyi boyadı.', cook: 'Yaşar\'ın yemeği hazır.', bread: 'Gemi taze ekmek kokuyor.', net: 'Oltalar ve ağ onarıldı.', radio: 'Deniz telsiz nöbetini bitirdi.', watch: 'Vardiya sorunsuz geçti.' },
     duration: 'Süre', who: 'Kim', start2: 'Başlat', remainingL: 'Kalan', close: 'Kapat',
     rush: ['Acele ettir', 'Süre yarıya iner, kaza riski var'], boost: ['Reklam izle', 'Kalan süre yarıya iner'],
     state: { busy: 'Şu an başka bir işte', doneToday: 'Bugün yapıldı', unavailable: 'Şu an gerekmiyor', nocrew: 'Gemide değil', night: 'Gece yapılmaz' },
@@ -244,14 +271,14 @@ export const STR = {
     res: { f: 'Food', w: 'Water', u: 'Fuel', c: 'Cash', h: 'Hull', m: 'Morale' },
     crew: {
       riza: ['Rıza', 'Chief engineer'], hamdi: ['Hamdi', 'Bosun'], yasar: ['Yaşar', 'Cook'],
-      levan: ['Levan', 'Deckhand'], deniz: ['Deniz', '2nd Officer']
+      levan: ['Levan', 'Deckhand'], deniz: ['Deniz', '2nd Officer'], nehir: ['Nehir', 'Chief Officer'], tarik: ['Tarık', 'Deckhand']
     },
     speakers: { agent: 'Agent (radio)', radio: 'Radio', deck: 'On deck', captain: 'Captain\'s cabin' },
     cargo: { cement: 'bagged cement', corn: 'bulk corn', scrap: 'scrap iron', rebar: 'rebar' },
     sType: 'Type', sCat: 'Category', sBuilt: 'Built', dragHint: 'Drag to turn', sSize: 'Length × beam', sPort: 'Port of registry',
     morning: 'Morning report', anchorage: 'Port Azaleasan anchorage', toDecisions: 'Start the day',
     news: {
-      first: 'The arrest order was served yesterday. The ship is empty, holds in ballast. The owner is not answering the phone and wages are four months late. The generator died overnight. Five men are looking at you: as their captain, you have to hold them together.',
+      first: 'The arrest order was served yesterday. The ship is empty, holds in ballast. The owner is not answering the phone and wages are four months late. The generator died overnight. Seven people are looking at you: as their captain, you have to hold them together.',
       rain: 'A leaden sky and the rain is coming. Check the hatch covers — a chance to catch water.',
       cloudy: 'Overcast. The port is lost in grey and the wind has turned cool.',
       calm: 'The sea is flat calm. Life goes on in the port, just not for you.',
@@ -279,8 +306,8 @@ export const STR = {
     },
     memShort: {
       hurt: 'Hurt by one of your decisions', scold: 'Scolded', against: o => `You went against him in his fight with ${o}`, passed: 'Passed over at supper',
-      half: 'Put up with half rations', promise: 'You made him a promise', friendLeft: o => `His friend ${o} left the ship`, helped: 'You looked out for him',
-      share: 'You gave him your share', sided: o => `You backed him in his fight with ${o}`, listened: 'You listened to him', favored: 'Favoured at supper'
+      half: 'Put up with half rations', promise: 'You made a promise', friendLeft: o => `Friend ${o} left the ship`, helped: 'You looked out for them',
+      share: 'You gave up your share', sided: o => `You took their side against ${o}`, listened: 'You listened', favored: 'Favoured at supper'
     },
     grumble: n => `${n} grumbles at breakfast:`,
     relGood: 'Gets on with', relBad: 'At odds with', memTitle: 'What he remembers', none2: 'nobody',
@@ -325,7 +352,7 @@ export const STR = {
     workers: ['Workers first', 'Hamdi and Levan pleased, Yaşar and Deniz not'],
     swipeHint: 'Swipe the card left or right',
     end: {
-      home: ['All of us home', 'Day 120. The new watch crew comes aboard. All five were with you; trusting you and holding on to each other, they went down the ladder. Nobody was left behind.'],
+      home: ['All of us home', 'Day 120. The new watch crew comes aboard. All seven were with you; trusting you and holding on to each other, they went down the ladder. Nobody was left behind.'],
       paid: ['Wages paid', 'The ship was sold at auction and the wages paid. Not everyone stayed to the end, but those who did were paid and went home.'],
       survived: ['120 days', 'Time is up and the new watch has come. You held on. But grudges remain between you, and what becomes of your money is still unclear.'],
       storm: ['The storm', 'The gale dragged the anchor and the ship went onto the rocks. The coast guard saved everyone; the ship could not be saved.'],
@@ -366,15 +393,22 @@ export const STR = {
       ask: ['How are you?', 'Ask how he is doing'],
       family: ['Tell me about your family', 'Ask about his past and loved ones'],
       promise: ['I promise', '"The wages will be paid, we will get out of here"'],
-      share: ['Take my share', 'Give him some of your own food'],
-      scold: ['Get angry, give orders', '"Pull yourself together, back to work!" (high trust: he shapes up; low: he breaks)']
+      share: ['Take my share', 'Hand over some of your own food'],
+      scold: ['Get angry, give orders', '"Pull yourself together, back to work!" (high trust: they shape up; low: they break)']
     },
     bios: {
       riza: '28 years in engine rooms. Knows the ship like his own home. His daughter studies at university in İzmir.',
       hamdi: 'The bosun. Order on deck is his business. Looks hard, but he is the one holding the crew together.',
       yasar: 'The cook. Works miracles with little. He has been aboard the longest and listens to everyone.',
       levan: 'Georgian seaman. Sends money to his mother in Batumi. Says little, works hard, catches fish well.',
-      deniz: 'Second officer. In charge of navigation and communications; never far from the radio and his phone, trying to get word out. His first ship as an officer.'
+      deniz: 'Second officer. In charge of navigation and communications; never far from the radio and his phone, trying to get word out. His first ship as an officer.',
+      nehir: 'Chief officer. Calm and sharp: she asks a question and waits for the answer. Safety and the watches are hers. Her daughter Ada is eight; birthdays happen over the phone.',
+      tarik: 'Deckhand, 22. Talks a lot and jokes at the worst possible moment. His fiancée Zeynep is counting the days to the wedding; being late is his one fear.'
+    },
+    ctxWho: {
+      sulk: { nehir: '"I\'m fine." (She does not look away. Quite the opposite: she looks at you and waits for an apology.)' },
+      sickHome: { nehir: '"I have a fever. When Ada was ill I sat up with her. Now I would rather nobody sat up."', tarik: '"I\'m sick, captain. If Zeynep hears she\'ll swim out here. Don\'t tell her."', deniz: '"Lying sick I keep thinking of my mother. She used to make me linden tea."', hamdi: '"If my wife were here she wouldn\'t leave me like this."', yasar: '"My late wife would have made soup. Now I make the soup, for myself."', levan: '"My mother must not hear. She is sick too. Two sick is too many."' },
+      homesick: { hamdi: '"Back home they\'ve stopped asking when I\'ll return. They\'ve got used to it. That hurts more."', yasar: '"Nobody is waiting for me at home, son. Strange thing is, I miss it anyway."', levan: '"My mother says when. I say soon. Every week the same."', deniz: '"My parents write every day. I can\'t find anything to write back."', nehir: '"Ada looks at the sea through her telescope in case she sees a ship. I didn\'t ask which sea."', tarik: '"Zeynep didn\'t write good night yesterday. Maybe she fell asleep. She fell asleep, right, captain?"' }
     },
     ctxLines: {
       sick: [() => '"I\'m not well, captain. Fever, my knees are shaking. Maybe if I lie down a bit."', () => '"My stomach turns, my head spins. But you asked, and that helped."'],
@@ -382,7 +416,7 @@ export const STR = {
       grief: [o => `"Since ${o} left I can\'t swallow my food. His place at the table stays empty every evening."`, o => `"Without ${o} this ship is even quieter. Sometimes I wish I\'d gone too."`],
       hungry: [() => '"I\'m hungry, captain, I won\'t hide it. As the pantry empties the men start eyeing each other\'s plates."', () => '"My stomach is scraping. If we don\'t do something, someone will open the pantry himself."'],
       shortRation: [() => '"My plate was half full last night. I understand, but a hungry man does half the work."', () => '"You cut my share and I kept quiet. Don\'t think I forgot."'],
-      feud: [o => `"I can\'t sit at the same table as ${o} anymore. It\'s him or me, captain."`, o => `"${o} has been needling me since morning. One day there\'ll be an accident."`],
+      feud: [o => `"I can\'t sit at the same table as ${o} anymore. One of us has to go, captain."`, o => `"${o} has been needling me since morning. One day there\'ll be an accident."`],
       lastDays: [() => '"Not long now, right captain? Every morning I look at the port as if they\'ll come today."', () => '"We\'re past ninety days. I won\'t say the rest is easy, but we\'ll hold."'],
       good: [() => '"I\'m good today, captain. Calm sea, full belly. What more could I want."', () => '"Not bad. The men are in good spirits, and so am I."'],
       notNow: [() => '"Not now, captain. I\'m in no mood to talk about my family."', () => '"You treat me like that yesterday and ask about my family today?"'],
@@ -400,10 +434,12 @@ export const STR = {
       hamdi: ['"What\'s this, captain? I sweated on deck all day. Shout at whoever you\'re angry with."', '"Again? This time I won\'t keep quiet. Ask the men what they think."'],
       yasar: ['"What did I do, captain? Meals on time, galley clean... something\'s eating you and you take it out on me."', '"I cook what\'s in the pot, captain. Shouting doesn\'t fill it."'],
       levan: ['"I don\'t understand, captain. What did I do wrong? Tell me and I\'ll fix it."', '"You shout, but nobody knows why. I don\'t either."'],
-      deniz: ['"Captain, I don\'t mean disrespect, but I did nothing to deserve this. The logbook is right there."', '"Check the records. There\'s no mistake. Who does this shouting help?"']
+      deniz: ['"Captain, I don\'t mean disrespect, but I did nothing to deserve this. The logbook is right there."', '"Check the records. There\'s no mistake. Who does this shouting help?"'],
+      nehir: ['"Finished, captain? Good. Now let me ask what I did wrong. I can wait."', '"That is twice. You are not shouting at me, you are shouting at yourself. I logged both."'],
+      tarik: ['"I swear it wasn\'t me this time, captain! It usually is, but not this time."', '"I didn\'t even make a joke... Whatever I say is wrong. I keep quiet, and that\'s wrong too."']
     },
     scoldWhy: { n_fight: 'got into a fight last night', c_drunk: 'drank on watch', feud: 'was in a fight', accident: 'rushed and had an accident' },
-    scoldHasWhy: w => 'There is a reason: ' + w, scoldNoWhy: 'No reason at all: he\'ll find it unfair and push back',
+    scoldHasWhy: w => 'There is a reason: ' + w, scoldNoWhy: 'No reason at all: they\'ll find it unfair and push back',
     replies: {
       riza: {
         ask: ['"My knees ache, but as long as the engine runs, so do I, captain."', '"How should I be? They forgot us, not the engine."'],
@@ -439,6 +475,20 @@ export const STR = {
         promise: ['"I believe you, captain, I really do."', '"You keep saying the same thing, but nothing changes."'],
         share: ['"I cannot, captain... but I am starving, thank you."', '"Thanks."'],
         scold: ['"You are right, captain, I will get it together."', '"I am human too, captain!" His eyes filled with tears.']
+      },
+      nehir: {
+        ask: ['"I\'m fine. Are you? Nobody has asked you for three days, so I am asking."', '"There is a question I don\'t have the answer to. So no, not fine."'],
+        family: ['"Ada saved me a slice of cake and wrote my name on it so nobody eats it. It\'s in the freezer."', '"Let\'s not bring my daughter aboard, captain. Not even in conversation."'],
+        promise: ['"All right. I don\'t want a date. I want the truth."', '"You said that last week too. What had changed that day?"'],
+        share: ['"We split it. If you eat half, I eat half."', '"Thank you. There was no need."'],
+        scold: ['"Understood, captain. I\'ll put it right."', '"You shouted, I heard. Is there an order coming too?"']
+      },
+      tarik: {
+        ask: ['"I\'m great, captain! I mean, hungry, no sleep, fiancée not talking to me. Apart from that it\'s a holiday."', '"I don\'t even feel like joking, captain. That\'s how bad it is."'],
+        family: ['"Zeynep hung the dress in the wardrobe. She looks at it every day. I look at the sea every day, so we\'re even."', '"My mother puts salt in the tea, she has no glasses. I\'ll tell you another time."'],
+        promise: ['"If you say so, it\'ll happen. Shall I write that to Zeynep? I won\'t. Shall I?"', '"You promised, sure. Is the last promise finished?"'],
+        share: ['"I can\'t, captain... All right, I can. God bless you."', '"Thank you, captain."'],
+        scold: ['"You\'re right. I\'m quiet. Look, I\'m being quiet. Still quiet."', 'For the first time Tarık had no answer. He went to the rail and turned his back.']
       }
     }, diagEmpty: 'No errors logged', diagClear: 'Clear',
     trust: 'Trust', morale: 'Morale', health: 'Health', leftTag: 'Not aboard',
@@ -459,9 +509,13 @@ export const STR = {
       bread: ['Bake bread', 'Yaşar bakes bread from flour; the ship smells of fresh bread. Morale rises. Once a day.'],
       net: ['Repair the fishing rod', 'Levan sits on a crate and mends the rod: he replaces the snapped line and re-wraps the guides. The next fishing trip brings more. Once a day.'],
       radio: ['Radio watch', 'Deniz listens on the radio and calls the agent and the port. Sometimes good news, sometimes help. Once a day.'],
-      watch: ['Bridge watch', 'Deniz keeps an eye on the anchorage, the chain and the weather. The ship stays safe. Once a day.']
+      watch: ['Bridge watch', 'Deniz keeps an eye on the anchorage, the chain and the weather. The ship stays safe. Once a day.'],
+      chart: ['Chart and anchor position', 'Nehir plots the anchor position on the chart and measures any drift with dividers. The ship stays safe. Once a day.'],
+      sound: ['Sound the tanks', 'Nehir lowers a tape down the pipe on deck and measures the ballast tanks, so a leak is noticed early. Once a day.'],
+      wash: ['Wash the deck', 'Tarık hauls up buckets of seawater and mops the deck. Salt and rust run off and the place looks better. Once a day.'],
+      dishes: ['Wash up', 'Tarık washes the plates at the sink. The galley stays clean, nobody gets ill, and Yaşar is pleased. Once a day.']
     },
-    jobDone: { clean: 'The hold is clean. Everyone feels a little better.', gen: 'The generator is running, the lights are on.', fish: 'Levan is back with fish.', rain: 'The barrels are full.', maint: 'Rıza has overhauled the engine.', water: 'The fresh-water tank is a little fuller.', paint: 'Hamdi has painted the rail.', cook: 'Yaşar\'s meal is ready.', bread: 'The ship smells of fresh bread.', net: 'Lines and net are mended.', radio: 'Deniz has finished the radio watch.', watch: 'The watch passed without trouble.' },
+    jobDone: { chart: 'The anchor is holding; no drift.', sound: 'Tanks sounded, no leaks.', wash: 'The deck is spotless.', dishes: 'The washing-up is done, and no plates broken this time.', clean: 'The hold is clean. Everyone feels a little better.', gen: 'The generator is running, the lights are on.', fish: 'Levan is back with fish.', rain: 'The barrels are full.', maint: 'Rıza has overhauled the engine.', water: 'The fresh-water tank is a little fuller.', paint: 'Hamdi has painted the rail.', cook: 'Yaşar\'s meal is ready.', bread: 'The ship smells of fresh bread.', net: 'Lines and net are mended.', radio: 'Deniz has finished the radio watch.', watch: 'The watch passed without trouble.' },
     duration: 'Time', who: 'Who', start2: 'Start', remainingL: 'Left', close: 'Close',
     rush: ['Rush it', 'Halves the time, risk of injury'], boost: ['Watch an ad', 'Halves the remaining time'],
     state: { busy: 'Busy with another job', doneToday: 'Done today', unavailable: 'Not needed now', nocrew: 'Not aboard', night: 'Not at night' },

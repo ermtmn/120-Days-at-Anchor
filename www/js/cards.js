@@ -8,6 +8,7 @@ import { CARDS_S1 } from './cards_s1.js';
 import { CARDS_S2 } from './cards_s2.js';
 import { CARDS_S3 } from './cards_s3.js';
 import { CARDS_DAILY } from './cards_daily.js';
+import { CARDS_NEW } from './cards_new.js';
 import { CARDS_DAYS } from './cards_days.js';
 
 export const CARDS = [
@@ -474,8 +475,8 @@ export const CARDS = [
   {
     id: 'wk6', speaker: 'deniz', week: 6,
     text: {
-      tr: 'Deniz telefonu uzatıyor: bir haber sitesi gemiyi yazmış. "Unutulan gemi: haciz altında beş denizci." Altında yüzlerce yorum var.',
-      en: 'Deniz hands you his phone: a news site has written about the ship. "The forgotten ship: five seamen under arrest." Hundreds of comments below.'
+      tr: 'Deniz telefonu uzatıyor: bir haber sitesi gemiyi yazmış. "Unutulan gemi: haciz altında sekiz denizci." Altında yüzlerce yorum var.',
+      en: 'Deniz hands you his phone: a news site has written about the ship. "The forgotten ship: eight seafarers under arrest." Hundreds of comments below.'
     },
     left: { label: { tr: 'Röportaj ver', en: 'Give an interview' }, fx: { set: 'media', m: 6, mo: { deniz: 6 }, t: { hamdi: -3 } } },
     right: { label: { tr: 'Sessiz kal, şirketi kızdırma', en: 'Stay quiet, don\'t anger the company' }, fx: { mo: { deniz: -5 }, t: { deniz: -4 } } }
@@ -689,6 +690,6 @@ export const CARDS = [
     left: { label: { tr: 'Anlaş', en: 'Make the deal' }, fx: { t: { hamdi: 12, all: -3 }, set: 'pactHamdi' } },
     right: { label: { tr: 'Kapıyı göster', en: 'Show him the door' }, fx: { t: { hamdi: -12 }, set: 'hamdiEnemy' } }
   }
-].concat(CARDS_S1, CARDS_S2, CARDS_S3, CARDS_DAILY, CARDS_DAYS);
+].concat(CARDS_S1, CARDS_S2, CARDS_S3, CARDS_DAILY, CARDS_DAYS, CARDS_NEW);
 
 export const CARD_BY_ID = Object.fromEntries(CARDS.map(c => [c.id, c]));

@@ -167,7 +167,7 @@ export function messProposal() {
   const pot = C(0.13, 0.13, 0.18, M(0xb9bfc2, { metalness: 0.85, roughness: 0.3 }), -2.73, 0.98, -D / 2 + 0.52); pot.name = 'pot'; g.add(pot);
   const sc = sinkCounter(1.9); sc.position.set(-1.5, 0, -D / 2 + 0.33); g.add(sc);
   const tt = teaTray(); tt.position.set(-2.1, 0.9, -D / 2 + 0.38); g.add(tt);
-  const bb = breadBox(); bb.position.set(-0.85, 0.9, -D / 2 + 0.3); g.add(bb);
+  const bb = breadBox(); bb.position.set(-W / 2 + 0.38, 1.575, 0.3); bb.rotation.y = Math.PI / 2; g.add(bb);   // evyenin üstünde duruyordu: buzdolabının üstüne
   const pr = plateRack(); pr.position.set(-1.6, 1.45, -D / 2 + 0.14); g.add(pr);
   const fr = fridge(); fr.position.set(-W / 2 + 0.36, 0, 0.32); fr.rotation.y = Math.PI / 2; g.add(fr);
   // kuzine ile salon arasında yarım bölme, ortasında servis penceresi

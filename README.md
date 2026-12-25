@@ -1,6 +1,6 @@
-# 120 Days at Anchor (Demirde)
+# Dead Anchor
 
-Azaleasan mobil oyunu. Haciz konmuş 3.000 tonluk bir koster gemisi, Port Azaleasan demir yerinde bekletiliyor. Kaptan olarak altı kişilik mürettebatı 120 gün ayakta tutmaya çalışıyorsun.
+Azaleasan mobil oyunu. Haciz konmuş 3.000 tonluk bir koster gemisi, Port Azaleasan demir yerinde bekletiliyor. Kaptan olarak yedi kişilik mürettebatı 120 gün ayakta tutmaya çalışıyorsun.
 
 ## Platform
 
@@ -175,6 +175,12 @@ npm run simulate     # denge testi (Node gerekir)
 ## Sıradaki adımlar
 
 1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
+
+### 0.45.0 (kaptanla birlikte 8 kişi)
+- Yeni mürettebat: **Nehir** (1. Zabit) ve **Tarık** (Gemici); kişilikleri senaryodan, olay örgüsü oyunun kendisinden. Kartları `www/js/cards_new.js`, gece olayları `nights.js`, kamaraları `interiors.js`.
+- Yeni işler: harita (`chart`), tank iskandili (`sound`), güverte yıkama (`wash`), bulaşık (`dishes`). Kişi başı tüketim ve başlangıç kumanyası yeni sayıya göre ayarlı; eski kayıtlar açılırken tamamlanır.
+- Modeller `tools/crew/extra.py` ile CC0 MakeHuman gövdelerinden; portreleri şimdilik modelden çizim. Gerçek portre gelince `faces.py` + `build.py` ile yapılır.
+- Gece ve gündüz olayı açılınca kaptan olaydaki kişilere döner (`focusCast`); `gece_kartlari.py` kişilerin ekranda göründüğünü, `gorev.py` elin yüze değmediğini de ölçer.
 
 ### 0.44.1
 - Oyunun adı **Dead Anchor** (bundle kimliği `com.azaleasan.demirde` aynı kalır).

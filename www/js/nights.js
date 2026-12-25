@@ -2,7 +2,7 @@
 // "salonda Rıza ile Hamdi" diyorsa sahne salona geçer ve ikisi oradadır. at: gece yarısından önce >= 21*60, sonrası 0..6*60.
 const h = (a, b = 0) => a * 60 + b;
 const N = (at, loc = 'deck', cast = [], extra = {}) => ({ at, loc, cast, ...extra });
-const ALL = ['riza', 'hamdi', 'yasar', 'levan', 'deniz'];
+const ALL = ['riza', 'hamdi', 'yasar', 'levan', 'deniz', 'nehir', 'tarik'];
 export const NIGHT = {
   n_panic: N(h(0, 20), 'deck', ALL), n_feud: N(h(22, 30), 'mess', 'pair'), n_faction: N(h(23, 40), 'deck', 'pair'), n_lifeboat: N(h(2, 30), 'deck', ['levan', 'deniz']),
   n_whisper: N(h(23, 30), 'captain', ['yasar']), n_bottle: N(h(22, 40), 'deck', ['levan', 'hamdi']), n_chain: N(h(2, 10)), n_nightmare: N(h(3), 'captain'),
@@ -14,6 +14,7 @@ export const NIGHT = {
   s3n_freeze: N(h(3, 20), 'deck', ['levan']), s3n_flare: N(h(1, 20)), s3n_memories: N(h(23, 40), 'mess', ALL), s3n_hamdi_door: N(h(0, 30), 'captain', ['hamdi']),
   s3n_aurora: N(h(2, 40), 'deck', ['deniz'], { wx: 'clear', setSea: 'calm' }),
   gn_rain_night: N(h(23, 30), 'deck', [], { wx: 'rain' }), gn_noise: N(h(1)), gn_talk_late: N(h(0, 15), 'mess', ['riza', 'hamdi']), gn_insomnia: N(h(2, 50), 'captain'),
+  en_radar: N(h(1, 20), 'bridge', ['nehir']), en_zeynep: N(h(22, 40), 'deck', ['tarik']), en_story: N(h(23, 10), 'mess', ['tarik', 'riza']),
   gn_ship_lights: N(h(22, 10), 'deck', ALL), gn_cat_night: N(h(3, 40), 'corridor', ['levan'])
 };
 export const nightOf = (id, pair) => { const n = NIGHT[id]; if (!n) return null; return n.cast === 'pair' ? { ...n, cast: pair ? [pair.a, pair.b] : [] } : n; };

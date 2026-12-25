@@ -1,7 +1,7 @@
 // Gemi içi bölümler: ön duvarı açık "maket kesiti" odalar. Ölçek: mürettebat boyu 1,2 birim (≈1,75 m).
 // Her bölüm: { scene, cam:{target, dist, yaw, pitch, yawR, pitchR}, spots, idle, work, update(t, s, lightK, dt) }
 import * as THREE from 'three';
-import { messProposal, wallClock } from './props_mess.js';
+import { messProposal, wallClock, swivelChair } from './props_mess.js';
 import { cabinProposal, captainProposal, bridgeProposal, engineProposal, holdProposal } from './props_rooms.js';
 import { texMat, enableShadows } from './tex.js';
 
@@ -534,9 +534,9 @@ function bridge() {
   return {
     exit: { floor: 2, at: exitAt }, scene, cam: rig(V(0, 0.8, 0), 6.4, 0.62, 0.28, 6.2),
     walk: [V(-2.2, 0, 0.2), V(0.9, 0, 0.6), V(2.0, 0, 0.1), V(-1.7, 0, 0.0), V(0.4, 0, 1.0)], fitH: H, fitD: D,
-    spots: { radio: V(-W / 2 + 0.5, 1.7, -0.62), wheel: V(1.5, 1.7, -0.72) },
-    work: { radio: V(-W / 2 + 0.58, 0, -0.62), watch: V(1.5, 0, -0.72) }, workFace: { radio: -Math.PI / 2, watch: Math.PI }, workEye: { watch: V(2.35, 0, 0.6) },
-    idle: { deniz: V(0, 0.04, 0.42), riza: V(1.0, 0, 0.6), hamdi: V(1.8, 0, 0.5), levan: V(-1.7, 0, 0.1), yasar: V(0.4, 0, 1.0) },
+    spots: { radio: V(-W / 2 + 0.5, 1.7, -0.62), wheel: V(1.5, 1.7, -0.72), chart: V(-2.35, 1.6, 0.6) },
+    work: { chart: V(-2.35, 0, 0.53), radio: V(-W / 2 + 0.58, 0, -0.62), watch: V(1.5, 0, -0.72) }, workFace: { chart: 0, radio: -Math.PI / 2, watch: Math.PI }, workEye: { watch: V(2.35, 0, 0.6), chart: V(-1.2, 0, 0.15) },
+    idle: { deniz: V(0, 0.04, 0.42), riza: V(1.0, 0, 0.6), hamdi: V(1.8, 0, 0.5), levan: V(-1.7, 0, 0.1), yasar: V(0.4, 0, 1.0), nehir: V(-1.6, 0, 0.0), tarik: V(1.4, 0, 1.0) },
     face: { deniz: Math.PI },
     update(t, s, k) {
       R.lights(k, t); const hs = this.hs || (this.hs = scene.getObjectByName('ahize')); if (hs && s) hs.visible = !s.jobs.some(j => j.id === 'radio');   // nöbette ahize Deniz'in elinde
@@ -655,8 +655,9 @@ function mess() {
   const tank = box(0.3, 0.9, 0.3, M(0x9fb7c8, { metalness: 0.4, roughness: 0.5 }), -0.25, 0.45, D / 2 - 0.2); g.add(tank);
   const lvl = box(0.05, 1, 0.02, new THREE.MeshBasicMaterial({ color: 0x4fb3ff }), -0.25, 0, D / 2 - 0.36); g.add(lvl);
   const exitAt = V(-W / 2 + 0.15, 1.2, -0.45);   // koridora çıkış kapısı
-  const SEATS = { riza: V(0.86, 0, -0.23), hamdi: V(1.3, 0, -0.23), levan: V(1.75, 0, -0.23), deniz: V(0.86, 0, 0.71), yasar: V(1.3, 0, 0.74) }, tea = {};
-  for (const [id, p] of Object.entries(SEATS)) { const q = teaGlass(); const S = p.z > 0 ? -1 : 1, L = id === 'yasar'; q.position.set(p.x + (L ? 1 : -1) * S * 0.095, 0.514, p.z + S * (L ? 0.335 : 0.315)); q.rotation.y = p.x * 3; q.visible = false; q.userData.noWear = true; g.add(q); tea[id] = q; }   // oturanın önünde çayı
+  const SEATS = { riza: V(0.86, 0, -0.23), hamdi: V(1.3, 0, -0.23), levan: V(1.75, 0, -0.23), deniz: V(0.86, 0, 0.71), yasar: V(1.3, 0, 0.74), nehir: V(1.75, 0, 0.72), tarik: V(2.19, 0, 0.24) }, tea = {};
+  { const c = swivelChair(); c.scale.setScalar(S); c.position.set(2.215, 0, 0.24); c.rotation.y = -Math.PI / 2; g.add(c); }   // masanın başı: Tarık
+  for (const [id, p] of Object.entries(SEATS)) { const q = teaGlass(); const S = p.z > 0 ? -1 : 1, L = id === 'yasar'; if (id === 'tarik') q.position.set(p.x - 0.315, 0.514, p.z - 0.095); else q.position.set(p.x + (L ? 1 : -1) * S * 0.095, 0.514, p.z + S * (L ? 0.335 : 0.315)); q.rotation.y = p.x * 3; q.visible = false; q.userData.noWear = true; g.add(q); tea[id] = q; }   // oturanın önünde çayı
   const tray = fullAshtray(); tray.position.set(1.57, 0.512, 0.27); g.add(tray);
   return {
     tea, setTea(f) { for (const id in tea) tea[id].visible = !!f(id); },
@@ -670,10 +671,10 @@ function mess() {
       if (inM(b)) { if (!inM(a)) pts.push(gate, V(0.42, 0, 0.9)); if (!inM(a) || lane(a) !== lane(b)) pts.push(V(0.42, 0, lane(b))); pts.push(V(b.x, 0, lane(b))); }
       return pts;
     },
-    spots: { stove: V(-1.9, 1.6, -0.72), table: V(1.3, 1.0, 0.24), counter: V(-1.08, 1.6, -0.75) },
-    work: { cook: V(-1.9, 0, -0.7), bread: V(-1.08, 0, -0.75) }, workFace: { cook: Math.PI, bread: Math.PI },
+    spots: { stove: V(-1.9, 1.6, -0.72), table: V(1.3, 1.0, 0.24), counter: V(-1.08, 1.6, -0.75), sink: V(-0.64, 1.6, -0.75) },
+    work: { cook: V(-1.9, 0, -0.7), bread: V(-1.08, 0, -0.75), dishes: V(-0.64, 0, -0.74) }, workFace: { cook: Math.PI, bread: Math.PI, dishes: Math.PI }, workEye: { bread: V(-0.35, 0, 0.35), cook: V(-1.0, 0, 0.45), dishes: V(-1.35, 0, 0.5) },
     idle: { yasar: V(-1.4, 0, -0.25) },
-    seats: SEATS,
+    seats: SEATS, seatFace: { tarik: -Math.PI / 2 },
     face: { yasar: Math.PI },
     update(t, s, k) {
       R.lights(k, t);
@@ -939,10 +940,10 @@ function oldShell(w, d, h, { wall = '#d6d1c2', floorA, floorB, seed = 3 } = {}) 
 }
 
 // ---------- Koridor: kıç köşkün içi, üç kat ----------
-// Alt kat (ana güverte): makine dairesi, ambar, güverte çıkışı. Orta kat: beş mürettebat kamarası, salon (sofra), güverte çıkışı.
+// Alt kat (ana güverte): makine dairesi, ambar, güverte çıkışı. Orta kat: yedi mürettebat kamarası, salon (sofra), güverte çıkışı.
 // Üst kat: köprüüstü, kaptan kamarası, köprü kanadına (güverteye) çıkış. Sağ uçta yukarı, sol uçta aşağı merdiven.
 // Eski ve neredeyse terk edilmiş: lekeli tavan, pas akıntılı duvarlar, aşınmış muşamba, sarkan kablolar, titreyen bir floresan.
-export const CABIN_IDS = ['riza', 'hamdi', 'yasar', 'levan', 'deniz'];
+export const CABIN_IDS = ['riza', 'hamdi', 'yasar', 'levan', 'deniz', 'nehir', 'tarik'];
 function corridor() {
   const W = 7.6, D = 1.75, H = 1.65, FY = 2.0, FL = [0, FY, 2 * FY];
   const R = oldShell(W, D, H, { wall: '#d8d3c4', floorA: '#4b5148', floorB: '#3c4139', seed: 21 });
@@ -965,8 +966,8 @@ function corridor() {
   doorAt('hold', 'hold', -0.4, 0, -1, 'AMBAR', 'CARGO HOLD', steelD);
   doorAt('deck0', 'deck', 1.2, 0, 1, 'GÜVERTE', 'MAIN DECK', steelD, 0.8);
   // orta kat
-  const NAMES = { riza: ['RIZA', 'Başmakinist'], hamdi: ['HAMDİ', 'Lostromo'], yasar: ['YAŞAR', 'Aşçı'], levan: ['LEVAN', 'Gemici'], deniz: ['DENİZ', '2. Zabit'] };
-  [['riza', -2.7, -1], ['hamdi', -1.3, -1], ['yasar', 0.1, -1], ['levan', 1.5, -1], ['deniz', -2.7, 1]].forEach(([id, x, side]) => doorAt('cab_' + id, 'cabin_' + id, x, FY, side, NAMES[id][0], NAMES[id][1]));
+  const NAMES = { riza: ['RIZA', 'Başmakinist'], hamdi: ['HAMDİ', 'Lostromo'], yasar: ['YAŞAR', 'Aşçı'], levan: ['LEVAN', 'Gemici'], deniz: ['DENİZ', '2. Zabit'], nehir: ['NEHİR', '1. Zabit'], tarik: ['TARIK', 'Gemici'] };
+  [['riza', -2.7, -1], ['hamdi', -1.3, -1], ['yasar', 0.1, -1], ['levan', 1.5, -1], ['deniz', -2.7, 1], ['nehir', 1.72, 1], ['tarik', 2.72, 1]].forEach(([id, x, side]) => doorAt('cab_' + id, 'cabin_' + id, x, FY, side, NAMES[id][0], NAMES[id][1]));
   doorAt('mess', 'mess', -1.0, FY, 1, 'SALON', 'MESS', woodD, 0.9);
   doorAt('deck1', 'deck', 0.7, FY, 1, 'GÜVERTE', 'BOAT DECK', steelD, 0.8);
   // üst kat
@@ -1017,11 +1018,11 @@ function corridor() {
 function crewCabin(id) {
   const W = 3.0, D = 2.4, H = 1.65;
   const look = { riza: ['#d6d3c8', '#55594f', '#454a42', 0x2f4a6b], hamdi: ['#cfc7b0', '#5a4f3e', '#4a4134', 0x5a2f22], yasar: ['#d9d2bd', '#5a5548', '#4a463b', 0x6a4a2a],
-    levan: ['#c9c6b7', '#4f5547', '#41463a', 0x3a5a3a], deniz: ['#dcdcd4', '#56595c', '#46494c', 0x2a3a5a] }[id];
+    levan: ['#c9c6b7', '#4f5547', '#41463a', 0x3a5a3a], deniz: ['#dcdcd4', '#56595c', '#46494c', 0x2a3a5a], nehir: ['#dfe0dc', '#50565c', '#42474c', 0x4a3f6b], tarik: ['#d4d0c0', '#55524a', '#454239', 0x7a2f26] }[id];
   const R = oldShell(W, D, H, { wall: look[0], floorA: look[1], floorB: look[2], seed: 40 + CABIN_IDS.indexOf(id) * 7 });
   const { scene, g } = R; R.room(0);
   const oak = WD(0x8a5a32), oakD = WD(0x5e3a20), lamps = [fluor(g, 0.4, H - 0.05, 0.1, 0.6)];
-  const messy = { hamdi: 1, yasar: 0.8, levan: 1, riza: 0.15, deniz: 0.35 }[id], r = rnd(91 + CABIN_IDS.indexOf(id) * 13);
+  const messy = { hamdi: 1, yasar: 0.8, levan: 1, riza: 0.15, deniz: 0.35, nehir: 0.1, tarik: 0.9 }[id], r = rnd(91 + CABIN_IDS.indexOf(id) * 13);
   // Onaylanan öneri: sol duvar boyunca yalpa tahtalı ranza (çekmeceli, okuma lambalı, perdeli), çelik dolap, enine masa ve sandalye,
   // aynalı lavabo, askıda tulum ve çizmeler, pirinç lomboz. Battaniye ve perde rengi kişiye göre.
   { const i = CABIN_IDS.indexOf(id); scene.userData.view = { p: V(W / 2, 1.03, -0.24), ry: Math.PI / 2, at: V((i - 2) * 1.0, 3.6, 9.2) }; }   // kamara lombozu pruvaya bakar
@@ -1085,6 +1086,20 @@ function crewCabin(id) {
     gt.add(box(0.05, 0.55, 0.03, M(0x3a2414), 0, 0.68, 0));
     for (let i = 0; i < 3; i++) { const rl = cyl(0.035, 0.6, M(0xe9e2cf), DX - i * 0.1, DY + 0.04, DZ + 0.1 + i * 0.07, 10); rl.rotation.z = Math.PI / 2; g.add(rl); }
     photo(0.46, 1.1, -D / 2 + 0.06); poster(0.8, 1.1, 'chart');
+  } else if (id === 'nehir') {   // düzenli; kızı Ada'nın fotoğrafı ve resimleri, jurnal, dürbün
+    for (let i = 0; i < 7; i++) book(DX - 0.33 + i * 0.045, DY, DZ - 0.17, [0x3a3358, 0x2a4a6a, 0x6b2f4a, 0x444b52][i % 4]);
+    photo(DX + 0.12, DY + 0.09, DZ - 0.15); book(DX + 0.02, DY, DZ + 0.1, 0x1f2a44, 0.15, true); g.add(cyl(0.004, 0.13, M(0xd9b23a), DX + 0.14, DY + 0.045, DZ + 0.1, 6).rotateZ(Math.PI / 2 - 0.05));
+    for (const s of [-1, 1]) { const t = cyl(0.022, 0.09, M(0x1b1d20), DX + 0.27 + s * 0.026, DY + 0.045, DZ + 0.02, 12); g.add(t); } g.add(cyl(0.03, 0.085, M(0xf2efe6), DX - 0.24, DY + 0.043, DZ + 0.12, 14));
+    const art = (x, y, k) => { const c = document.createElement('canvas'); c.width = 160; c.height = 120; const q = c.getContext('2d'); q.fillStyle = '#fbfaf3'; q.fillRect(0, 0, 160, 120); q.lineWidth = 4; q.lineCap = 'round'; q.strokeStyle = '#2f7fc4'; for (let i = 0; i < 4; i++) { q.beginPath(); for (let a = 6; a < 156; a += 5) q.lineTo(a, 84 + i * 9 + Math.sin(a * 0.2 + i + k) * 3); q.stroke(); }
+      q.strokeStyle = '#d2452f'; q.beginPath(); q.moveTo(54, 74); q.lineTo(64, 84); q.lineTo(104, 84); q.lineTo(114, 74); q.closePath(); q.stroke(); q.strokeRect(74, 58, 18, 15); q.strokeStyle = '#f0a51f'; q.beginPath(); q.arc(24, 22, 11, 0, 7); q.stroke(); q.fillStyle = '#5a3f90'; q.font = '700 17px sans-serif'; q.fillText(k ? 'ANNE' : 'ADA', 104, 26);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.18), new THREE.MeshStandardMaterial({ map: t, roughness: 0.95 })); m.position.set(x, y, -D / 2 + 0.05); m.rotation.z = k ? 0.05 : -0.04; g.add(m); };
+    art(0.5, 1.12, 0); art(0.82, 1.2, 1); const jk = box(0.38, 0.62, 0.05, texMat('cloth', 0x1f2a44, 1, 2), 0.05, 0.98, D / 2 - 0.08); g.add(jk);
+  } else if (id === 'tarik') {   // dağınık; yarım toplanmış çanta, nişanlısının fotoğrafı, duvarda gün çizgileri
+    const bag = box(0.5, 0.24, 0.26, texMat('cloth', 0x2f4a6b, 1, 1, { roughness: 1 }), 0.2, 0.12, 0.8); bag.rotation.y = 0.3; g.add(bag); const strap = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.012, 6, 18, Math.PI), M(0x1f2f44)); strap.position.set(0.2, 0.24, 0.8); strap.rotation.y = 0.3; g.add(strap);
+    photo(DX + 0.1, DY + 0.09, DZ - 0.13); photo(0.5, 1.12, -D / 2 + 0.06); cloth(-0.4, 0.5, 0xc43c2c, 0.9); cloth(0.75, 0.35, 0x34506a); cloth(-0.75, 0.9, 0xe4dfd2, 0.7);
+    for (let i = 0; i < 6; i++) { const c = box(0.06, 0.003, 0.09, M(i % 2 ? 0xf6f2e8 : 0x2f5a8a), DX - 0.2 + r() * 0.25, DY + 0.005 + i * 0.001, DZ + (r() - 0.5) * 0.2); c.rotation.y = r() * 3; g.add(c); } g.add(cyl(0.03, 0.08, M(0xc43c2c), DX + 0.28, DY + 0.04, DZ + 0.08, 12));
+    { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const q = c.getContext('2d'); q.strokeStyle = 'rgba(40,34,26,.75)'; q.lineWidth = 2.5; for (let k = 0; k < 18; k++) { const x = 12 + (k % 6) * 40, y = 12 + Math.floor(k / 6) * 38; for (let j = 0; j < 4; j++) { q.beginPath(); q.moveTo(x + j * 6, y + r() * 3); q.lineTo(x + j * 6 + r() * 2 - 1, y + 24 + r() * 3); q.stroke(); } q.beginPath(); q.moveTo(x - 4, y + 20); q.lineTo(x + 24, y + 5); q.stroke(); }
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.25), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 1, depthWrite: false })); m.position.set(0.95, 1.18, -D / 2 + 0.047); g.add(m); }
   }
   // kapı (ön duvar) ve koridora çıkış
   { const dg = new THREE.Group(); dg.position.set(-0.85, 0, D / 2 - 0.045); dg.rotation.y = Math.PI; g.add(dg);
