@@ -7,6 +7,12 @@ Azaleasan mobil oyunu. Armatörü 3.000 tonluk koster MV Azaleasan'ı sigorta pa
 - Yalnızca mobil, yalnızca dikey ekran. Web sürümü yayınlanmayacak; tarayıcı yalnızca geliştirme sırasında hızlı deneme için.
 - İlk etap yalnızca iOS (iPhone). Android şimdilik yok.
 
+## 0.46.1 — küçük kusurlar
+
+- Gece kavgası kuzinenin önündeki açık yerde geçer; iki kişi de karşıda, yüz yüze görünür (`NIGHT_STAND.n_feud`).
+- Salonda yerine yürüyen, oturanlardan kaçıp duvara sürtünmez; güvertede duranlar ambarla küpeştenin ortasında, birbirinden en az 0,75 birim uzakta durur.
+- Rehber balonu yürüme düğmesinin üstüne binmez; "günü bitir" metni gerçek kurala göre düzeltildi (işler de bitmiş olmalı).
+
 ## 0.46.0 — yeni hikâye, 200 gün, tek "İşler" düğmesi
 
 - **Hikâye:** haciz, mahkeme ve açık artırma kalktı. Armatör gemiyi sigorta parası için terk etti; inen, maaşından vazgeçmiş sayılıyor. Ana hikâye `www/js/cards_story.js`: haftalık haberler (28 hafta), eksik çekvalf klapesi (105. gün), Levan'ın itirafı (136), acentenin teklifi (175), büyük fırtına (181–184), "Neden hâlâ yüzüyor?" (187), maaşlar (195). Bayraklar claim → case → evidence → wages; eski kayıttaki lawyer/auction/sold/hidCourt `migrate` içinde çevrilir.

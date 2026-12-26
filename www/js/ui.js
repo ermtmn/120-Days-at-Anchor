@@ -13,7 +13,7 @@ import { createScene } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.46.0';
+const VERSION = '0.46.1';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -198,6 +198,8 @@ function coachShow(st) {
   const vh = window.innerHeight, bh = bub.offsetHeight || 140;
   let top = st.pos === 'above' ? ry - pad - bh - 12 : st.pos === 'mid' ? ry + rh + 20 : ry + rh + pad + 12;
   if (st.pos !== 'above' && top + bh > vh - 90) top = ry - pad - bh - 12;
+  const vs = document.querySelector('.vstick'), vr = vs && vs !== el && vs.getBoundingClientRect();   // yürüme düğmesinin üstüne binmez
+  if (vr?.width && top + bh > vr.top - 8 && top < vr.bottom) top = Math.min(top, vr.top - bh - 10);
   top = Math.max(60, Math.min(vh - bh - 20, top));
   bub.style.top = top + 'px';
 }

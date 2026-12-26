@@ -1496,7 +1496,7 @@ export function createScene(canvas) {
   }
   // Ana güvertede yol bulma: ambar ağızları, direkler, merdivenler ve köşk engel; kişi engelin ya da merdivenin içinden geçmez.
   const CR = 0.2, GC = 0.1, GX0 = -30, GX1 = 30, GZ0 = -129, GZ1 = 215, GW = GX1 - GX0 + 1;
-  const crewBlock = () => [...MAIN_BLOCK, [-2.42, 11.95, 2.42, 17.6], [-2.33, 17.5, 2.33, 18.2], ...ST_BLOCK];
+  const crewBlock = () => [...MAIN_BLOCK, [-2.16, 8.5, 2.16, 8.65], [-2.42, 11.95, 2.42, 17.6], [-2.33, 17.5, 2.33, 18.2], ...ST_BLOCK];
   let _cb = null, _gf = null;
   function crewFree(x, z) { _cb = _cb || crewBlock(); return z > -12.95 && z < 21.5 && Math.abs(x) < halfBreadth(z, DECK) - (z > 17.4 && z < 18.7 ? 0.19 : 0.27) && !_cb.some(r => x > r[0] - CR && x < r[2] + CR && z > r[1] - CR && z < r[3] + CR); }
   const gFree = (i, j) => i >= GX0 && i <= GX1 && j >= GZ0 && j <= GZ1 && _gf[(j - GZ0) * GW + i - GX0] === 1;
@@ -1522,6 +1522,7 @@ export function createScene(canvas) {
     while (c < P.length - 1) { let n = P.length - 1; while (n > c + 1 && !sightFree(P[c][0], P[c][1], P[n][0], P[n][1])) n--; out.push(P[n]); c = n; }
     return out.map(([x, z]) => V3(x, DECK, z));
   }
+  const armRoom = (x, z) => crewFree(x, z) && [0, 1, 2, 3, 4, 5, 6, 7].every(k => Math.abs(x) > 2.4 || crewFree(x + Math.cos(k * Math.PI / 4) * 0.16, z + Math.sin(k * Math.PI / 4) * 0.16));   // duran kişi kollarını oynatınca da eşyaya değmesin (dar yan geçit hariç)
   const safeSpot = p => { if (crewFree(p.x, p.z)) return p; const f = nearFree(p); return f ? V3(f[0] * GC, DECK, f[1] * GC) : p; };
   // köprü kanadında sigara molası noktaları
   const SMOKE_AT = [V3(3.28, WG, 14.1), V3(-3.28, WG, 14.2)];
@@ -1563,11 +1564,11 @@ export function createScene(canvas) {
   const roomPath = (L, a, b) => L.route ? L.route(a, b) : L.floors ? [] : crewNav(L)?.path(a, b) || [];
   const seatAt = (id, relax) => ({ loc: 'mess', pos: LOC.mess.seats[id], face: (LOC.mess.seatFace?.[id] ?? (LOC.mess.seats[id].z > 0 ? Math.PI : 0)), mode: 'sit', relax });
   // Gece olayında adı geçenler olayın yerindedir
-  const NIGHT_DECK = [[-2.55, 8.3], [-1.75, 9.15], [-0.7, 9.3], [0.5, 9.3], [1.7, 9.2], [-1.2, 10.3], [0.0, 10.4]], NIGHT_STAND = { n_feud: [[0.5, -0.75], [1.05, -0.75]], s2n_theft: [[-1.5, -0.35]], n_rats: [[-1.5, -0.35]] };
+  const NIGHT_DECK = [[-2.55, 8.3], [-1.75, 9.15], [-0.7, 9.3], [0.5, 9.3], [1.7, 9.2], [-1.2, 10.3], [0.0, 10.4]], NIGHT_STAND = { n_feud: [[-1.26, 0.3], [-0.74, -0.26]], s2n_theft: [[-1.5, -0.35]], n_rats: [[-1.5, -0.35]] };
   function nightPlace(id, s) {
     const N = s.nightCard && nightOf(s.nightCard, s.pair), i = N ? N.cast.indexOf(id) : -1, L = i >= 0 && LOC[N.loc]; if (!L) return null;
     if (N.loc === 'deck') return { loc: 'deck', pos: safeSpot(V3(NIGHT_DECK[i][0], DECK, NIGHT_DECK[i][1])), face: 0, mode: 'idle', talk: true };
-    if (N.loc === 'mess') { const st = NIGHT_STAND[s.nightCard]; return st ? { loc: 'mess', pos: V3(st[i][0], 0, st[i][1]), face: st.length > 1 ? Math.PI / 2 * (i ? -1 : 1) : 0.6, mode: 'idle', talk: true } : seatAt(id); }
+    if (N.loc === 'mess') { const st = NIGHT_STAND[s.nightCard]; return st ? { loc: 'mess', pos: V3(st[i][0], 0, st[i][1]), face: st.length > 1 ? Math.atan2(st[1 - i][0] - st[i][0], st[1 - i][1] - st[i][1]) : 0.6, mode: 'idle', talk: true } : seatAt(id); }
     if (N.loc === 'corridor') { const w = L.walk[1 + i]; return { loc: 'corridor', pos: V3(w.x, L.floors[1], w.z), face: -Math.PI / 2, mode: 'idle', talk: true }; }
     if (s.nightCard === 'en_radar') return { loc: 'bridge', pos: crewNav(L).near(V3(2.05, 0, -0.6)), face: Math.PI, mode: 'idle', talk: true };
     return { loc: N.loc, pos: crewNav(L).near(V3(N.loc === 'captain' ? -0.12 : 0.1, 0, N.loc === 'captain' ? -0.4 : 0.35)), face: 0, mode: 'idle', talk: true };
@@ -1600,7 +1601,11 @@ export function createScene(canvas) {
   // köprüüstüne, makineye, ambara iner. Olayı bekleyen kişi yerinde durur (oyuncu onu bulsun).
   const WANDER_LOCS = ['deck', 'deck', 'deck', 'corridor', 'mess', 'bridge', 'engine', 'hold'];
   function deckPoint() {
-    if (Math.random() < 0.6) return safeSpot(V3((Math.random() < 0.5 ? -1 : 1) * 2.68, DECK, -11 + Math.random() * 32));   // köşkün yanından kıça kadar
+    if (Math.random() < 0.6) for (let n = 0; n < 8; n++) {   // küpeşte boyu, köşkün yanından kıça kadar: ambar ile küpeşte arasındaki boşluğun ortasında durur, babanın yanındaki dar yerde durmaz
+      const z = -11 + Math.random() * 32, sd = Math.random() < 0.5 ? -1 : 1; if (!crewFree(sd * 2.55, z)) continue;
+      let a = 2.55, b = 2.55; while (a > 2.2 && crewFree(sd * (a - 0.03), z)) a -= 0.03; while (b < 3.2 && crewFree(sd * (b + 0.03), z)) b += 0.03;
+      if (b - a >= 0.28) return V3(sd * (a + b) / 2, DECK, z);
+    }
     return safeSpot(V3(-1.9 + Math.random() * 3.8, DECK, 9.0 + Math.random() * 2.6));
   }
   function pickWander(id) {
@@ -2006,7 +2011,8 @@ export function createScene(canvas) {
       let clip, over = null; u.seated = u.mode === 'sit' && dist <= 0.05 && Math.abs(Math.atan2(Math.sin(u.face - g.rotation.y), Math.cos(u.face - g.rotation.y))) < 0.12;   // önce masaya döner, sonra oturur
       if (dist > 0.05) {
         dv.normalize(); const ox = g.position.x, oz = g.position.z, dx0 = dv.x, dz0 = dv.z, st = Math.min(dist, dt * 1.5);
-        avoid(g, dv, u.path.length === 0 && dist < 0.5);
+        u.sitT = u.mode === 'sit' && !u.path.length && dist < 0.9 ? (u.sitT || 0) + dt : 0;   // sandalyesinin dibinde oturanlardan kaçarken takılmasın
+        if (u.sitT < 2) avoid(g, dv, u.path.length === 0 && dist < 0.5);
         if (!stairHold(g)) g.position.addScaledVector(dv, st);
         // başkasından kaçarken küpeşteye, merdivene ya da kapağa girmesin: o adımda kendi yolundan yürür
         if (u.loc === 'deck' && Math.abs(g.position.y - DECK) < 0.03 && !crewFree(g.position.x, g.position.z)) { g.position.x = ox + dx0 * st; g.position.z = oz + dz0 * st; dv.set(dx0, 0, dz0); }
@@ -2091,6 +2097,7 @@ export function createScene(canvas) {
   function avoid(g, dir, nearEnd) {
     let sx = 0, sz = 0;
     for (const o of peers(g)) {
+      if (g.userData.mode === 'sit' && o.userData.seated) continue;   // salondaki şerit oturanların arkasından zaten açık geçer; onlardan kaçıp duvara sürtünmesin
       const rx = o.position.x - g.position.x, rz = o.position.z - g.position.z, d = Math.hypot(rx, rz);
       if (d > 1.1 || d < 1e-4) continue;
       const ahead = (rx * dir.x + rz * dir.z) / d; if (ahead < 0.2) continue;         // yalnız önümüzdekiler
@@ -2164,7 +2171,7 @@ export function createScene(canvas) {
   }
   // İstenen yere en yakın, başkasının durduğu ya da gittiği yere en az 0,5 uzak boş nokta
   function freeSpot(loc, pos, me) {
-    const L = LOC[loc]; if (!L || L.floors) return pos; const oth = Object.values(crew).filter(o => o !== me && o.visible && o.userData.loc === loc).map(o => o.userData.dest || o.position), N = loc === 'deck' ? null : crewNav(L), ok = (x, z) => (N ? N.ok(x, z) : loc !== 'deck' || crewFree(x, z)) && oth.every(q => Math.hypot(q.x - x, q.z - z) >= 0.5);
+    const L = LOC[loc]; if (!L || L.floors) return pos; const oth = Object.values(crew).filter(o => o !== me && o.visible && o.userData.loc === loc).map(o => o.userData.dest || o.position), N = loc === 'deck' ? null : crewNav(L), ok = (x, z) => (N ? N.ok(x, z) : loc !== 'deck' || armRoom(x, z)) && oth.every(q => Math.hypot(q.x - x, q.z - z) >= (loc === 'deck' ? 0.75 : 0.5));   // güvertede dip dibe yığılmazlar
     if (Math.abs(pos.y - (loc === 'deck' ? DECK : 0)) > 0.05 || ok(pos.x, pos.z)) return pos;
     for (let R = 0.15; R < 2.6; R += 0.15) for (let k = 0; k < 16; k++) { const x = pos.x + Math.cos(k * Math.PI / 8) * R, z = pos.z + Math.sin(k * Math.PI / 8) * R; if (ok(x, z)) return new THREE.Vector3(x, pos.y, z); }
     return pos;
