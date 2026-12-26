@@ -1,9 +1,10 @@
-// 3. evre (81–120. gün): kış ve kriz. Soğuk, tükenmişlik, son kararlar; ve eve dönüşün ihtimali.
+// 3. evre (81–140. gün): sonbahar, şüphe ve tükenmişlik. Kış kartları (Sn) 4. evrede gelir.
 import { K } from './cards_s1.js';
-const S3 = { minDay: 81, maxDay: 119 };
+const S3 = { minDay: 81, maxDay: 140 };
+const SN = (a, b = 199) => ({ minDay: a, maxDay: b });
 
 export const CARDS_S3 = [
-  K('s3_cold', 'riza', S3, [
+  K('s3_cold', 'riza', SN(141, 175), [
     'Kış geldi. Kamaralar buz gibi. Rıza: "Jeneratörü gece de çalıştırırsak ısınırız ama mazot iki haftada biter."',
     'Winter has come. The cabins are freezing. Rıza: "If we run the generator at night too we stay warm, but the diesel is gone in two weeks."'],
     ['Gece de çalıştır', 'Run it at night too', { u: -6, hp: { all: 3 }, m: 3 }],
@@ -19,11 +20,11 @@ export const CARDS_S3 = [
     ['Hemen tahliye iste', 'Request evacuation at once', { leave: ['yasar'], m: -8, t: { all: 5 } }],
     ['Kamarasına taşıyın, bakalım', 'Carry him to his cabin, we\'ll see', { hp: { yasar: -6 }, t: { yasar: -2 }, mo: { all: -2 } }]),
   K('s3_inspection', 'agent', S3, [
-    'Açık artırma öncesi bilirkişi gemiyi görmeye geliyor. Gemi ne kadar bakımlı görünürse satış o kadar kolay olur.',
-    'Before the auction a surveyor is coming to see the ship. The better kept she looks, the easier the sale.'],
+    'Sigorta şirketinden bir eksper gemiyi görmeye geliyor. Bakımlı bir gemi durduk yere batmaz; onu ikna etmemiz lazım.',
+    'A surveyor from the insurance company is coming to see the ship. A well-kept ship does not sink by herself; we need to convince him.'],
     ['Herkes temizliğe', 'Everyone cleans', { h: 6, hp: { all: -3 }, m: 3, set: 'shine' }],
     ['Gördüğü gibi görsün', 'Let him see her as she is', { m: -1 }]),
-  K('s3_snow', 'deniz', S3, [
+  K('s3_snow', 'deniz', SN(165), [
     'Sabah güverte bembeyaz: kar yağmış. Deniz kartopu atıyor, Levan karşılık veriyor; Hamdi bile gülüyor.',
     'The deck is white this morning: it snowed. Deniz throws a snowball, Levan fires back; even Hamdi laughs.'],
     ['Sen de katıl', 'Join in', { m: 8, t: { all: 2 }, r: { 'deniz|hamdi': 5, 'deniz|levan': 4 } }],
@@ -37,7 +38,7 @@ export const CARDS_S3 = [
     'Rıza, makine dairesinin kapısına herkesin adını kazımış. "Biz buradaydık, unutulmasın."',
     'Rıza has carved everyone\'s name into the engine-room door. "We were here; let it not be forgotten."'],
     ['Kaptanın adını da kazı', 'Carve the captain\'s name too', { t: { riza: 6 }, m: 4 }],
-    ['Haczedilmiş geminin kapısı bu', 'That\'s the arrested ship\'s door', { t: { riza: -5 } }]),
+    ['Kazıma, daha buradayız', 'Don\'t carve it, we are still here', { t: { riza: -5 } }]),
   K('s3_family_visit', 'radio', S3, [
     'Liman başkanlığı ailelerin botla gelip gemiyi uzaktan görmesine izin verdi. Hamdi\'nin oğlu ve Rıza\'nın kızı geliyor.',
     'The harbour master allows families to come out by boat and see the ship from a distance. Hamdi\'s son and Rıza\'s daughter are coming.'],
@@ -58,7 +59,7 @@ export const CARDS_S3 = [
     'Hamdi comes over, cap in hand: "Captain, I came down on you hard last month. I was unfair."'],
     ['Elini sık', 'Shake his hand', { t: { hamdi: 8 }, m: 3 }],
     ['"Önemli olan şimdi"', '"What matters is now"', { t: { hamdi: 4 } }]),
-  K('s3_ice', 'riza', S3, [
+  K('s3_ice', 'riza', SN(158), [
     'Gece don yaptı, tatlı su borusu çatladı. Rıza tamir edebilir ama ellerini dondurmadan zor.',
     'It froze in the night and the fresh-water pipe has split. Rıza can fix it, but not without freezing his hands.'],
     ['Rıza tamir etsin, sen yardım et', 'Rıza fixes it, you help', { w: -2, t: { riza: 5 }, hp: { riza: -3 } }],
@@ -68,9 +69,9 @@ export const CARDS_S3 = [
     'Yaşar hands you an envelope: "If anything happens to me, give this to my daughter, captain." Inside are three unpaid payslips.'],
     ['"Kendin vereceksin"', '"You\'ll give it to her yourself"', { t: { yasar: 6 }, mo: { yasar: 4 } }],
     ['Sakla, söz ver', 'Keep it safe, promise', { t: { yasar: 4 } }]),
-  K('s3_newowner', 'agent', { minDay: 100, maxDay: 119, need: 'sold' }, [
-    'Yeni sahibin temsilcisi gemiye çıktı. Mürettebata iş teklif ediyor: yeni gemide kalmak isteyen kalabilir.',
-    'The new owner\'s representative comes aboard. He offers the crew jobs: anyone who wants to stay with the ship can.'],
+  K('s3_newowner', 'radio', { minDay: 190, maxDay: 199, need: 'wages' }, [
+    'Gemiyi devralacak şirket telsizde. Mürettebata iş teklif ediyor: onarımdan sonra gemide kalmak isteyen kalabilir.',
+    'The company taking over the ship is on the radio. They offer the crew jobs: anyone who wants to stay with her after the repairs can.'],
     ['Herkes kendi karar versin', 'Let everyone decide for themselves', { m: 6, t: { all: 4 } }],
     ['"Önce paramızı görelim"', '"First we see our money"', { t: { hamdi: 5, riza: 4 }, m: 2 }]),
   K('s3_count', 'deniz', S3, [
@@ -79,13 +80,13 @@ export const CARDS_S3 = [
     ['Her akşam birlikte çentik atın', 'Mark the notch together every evening', { m: 5 }],
     ['Kaldır, umut bağlamayalım', 'Take it down, let\'s not count on it', { m: -4, t: { deniz: -4 } }]),
   K('s3_engine_last', 'riza', S3, [
-    'Rıza: "Ana makineyi bir kez çalıştırmak istiyorum. Satılmadan önce sesini son bir kez duymak için." Yakıt harcar.',
-    'Rıza: "I want to start the main engine once. To hear her one last time before she\'s sold." It will burn fuel.'],
+    'Rıza: "Ana makineyi bir kez çalıştırmak istiyorum. Pervane midyeden kilitli, bizi yürütmez. Yalnız sesini duymak için." Yakıt harcar.',
+    'Rıza: "I want to start the main engine once. The propeller is locked with mussels, she won\'t move us. Just to hear her." It will burn fuel.'],
     ['Çalıştır', 'Start her', { u: -5, mo: { riza: 10 }, m: 4 }],
     ['Yakıt yok Rıza', 'No fuel, Rıza', { mo: { riza: -5 } }]),
 
   // ---------- 3. evre gece ----------
-  K('s3n_freeze', 'deck', { night: true, ...S3 }, [
+  K('s3n_freeze', 'deck', { night: true, ...SN(155) }, [
     'Gece eksi derece. Levan battaniyesini Deniz\'e vermiş, kendisi titriyor.',
     'Below freezing tonight. Levan has given his blanket to Deniz and is shivering himself.'],
     ['Kendi battaniyeni Levan\'a ver', 'Give Levan your own blanket', { t: { levan: 7 }, hp: { levan: 3 }, r: { 'deniz|levan': 4 } }],
@@ -96,8 +97,8 @@ export const CARDS_S3 = [
     ['Filikayı indir, git', 'Lower the boat and go', { hp: { hamdi: -5, levan: -5 }, t: { all: 5 }, m: 6, u: -3 }],
     ['Sahil güvenliğe bildir', 'Report it to the coast guard', { m: 1 }]),
   K('s3n_memories', 'deck', { night: true, ...S3 }, [
-    'Gece salonda kimse uyumuyor. Herkes ilk günü anlatıyor: haciz tebliğ edildiği sabahı.',
-    'Nobody sleeps in the mess tonight. Everyone is telling the story of the first day: the morning the arrest was served.'],
+    'Gece salonda kimse uyumuyor. Herkes ilk günü anlatıyor: "Üç gün" denilen o sabahı.',
+    'Nobody sleeps in the mess tonight. Everyone is telling the story of the first day: the morning they said "three days".'],
     ['Sen de anlat', 'Tell yours too', { t: { all: 3 }, m: 4 }],
     ['Dinle', 'Listen', { m: 3 }]),
   K('s3n_hamdi_door', 'hamdi', { night: true, ...S3, lowTrust: 45 }, [

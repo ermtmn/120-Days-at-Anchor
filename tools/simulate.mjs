@@ -15,7 +15,11 @@ for (const c of CARDS) {
   }
   for (const l of ['tr', 'en']) if (!c.text[l]) throw new Error(`${c.id}: ${l} metni eksik`);
 }
-for (let w = 1; w <= 16; w++) if (!CARDS.some(c => c.week === w)) throw new Error(`hafta ${w} kartı yok`);
+for (let w = 1; w <= 28; w++) if (!CARDS.some(c => c.week === w)) throw new Error(`hafta ${w} kartı yok`);
+
+// Firestore kuralları oyunla aynı sınırları kullanmalı; yoksa biten oyunun istatistiği sessizce reddedilir
+const rules = (await import('node:fs')).readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
+for (const [k, v] of [['day', E.FULL_DAYS], ['crew', E.CREW.length]]) { const m = rules.match(new RegExp(`\\.${k} <= (\\d+)`)); if (+m?.[1] !== v) throw new Error(`firestore.rules ${k} sınırı ${m?.[1]}, oyunda ${v}`); }
 
 const N = Number(process.argv[2] || 2000);
 const clone = o => JSON.parse(JSON.stringify(o));

@@ -29,9 +29,9 @@ async def main():
         for j in sys.argv[2:] or J:
             l, w, soz, al, el = BEK[j]; o = []
             await pg.evaluate("""([j,l,w])=>{const S=__dbg.S;S.phase='day';S.clock=660;S.events=[];S.jobs=[];S.jobsToday=[];S.gen=j==='gen'?'off':'on';S.weather=j==='rain'?'rain':'clear';S.res.u=60;for(const c of Object.values(S.crew)){c.health=90}for(const g of Object.values(__dbg.scene._walk.crew))g.userData.nextWander=1e9;document.querySelector('[data-tab=crew]').click();document.querySelector('[data-tab=deck]').click();document.querySelector(`#locbar [data-loc=${l}]`).click()}""", [j, l, w]); await pg.wait_for_timeout(1800)
-            ok = await pg.evaluate("j=>{const m=document.querySelector(`#marks [data-job=${j}]`);if(!m)return 0;m.click();return 1}", j); await pg.wait_for_timeout(700)
+            ok = await pg.evaluate("j=>{if(!document.querySelector('#jobpill'))return 0;__dbg.openJob(j);return 1}", j); await pg.wait_for_timeout(700)
             kart = await pg.evaluate("()=>document.querySelector('#sheet')?.innerText||''")
-            if not ok: o.append('iş işareti yok')
+            if not ok: o.append('İşler düğmesi yok')
             elif soz.lower() not in kart.lower(): o.append('kart metni işi anlatmıyor: ' + kart[:60])
             if re.search(r'\bağ(ı|lar|ları)?\b', kart): o.append('kartta ağ geçiyor')
             if await pg.evaluate("()=>{const e=document.querySelector('#sheet [data-act=start]');if(!e)return 1;e.click()}"): o.append('Başlat düğmesi yok')

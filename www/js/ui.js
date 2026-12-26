@@ -1,4 +1,4 @@
-// 120 Days at Anchor — arayüz (yalnızca dikey mobil). Ana ekran 3D gemi; olaylar ve işler sahnenin üstünde.
+// Dead Anchor — arayüz (yalnızca dikey mobil). Ana ekran 3D gemi; olaylar ve işler sahnenin üstünde.
 import * as E from './engine.js';
 import * as SO from './social.js';
 import * as M from './monet.js';
@@ -13,7 +13,7 @@ import { createScene } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.45.6';
+const VERSION = '0.46.0';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -157,7 +157,7 @@ const COACH = [
   { id: 'look', day: 1, auto: false, when: () => tab === 'deck' && S.phase === 'day' && S.report.seen && !sheet, at: () => '#cv', pos: 'mid' },
   { id: 'event', day: 1, auto: true, when: () => tab === 'deck' && S.phase === 'day' && S.report.seen && !sheet && S.events.length > 0, at: () => $('#marks .mk.ev') ? '#marks .mk.ev' : '#endday' },
   { id: 'card', day: 1, auto: true, when: () => tab === 'deck' && sheet?.type === 'event' && S.phase === 'day', at: () => '#sheet .acts', pos: 'above' },
-  { id: 'job', day: 1, auto: false, when: () => tab === 'deck' && !sheet && S.report.seen && S.jobs.length > 0, at: () => '#timers' },
+  { id: 'job', day: 1, auto: false, when: () => tab === 'deck' && !sheet && S.phase === 'day' && S.report.seen && !S.events.length, at: () => '#jobpill', pos: 'below' },
   { id: 'endday', day: 1, auto: true, when: () => tab === 'deck' && !sheet && E.canEndDay(S), at: () => '#endday', pos: 'above' },
   { id: 'evening', day: 1, auto: true, when: () => tab === 'deck' && S.phase === 'evening', at: () => '#sheet', pos: 'above' },
   { id: 'crew', day: 2, auto: true, when: () => tab === 'deck' && S.day >= 2 && S.phase === 'day' && S.report.seen && !sheet, at: () => '[data-tab="crew"]', pos: 'above' },
@@ -240,7 +240,7 @@ function build() {
   // 0.20: Yüksek artık kendi ışık hesabımızla (her cihazda çalışır); eski seçim bir kez Yüksek'e döner
   if (prefs.gfxV !== 3) { prefs.gfx = 'high'; prefs.gfxV = 3; savePrefs(); }
   scene.setGfx(prefs.gfx || 'high');
-  if (!NATIVE) window.__dbg = { scene, get S() { return S; } };   // yalnız tarayıcıda geliştirme
+  if (!NATIVE) window.__dbg = { scene, get S() { return S; }, openJob: id => { sheet = { type: 'job', id }; if (JOB_LOC[id][0] === scene.location) scene.focusJob(id); renderSheet(); } };   // yalnız tarayıcıda geliştirme
   built = true;
   $('#endday').onclick = () => {
     const st = edState(); if (!st) return;
@@ -261,8 +261,8 @@ function build() {
       if (S.events.length > n0) { haptic('medium'); Audio.sfx('card'); }
       render(); return;
     }
-    if (st.act === 'jobs') { haptic(); toast(t.waitJobs); return; }
-    if (st.act === 'crew') { haptic(); toast(t.needJobsHelp); tab = 'crew'; render(); return; }
+    if (st.act === 'jobs') { haptic(); toast(t.waitJobs); sheet = { type: 'jobs' }; renderSheet(); return; }
+    if (st.act === 'crew') { haptic(); sheet = { type: 'jobs' }; renderSheet(); return; }
     if (S.day >= M.FREE_DAYS && !M.isFull()) { haptic(); sheet = { type: 'pay' }; M.price().then(p => { payPrice = p; if (sheet?.type === 'pay') renderSheet(); }); renderSheet(); return; }
     haptic('medium'); Audio.sfx('bell'); sheet = null; undoSnap = null; E.endDay(S); render();
   };
@@ -320,6 +320,9 @@ function loop() {
   drawMarks(t);
 }
 
+// Şu an iş verilebilecek kişiler: başka işte olmayan ve yapılacak işi kalan
+const crewJobs = id => JOB_IDS.filter(j => JOBS[j].who === id);
+const idleCrew = () => E.onboard(S).filter(id => crewJobs(id).some(j => E.jobState(S, j) === 'ready'));
 function drawMarks(t) {
   { const w = $('#world'); if (w && (w.scrollLeft || w.scrollTop)) w.scrollLeft = w.scrollTop = 0; }   // iOS taşmadan kaydırmışsa geri al
   if (!prefs.walkHint && S && S.phase !== 'end') { prefs.walkHint = 1; savePrefs(); setTimeout(() => toast(T().walkHint), 1800); }
@@ -330,14 +333,6 @@ function drawMarks(t) {
       const c = CARD_BY_ID[id];
       if (eventLoc(c) !== scene.location) continue;
       items.push({ key: 'ev-' + id, html: '!', cls: 'mk ev', at: c.speaker === 'deck' && placeOf(c) === 'mess' ? 'table' : anchorKey(c.speaker), data: `data-ev="${id}"` });
-    }
-    for (const id of JOB_IDS) {
-      const st = E.jobState(S, id);
-      if (st === 'unavailable' || st === 'nocrew' || JOB_LOC[id][0] !== scene.location) continue;
-      const run = S.jobs.find(j => j.id === id);
-      const label = run ? '' : st === 'doneToday' ? '✓' : '';
-      items.push({ key: 'job-' + id, html: `${icon(JOBS[id].icon)}${label ? `<span>${label}</span>` : ''}`,
-        cls: `mk job ${st}`, at: JOB_LOC[id][1], data: `data-job="${id}"` });
     }
   }
   // Koridor: kapıların üstünde isim düğmeleri; dokununca o bölüme gidilir (merdivenler kat değiştirir)
@@ -353,21 +348,20 @@ function drawMarks(t) {
     }
   }
   // Güverte: yürüme (birinci şahıs) ile kuşbakışı arasında geçiş
-  if (scene.location === 'deck') { const w = scene.deckWalk; items.push({ key: 'view', html: `${icon(w ? 'map' : 'walk')}<span>${w ? T().viewOrbit : T().viewWalk}</span>`, cls: 'mk door stairs', fixed: 'right', data: 'data-view="1"' }); }
+  if (scene.location === 'deck') { const w = scene.deckWalk; items.push({ key: 'view', html: icon(w ? 'map' : 'walk'), cls: 'mk viewbtn', fixed: 'right', data: 'data-view="1"' }); }
   // Ambar: iki ambar var; altta 1. / 2. ambar seçici
   if (scene.location === 'hold' || scene.location === 'hold2') for (const [k, n] of [['hold', 1], ['hold2', 2]])
     items.push({ key: 'hsel' + n, html: `<span>${T().holdNo(n)}</span>`, cls: 'mk hsel' + (scene.location === k ? ' on' : ''), fixed: 'h' + n, data: `data-hsel="${k}"` });
   // Odalarda kapının üstünde "Koridor" düğmesi: basınca odanın bulunduğu koridor katına çıkılır
   { const ex = scene.exitHere && scene.exitHere(); if (ex) items.push({ key: 'exit', html: `${icon('door')}<span>${T().locs.corridor}</span>`, cls: 'mk door stairs', at: 'door_exit', fixed: 'left', data: `data-exit="${ex.floor}"` }); }
-  // Süren işler: sağ üstte küçük sayaçlar (kişinin üstünü kapatmasın); dokununca işin kartı açılır
+  // İşler: süre kutuları ve iş ikonları yerine tek düğme; dokununca bütün işlerin listesi açılır
   const tb = $('#timers');
   if (tb) {
-    // düğmeler yalnız iş listesi değişince kurulur; her saniye sadece süre yazısı güncellenir (dokunuş kaybolmasın)
-    const keyS = S.jobs.map(j => j.id).join(',') + lang;
-    if (tb.dataset.k !== keyS) { tb.dataset.k = keyS; tb.classList.toggle('many', S.jobs.length > 4);   // kalabalıkta iki sütun, isimsiz
-      tb.innerHTML = S.jobs.map(j => `<button class="tmr" data-job="${j.id}">${icon(JOBS[j.id].icon)}<b></b><small>${T().crew[JOBS[j.id].who][0]}</small></button>`).join('');
-      tb.querySelectorAll('[data-job]').forEach(b => b.onclick = () => onMark(b)); }
-    for (const j of S.jobs) { const bEl = tb.querySelector(`[data-job="${j.id}"] b`), v = fmt(E.remaining(j, t)); if (bEl && bEl.textContent !== v) bEl.textContent = v; }
+    const n = S.jobs.length, f = S.phase === 'day' ? idleCrew().length : 0, done = !n && !f, T1 = T(), key = [n, f, S.phase, lang].join();
+    tb.classList.toggle('off', S.phase !== 'day' && !n);
+    if (tb.dataset.k !== key) { tb.dataset.k = key; tb.innerHTML = `<button class="jobpill" id="jobpill">${icon(done ? 'check' : 'target')}${done ? `<span>${T1.jobsDone}</span>` : `${n ? `<span>${T1.jobsOn(n)}</span>` : ''}${n && f ? '<i></i>' : ''}${f ? `<u>${T1.jobsFree(f)}</u>` : ''}`}</button>`;
+      bindMark(tb.firstElementChild); }
+    document.querySelectorAll('#sheet [data-rem]').forEach(e => { const j = S.jobs.find(x => x.id === e.dataset.rem), v = j ? fmt(E.remaining(j, t)) : '0:00'; if (e.textContent !== v) e.textContent = v; });
   }
   // Var olan düğümleri koru, yalnızca konum ve metni güncelle (dokunma kaybolmasın)
   const seen = new Set(), doors = [], near = [];
@@ -450,6 +444,7 @@ function bindMark(el) {
   el.onclick = () => onMark(el);
 }
 function onMark(el) {
+  if (el.id === 'jobpill') { haptic(); sheet = sheet?.type === 'jobs' ? null : { type: 'jobs' }; renderSheet(); return; }
   if (el.dataset.view) { haptic(); scene.setDeckWalk(!scene.deckWalk); const k = el.dataset.k; el.remove(); return; }
   if (el.dataset.hsel) { haptic(); Audio.sfx('door'); sheet = null; goLoc(el.dataset.hsel); renderSheet(); return; }
   if (el.dataset.exit != null) {
@@ -483,6 +478,8 @@ function renderSheet() {
   else if (S.phase === 'night') html = S.nightCard ? cardSheet(CARD_BY_ID[S.nightCard], true) : '';
   else if (!S.report.seen) html = reportSheet();
   else if (sheet?.type === 'event' && S.events.includes(sheet.id)) html = cardSheet(CARD_BY_ID[sheet.id], false);
+  else if (sheet?.type === 'jobs') html = jobsSheet();
+  else if (sheet?.type === 'who') html = whoSheet(sheet.id);
   else if (sheet?.type === 'job') html = jobSheet(sheet.id);
   else if (sheet?.type === 'pay') html = paywallSheet();
   else sheet = null;
@@ -555,15 +552,32 @@ function cardSheet(c, night) {
     <div class="who"><b>${esc(who[0] || '?')}${E.CREW.includes(c.speaker) ? `<img class="ph" src="img/crew/${c.speaker}.jpg" alt="" onerror="this.remove()">` : ''}</b><div><strong>${esc(who)}</strong><small>${esc(role)}</small></div>
       ${night ? '' : `<button class="x" data-act="close" aria-label="${T().close}">×</button>`}</div>
     <p class="txt">${fill(c.text[lang])}</p>
-    <div class="acts">${['left', 'right'].map(sd => { const ok = E.canPay(S, c, sd); return `<button data-side="${sd}" ${ok ? '' : 'disabled'}>${fill(c[sd].label[lang])}${ok ? '' : `<small>${T().noCash}</small>`}${c[sd].fx.leave ? `<small class="warn">${T().willLeave(c[sd].fx.leave.map(id => T().crew[id][0]).join(', '))}</small>` : c[sd].fx.end ? `<small class="warn">${T().willEnd}</small>` : ''}</button>`; }).join('')}</div></div>`;
+    <div class="acts">${['left', 'right'].map(sd => { const ok = E.canPay(S, c, sd); return `<button data-side="${sd}" data-id="${c.id}" ${ok ? '' : 'disabled'}>${fill(c[sd].label[lang])}${ok ? '' : `<small>${T().noCash}</small>`}${c[sd].fx.leave ? `<small class="warn">${T().willLeave(c[sd].fx.leave.map(id => T().crew[id][0]).join(', '))}</small>` : c[sd].fx.end ? `<small class="warn">${T().willEnd}</small>` : ''}</button>`; }).join('')}</div></div>`;
 }
 
+// İşler listesi: boştakiler üstte ("İş ver"), çalışanların kalan süresi sağda
+const facing = (id, p) => { const c = 2 * Math.PI * 20; return `<span class="fc ${p == null ? 'idle' : ''}"><b>${T().crew[id][0][0]}</b><img src="img/crew/${id}.jpg" alt="" onerror="this.remove()"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="20"/>${p == null ? '' : `<circle class="pr" cx="22" cy="22" r="20" stroke-dasharray="${c * p} ${c}"/>`}</svg></span>`; };
+const jobPart = j => Math.max(0.02, Math.min(1, 1 - E.remaining(j, now()) / Math.max(1, j.end - j.start)));
+function jobsSheet() {
+  const t = T(), free = idleCrew(), rows = E.onboard(S).map(id => ({ id, j: S.jobs.find(x => JOBS[x.id].who === id), f: free.includes(id) }));
+  rows.sort((a, b) => b.f - a.f || !!b.j - !!a.j || (a.j && b.j ? a.j.end - b.j.end : 0));
+  const loc = (k) => k === 'captain' ? t.capShort : k === 'bridge' ? t.brShort : t.locs[k];
+  return `<div class="sh jobs"><div class="shh"><b>${t.jobsTitle}</b><button class="x" data-act="close" aria-label="${t.close}">×</button></div>${rows.map(({ id, j, f }) =>
+    `<button class="jrow" ${j ? `data-openjob="${j.id}"` : `data-who="${id}"`}>${facing(id, j ? jobPart(j) : f ? null : 1)}<span class="jt"><b>${t.crew[id][0]}</b><small>${j ? `${t.jobs[j.id][0]} · ${loc(JOB_LOC[j.id][0])}` : f ? t.jobIdle : S.crew[id].health < 25 ? t.jobSick : t.jobRest}</small></span>${j ? `<em data-rem="${j.id}">${fmt(E.remaining(j, now()))}</em>` : f ? `<span class="give">${t.jobGive}</span>` : `<span class="okd">${icon('check')}</span>`}</button>`).join('')}</div>`;
+}
+// Bir kişinin yapabileceği işler
+function whoSheet(id) {
+  const t = T(), run = S.jobs.find(x => JOBS[x.id].who === id), L = crewJobs(id).map(j => [j, E.jobState(S, j)]).filter(([, st]) => st !== 'unavailable');
+  return `<div class="sh jobs"><div class="shh"><button class="bk" data-act="joblist" aria-label="${t.jobsTitle}">${icon('back')}</button>${facing(id, run ? jobPart(run) : null)}<b>${t.crew[id][0]}<small>${t.crew[id][1]}</small></b><button class="x" data-act="close" aria-label="${t.close}">×</button></div>${L.map(([j, st]) =>
+    `<div class="jopt ${st}">${icon(JOBS[j].icon)}<span class="jt"><b>${t.jobs[j][0]}</b><small>${t.jobs[j][1]}</small><small class="du">${fmtDur(E.jobDur(S, j))}</small></span>${st === 'ready' ? `<button class="give" data-startjob="${j}">${t.jobStart}</button>` : `<span class="st">${t.state[st] || t.state.busy}</span>`}</div>`).join('') || `<p class="muted">${t.jobRest}</p>`}</div>`;
+}
 function jobSheet(id) {
   const t = T(), def = JOBS[id], st = E.jobState(S, id), run = S.jobs.find(j => j.id === id);
   const [name, desc] = t.jobs[id], [who] = t.crew[def.who];
   let foot;
   if (run) {
-    foot = `<div class="timer" id="jobtimer">${fmt(E.remaining(run, now()))}</div>
+    foot = `<div class="timer" id="jobtimer" data-rem="${id}">${fmt(E.remaining(run, now()))}</div>
+      ${JOB_LOC[id][0] !== scene.location || !sheet.seen ? `<button class="cta ghost" data-act="seejob">${t.jobSee(who)}</button>` : ''}
       <div class="acts one"><button data-act="boost" class="adbtn" ${run.boosted ? 'disabled' : ''}>${icon('play')}<span><b>${t.boost[0]}</b><small>${t.boost[1]}</small></span></button></div>`;
   } else if (st === 'ready') foot = `<button class="cta" data-act="start" data-id="${id}">${t.start2} · ${fmtDur(E.jobDur(S, id))}</button>`;
   else foot = `<p class="muted">${t.state[st] || ''}</p>`;
@@ -588,6 +602,8 @@ function bindSheet() {
     if (a === 'restore') { doRestore(); return; }
     if (a === 'testunlock') { M.testUnlock(); toast(T().bought); sheet = null; render(); return; }
     if (a === 'close') sheet = null;
+    if (a === 'joblist') sheet = { type: 'jobs' };
+    if (a === 'seejob') { goLoc(JOB_LOC[sheet.id][0]); scene.focusJob(sheet.id); sheet.seen = 1; }
     if (a === 'start') { const j = E.startJob(S, sheet.id, now()); if (j) { scheduleJobNotif(j); sheet = null; haptic('medium'); } }
     if (a === 'rush') {
       const r = E.rush(S, sheet.id, now());
@@ -597,6 +613,9 @@ function bindSheet() {
     if (a === 'boost') { const id = sheet.id; watchAd(() => { E.boost(S, id, now()); const j = S.jobs.find(x => x.id === id); if (j) scheduleJobNotif(j); E.save(S); render(); }); return; }
     render();
   });
+  box.querySelectorAll('[data-who]').forEach(b => b.onclick = () => { haptic(); sheet = { type: 'who', id: b.dataset.who }; renderSheet(); });
+  box.querySelectorAll('[data-openjob]').forEach(b => b.onclick = () => { haptic(); sheet = { type: 'job', id: b.dataset.openjob }; renderSheet(); });
+  box.querySelectorAll('[data-startjob]').forEach(b => b.onclick = () => { const j = E.startJob(S, b.dataset.startjob, now()); if (j) { scheduleJobNotif(j); haptic('medium'); sheet = idleCrew().length ? { type: 'jobs' } : null; } render(); });
   box.querySelectorAll('[data-side]').forEach(b => b.onclick = () => {
     haptic('medium');
     Audio.sfx('decide');
@@ -631,7 +650,7 @@ function headerHtml() {
     return `<div class="cf ${p.onboard ? '' : 'gone'}" data-c="${id}"><div class="av">${ring(p.onboard ? p.trust : 0)}<b>${name[0]}</b></div><span class="nm">${name}</span></div>`;
   }).join('');
   return `<div class="hrow"><div class="ship">${flagEmoji(SHIP.flag)} ${esc(SHIP.name)}<small>IMO ${SHIP.imo} · ${SHIP.port}</small></div>
-      <div class="daypill">${icon(S.weather === 'rain' ? 'rain' : S.weather === 'cloudy' ? 'cloud' : night ? 'moon' : 'sun')}${S.day}<span>/120</span><em>${hhmm(S.clock ?? E.DAY_START)}</em></div></div>
+      <div class="daypill">${icon(S.weather === 'rain' ? 'rain' : S.weather === 'cloudy' ? 'cloud' : night ? 'moon' : 'sun')}${S.day}<span>/${E.FULL_DAYS}</span><em>${hhmm(S.clock ?? E.DAY_START)}</em></div></div>
 `;
 }
 function tabTitle() { const t = T(); return { crew: t.crewTitle, hold: t.holdTitle, log: t.logTitle, settings: t.settingsTitle }[tab]; }

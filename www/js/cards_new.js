@@ -1,7 +1,7 @@
 // Nehir (1. zabit) ve Tarık'ın (gemici) kartları. Karakterler dizinin senaryosundan, olaylar oyunun kendi kurgusundan:
 // Nehir sakin ve keskindir, soru sorar ve cevabı bekler; kızı Ada'yı özler. Tarık çok konuşur, en olmadık anda şaka yapar; nişanlısı Zeynep'le düğününe yetişmek ister.
 import { K } from './cards_s1.js';
-const S1 = { minDay: 2, maxDay: 30 }, S2 = { minDay: 31, maxDay: 80 }, S3 = { minDay: 81, maxDay: 119 };
+const S1 = { minDay: 2, maxDay: 30 }, S2 = { minDay: 31, maxDay: 80 }, S3 = { minDay: 81, maxDay: 199 };
 export const CARDS_NEW = [
   // ---------- düzen kurma ----------
   K('e1_question', 'nehir', S1, [
@@ -13,7 +13,7 @@ export const CARDS_NEW = [
     'Nehir haritayı masaya serdi: "İki mil içeride çamurlu, korunaklı bir koy var. Kışın burada hiç siper yok. Yer değiştirmek için izin isteyelim mi?"',
     'Nehir spreads the chart on the table: "Two miles in there is a sheltered bay with a mud bottom. Out here there is no lee in winter. Shall we ask to shift anchorage?"'],
     ['Limandan izin iste', 'Ask the port for permission', { c: -3, h: 3, t: { nehir: 4 } }],
-    ['Haciz bitene kadar burada kalıyoruz', 'We stay here until the arrest is lifted', { h: -2, t: { nehir: -3 } }]),
+    ['Acente "yerinizden kıpırdamayın" dedi', 'The agent said "do not move"', { h: -2, t: { nehir: -3 } }]),
   K('e1_wedding', 'tarik', S1, [
     'Tarık elinde nişanlısının fotoğrafıyla geldi: "Kaptan, salonu tuttuk. Zeynep tarih soruyor. Ne diyeyim? Yakında desem yalan mı olur, şaka mı?"',
     'Tarık comes with his fiancée\'s photo: "Captain, we booked the hall. Zeynep wants a date. What do I say? If I say soon, is that a lie or a joke?"'],
@@ -77,8 +77,8 @@ export const CARDS_NEW = [
     ['Nehir sana seyir öğretsin', 'Let Nehir teach you navigation', { mo: { tarik: 8 }, t: { tarik: 6 }, r: { 'nehir|tarik': 6 } }],
     ['"Önce bu gemiden sağ in"', '"First get off this ship alive"', { mo: { tarik: 2 }, t: { tarik: 1 } }]),
   K('e3_log', 'nehir', S3, [
-    'Nehir ilk günden beri ayrı bir defter tutmuş: yenen her öğün, sönen her ışık, tutulmayan her söz. "Mahkeme görsün. Ama içinde siz de varsınız."',
-    'Nehir has kept a separate log since day one: every meal, every blackout, every broken promise. "Let the court see it. But you are in it too."'],
+    'Nehir ilk günden beri ayrı bir defter tutmuş: yenen her öğün, sönen her ışık, tutulmayan her söz. "Bir gün soran olursa okusun. Ama içinde siz de varsınız."',
+    'Nehir has kept a separate log since day one: every meal, every blackout, every broken promise. "If anyone ever asks, let them read it. But you are in it too."'],
     ['Olduğu gibi gönder', 'Send it as it is', { c: 6, t: { all: 2, nehir: 5 } }],
     ['Kendi sayfalarını çıkar', 'Take your own pages out', { c: 3, t: { nehir: -9, deniz: -3 } }]),
   // ---------- gündelik ----------
@@ -98,17 +98,17 @@ export const CARDS_NEW = [
     ['Akşam herkese göster', 'Show everyone at supper', { m: 4, mo: { nehir: 3 } }],
     ['Bir şey söyleme, resme bak', 'Say nothing, look at the drawing', { t: { nehir: 4 } }]),
   // ---------- gece ----------
-  K('en_radar', 'nehir', { night: true, minDay: 8, maxDay: 119 }, [
+  K('en_radar', 'nehir', { night: true, minDay: 8, maxDay: 199 }, [
     'Nehir seni köprüüstüne çağırdı. Radarda, tam arkanızda küçük bir nokta var; saatlerdir yerinden oynamıyor. "O ne zamandır orada kaptan?"',
     'Nehir calls you to the bridge. On the radar, right astern, there is a small dot; it has not moved for hours. "How long has that been there, captain?"'],
     ['Projektörü yakın', 'Put the searchlight on it', { u: -2, m: 1, t: { nehir: 3 } }],
     ['İzlemeye devam et', 'Keep watching it', { m: -2, h: 1, t: { nehir: 2 } }]),
-  K('en_zeynep', 'tarik', { night: true, minDay: 6, maxDay: 119 }, [
+  K('en_zeynep', 'tarik', { night: true, minDay: 6, maxDay: 199 }, [
     'Tarık güvertede telefonu havaya kaldırmış, çekim arıyor. "Zeynep\'e iyi geceler diyecektim. Bir çizgi var kaptan, tek bir çizgi."',
     'Tarık is on deck holding his phone up, hunting for signal. "I was going to say good night to Zeynep. There\'s one bar, captain, just the one."'],
     ['Üst güverteye çıksın', 'Send him up to the top deck', { mo: { tarik: 5 }, t: { tarik: 3 } }],
     ['"Yat artık, sabah iş var"', '"Get to bed, there\'s work in the morning"', { hp: { tarik: 2 }, mo: { tarik: -3 } }]),
-  K('en_story', 'deck', { night: true, minDay: 10, maxDay: 119 }, [
+  K('en_story', 'deck', { night: true, minDay: 10, maxDay: 199 }, [
     'Salonda Tarık ile Rıza oturmuş. Rıza yirmi yıl önceki bir fırtınayı anlatıyor, Tarık ilk defa susuyor.',
     'In the mess Tarık sits with Rıza. Rıza is telling the story of a storm twenty years ago, and for the first time Tarık is quiet.'],
     ['Otur, dinle', 'Sit down and listen', { m: 3, r: { 'riza|tarik': 8 }, t: { riza: 2, tarik: 2 } }],

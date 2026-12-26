@@ -104,7 +104,7 @@ export const CARDS_DAYS = [
     'Ellinci gün. Yaşar bir pasta yapmış: un, şeker ve son yumurta tozu. Üstüne kibritten bir "50" dikmiş.',
     'Day fifty. Yaşar has made a cake: flour, sugar and the last egg powder. He has stuck a "50" made of matches on top.'],
     ['Herkes bir dilek tutsun', 'Everyone makes a wish', { f: -2, m: 8, r: { 'deniz|hamdi': 3, 'hamdi|levan': 3 } }],
-    ['"Daha 70 gün var" de', 'Say "Seventy more days to go"', { f: -2, m: 2 }]),
+    ['"Daha yolumuz uzun" de', 'Say "We have a long way to go yet"', { f: -2, m: 2 }]),
   K('dd_53', 'hamdi', D(53), [
     'Hamdi bütün gün kıçta oturup limana bakıyor. "Oradakiler bizi görüyor mu sence kaptan? Görüyorlarsa neden gelmiyorlar?"',
     'Hamdi sits at the stern all day looking at the harbour. "Do you think they can see us over there, captain? If they can, why don\'t they come?"'],
@@ -191,8 +191,8 @@ export const CARDS_DAYS = [
     ['Dans et', 'Dance', { m: 10, f: -3, u: -2, t: { all: 3 } }],
     ['Bir konuşma yap', 'Give a speech', { m: 6, t: { all: 5 } }]),
   K('dd_104', 'hamdi', D(104), [
-    'Hamdi sabah herkesi topladı ve özür diledi: "Bu dört ay hepinize sert davrandım. Ben de korkuyordum."',
-    'Hamdi gathered everyone this morning and apologised: "These four months I\'ve been hard on all of you. I was afraid too."'],
+    'Hamdi sabah herkesi topladı ve özür diledi: "Bu üç ay hepinize sert davrandım. Ben de korkuyordum."',
+    'Hamdi gathered everyone this morning and apologised: "These three months I\'ve been hard on all of you. I was afraid too."'],
     ['Elini sık, herkesin önünde', 'Shake his hand in front of all', { t: { hamdi: 6 }, r: { 'deniz|hamdi': 8, 'hamdi|levan': 8, 'hamdi|yasar': 5 } }],
     ['Sessizce başını salla', 'Nod quietly', { r: { 'deniz|hamdi': 4, 'hamdi|levan': 4 } }]),
   K('dd_107', 'riza', D(107), [
@@ -210,12 +210,12 @@ export const CARDS_DAYS = [
     'Levan\'s gull "Captain" didn\'t come this morning. Levan waited at the rail all day. Nobody knows what to say.'],
     ['Yanında bekle', 'Wait with him', { t: { levan: 6 }, mo: { levan: 2 } }],
     ['"Göç etmiştir, iyi bir işaret"', '"It\'s migrating, a good sign"', { mo: { levan: 4 }, m: 2 }]),
-  K('dd_116', 'yasar', D(116), [
-    'Yaşar son çay paketini açtı. "Bunu sona saklamıştım kaptan. Son dört gün, her sabah bir bardak, herkese."',
-    'Yaşar has opened the last packet of tea. "I saved this for the end, captain. The last four days, a glass each morning, for everyone."'],
+  K('dd_116', 'yasar', D(197), [
+    'Yaşar son çay paketini açtı. "Bunu sona saklamıştım kaptan. Son üç gün, her sabah bir bardak, herkese."',
+    'Yaşar has opened the last packet of tea. "I saved this for the end, captain. The last three days, a glass each morning, for everyone."'],
     ['Teşekkür et, ilk bardağı ona ver', 'Thank him, give him the first glass', { m: 6, t: { yasar: 5 } }],
     ['Bugün hepsini demle', 'Brew it all today', { m: 8 }]),
-  K('dd_118', 'deck', D(118), [
+  K('dd_118', 'deck', D(198), [
     'İki gün kaldı. Gece kimse uyumadı; herkes salonda, kimse konuşmuyor ama kimse kalkmıyor da.',
     'Two days left. Nobody slept last night; everyone is in the mess, nobody talks, but nobody leaves either.'],
     ['Herkese teşekkür et', 'Thank everyone', { t: { all: 5 }, m: 5 }],

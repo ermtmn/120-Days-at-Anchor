@@ -9,7 +9,7 @@ import * as SO from './social.js';
 import { NIGHT } from './nights.js';
 export const CREW = ['riza', 'hamdi', 'yasar', 'levan', 'deniz', 'nehir', 'tarik'];
 export const RES = ['f', 'w', 'u', 'c', 'h'];
-export const FULL_DAYS = 120;
+export const FULL_DAYS = 200;
 export const DAY_EVENTS = 2;           // günde 2 olay + 1 gece olayı
 export const CARGOS = ['cement', 'corn', 'scrap', 'rebar'];
 
@@ -174,12 +174,15 @@ export function claimQuest(s, id) {
   q.claimed = true; applyFx(s, QUESTS[id].fx); s.log.push({ day: s.day, quest: id });
   return QUESTS[id].fx;
 }
-// Bölüm hediyeleri: 30, 60, 90 ve 119. günlerde açılan, normal ödüllerden kıymetli sandıklar; mazotun büyük kısmı burada (azar azar görevlerden de gelir).
+// Bölüm hediyeleri: 30, 60, 90, 120, 150, 179 ve 199. günlerde açılan, normal ödüllerden kıymetli sandıklar; mazotun büyük kısmı burada (azar azar görevlerden de gelir).
 export const GIFTS = {
   30:  { u: 25, f: 6, fKind: 'cans', sup: { soap: 10, tp: 30 } },
   60:  { u: 25, w: 15, f: 5, fKind: 'rice', sup: { detergent: 4, bleach: 3 } },
   90:  { u: 25, f: 8, fKind: 'cheese', m: 6 },
-  119: { u: 15, w: 10, m: 10, hp: { all: 6 } }
+  120: { u: 25, w: 15, f: 6, fKind: 'beans', sup: { soap: 10, tp: 30 } },
+  150: { u: 25, f: 8, fKind: 'lentil', hp: { all: 5 }, sup: { detergent: 4, bleach: 3 } },
+  179: { u: 20, w: 15, h: 8, f: 5, fKind: 'cans' },   // büyük fırtınadan hemen önce
+  199: { w: 10, m: 10, hp: { all: 6 } }
 };
 export const GIFT_DAYS = Object.keys(GIFTS).map(Number);
 export function giftState(s, d) { const g = s.gifts || {}; return g[d] ? 'claimed' : s.day >= d ? 'ready' : 'locked'; }
@@ -225,7 +228,7 @@ export function talkContext(s, id, topic) {
     if (fd < 3) return { k: 'hungry', fx: { mo: { [id]: 4 }, t: { [id]: 1 } } };
     if (R(2, ['half', 'passed']).length) return { k: 'shortRation', fx: { mo: { [id]: 3 }, t: { [id]: 1 } } };
     if (enemy) return { k: 'feud', o: enemy, fx: { mo: { [id]: 4 }, t: { [id]: 1 } } };
-    if (s.day >= 90) return { k: 'lastDays', fx: { mo: { [id]: 5 }, t: { [id]: 1 } } };
+    if (s.day >= 160) return { k: 'lastDays', fx: { mo: { [id]: 5 }, t: { [id]: 1 } } };
     if (p.morale >= 70) return { k: 'good', fx: { mo: { [id]: 4 }, t: { [id]: 1 } } };
   } else if (topic === 'family') {
     if (hurtRecent) return { k: 'notNow', fx: {} };
@@ -298,6 +301,7 @@ export function migrate(s) {
   if (!s.weather) s.weather = 'clear';
   if (!s.sea) s.sea = 'calm';
   if (!s.flag) s.flag = 'TR';
+  for (const [a, b] of Object.entries({ hidCourt: 'hidTruth', lawyer: 'claim', auction: 'case', sold: 'wages' })) if (s.flags?.[a]) { s.flags[b] = s.flags[a]; delete s.flags[a]; }   // eski hikâyenin bayrakları
   if (!s.crew.nehir && s.pantry) { for (const id of PANTRY_IDS) s.pantry[id] = (s.pantry[id] || 0) * FULL_KCAL / 227000; syncFood(s); }   // 6 kişilik kiler 8 kişiye göre büyür
   for (const id of CREW) if (!s.crew[id]) s.crew[id] = { trust: 55, morale: 60, health: 90, onboard: true };   // eski kayıt: Nehir ile Tarık gemiye katılır
   if (s.clock == null) s.clock = s.phase === 'night' ? NIGHT_AT : DAY_START;
@@ -327,15 +331,15 @@ export function newGame({ captain, gender, ship, flag = 'TR', lang, seed, now = 
   return s;
 }
 
-// Gerilim evresi: 1–30 düzen kurma, 31–80 kıtlık ve gruplaşma, 81–120 kriz
-export function stage(s) { return s.day <= 30 ? 1 : s.day <= 80 ? 2 : 3; }
+// Gerilim evresi: 1–30 düzen kurma, 31–80 kıtlık ve gruplaşma, 81–140 şüphe, 141–200 kış ve fırtına
+export function stage(s) { return s.day <= 30 ? 1 : s.day <= 80 ? 2 : s.day <= 140 ? 3 : 4; }
 export function onboard(s) { return CREW.filter(id => s.crew[id].onboard); }
 export function avgTrust(s) {
   const ids = onboard(s); if (!ids.length) return 0;
   return ids.reduce((a, id) => a + s.crew[id].trust, 0) / ids.length;
 }
 
-// Hikâyesi bir kez yaşanan kartlar; diğerleri aradan zaman geçince yeniden çıkabilir (120 gün boyunca)
+// Hikâyesi bir kez yaşanan kartlar; diğerleri aradan zaman geçince yeniden çıkabilir (200 gün boyunca)
 const ONCE = new Set(['d_rations', 'd_post', 'd_visa', 'd_salary', 'd_intern', 'd_court', 'd_inspection', 'd_lifeboat',
   'd_watermaker', 'd_advance', 'd_call_home', 'd_challenge', 'd_rumor', 'n_pact', 'n_lifeboat']);
 const REPEAT_CD = 24;
@@ -359,6 +363,7 @@ function eligible(c, s, night) {
   if (night && NIGHT[c.id]?.wx && (s.weather || 'clear') !== NIGHT[c.id].wx) return false;
   if (c.minDay && s.day < c.minDay) return false;
   if (c.maxDay && s.day > c.maxDay) return false;
+  if (c.full && onboard(s).length < CREW.length) return false;   // "sekiz kişiyiz" diyen kart yalnız kimse ayrılmadıysa
   if (c.gen && s.gen !== c.gen) return false;
   if (c.maxW && s.res.w > c.maxW) return false;            // "su azalıyor" yalnız depo gerçekten azalınca
   if (c.maxTea && (s.pantry?.tea ?? 0) > c.maxTea) return false;
@@ -368,8 +373,10 @@ const pick = (list, s) => list.length ? list[Math.floor(rng(s) * list.length)] :
 
 // Günlük hava: dünkü havaya bağlı basit zincir. Gün 1 açık. Yağmurlu günler seyrek ama ardışık gelebilir.
 export const WEATHER = ['clear', 'cloudy', 'rain'];
+const STORM = d => d >= 181 && d <= 184;      // hikâyenin büyük fırtınası: 181 kararır, 182–184 vurur, 185 diner
 function rollWeather(s) {
-  if (s.day === 1) return 'clear';
+  if (s.day === 1 || s.day === 185) return 'clear';
+  if (STORM(s.day)) return s.day === 181 ? 'cloudy' : 'rain';
   const y = s.weather || 'clear', r = rng(s);
   const pRain = y === 'rain' ? 0.45 : y === 'cloudy' ? 0.34 : 0.18;   // su yapıcısız da bir süre dayanılsın diye biraz daha sık
   const pCloud = y === 'rain' ? 0.35 : 0.22;
@@ -379,9 +386,10 @@ function rollWeather(s) {
 // Hikâye ilerledikçe (evre) ve gövde zayıfladıkça fırtına olasılığı artar.
 export const SEAS = ['calm', 'light', 'moderate', 'storm'];
 export function rollSea(s) {
-  if (s.day <= 2) return 'calm';
+  if (s.day <= 2 || s.day === 185) return 'calm';
+  if (STORM(s.day)) return s.day === 181 ? 'moderate' : 'storm';
   const w = s.weather || 'clear', r = rng(s);
-  const extra = (stage(s) - 1) * 0.03 + (s.res.h < 35 ? 0.08 : 0);
+  const extra = (Math.min(3, stage(s)) - 1) * 0.03 + (s.res.h < 35 ? 0.08 : 0);
   const p = w === 'rain' ? [0, 0.25, 0.45, 0.3] : w === 'cloudy' ? [0.22, 0.48, 0.25, 0.05] : [0.55, 0.38, 0.06, 0.01];
   p[3] += extra; p[0] = Math.max(0, p[0] - extra);
   const tot = p.reduce((a, b) => a + b, 0); let acc = 0;
@@ -399,7 +407,7 @@ function startDay(s, before, left, forced = []) {
   s.clock = DAY_START;
   const ev = [...forced];
   // Günlere bağlı olaylar (20. gün aşçı çıplak dolaştı, 40. gün herkes kilo veriyor…)
-  for (const c of CARDS) if (c.onDay === s.day && flagOk(s, c.need) && castOk(s, c) && !ev.includes(c.id)) ev.push(c.id);
+  for (const c of CARDS) if (c.onDay === s.day && flagOk(s, c.need) && castOk(s, c) && (!c.gone || !s.crew[c.gone].onboard) && (!c.full || onboard(s).length === CREW.length) && !ev.includes(c.id)) ev.push(c.id);
   // Her 7. gün dış dünyadan haftalık haber (hikâye bayraklarına göre sürümü seçilir)
   if (s.day % 7 === 0) {
     const wk = CARDS.find(c => c.week === s.day / 7 && flagOk(s, c.need) && castOk(s, c));
@@ -450,7 +458,7 @@ export function shownFx(s, id, fx) {
   const o = { ...fx }; for (const [k, f] of [['t', 'trust'], ['mo', 'morale'], ['hp', 'health']]) if (fx[k]?.[id]) { const v = gain(s.crew[id][f], fx[k][id]); o[k] = { ...fx[k], [id]: k === 't' ? SO.trustScale(s, id, v) : v }; }
   return o;
 }
-const WEAR = { 1: 2, 2: 3, 3: 4 }, GLOOM = { 1: 3, 2: 4.5, 3: 6 };      // evreye göre günlük: gövde yıpranması, moral aşınması
+const WEAR = { 1: 2, 2: 3, 3: 4, 4: 4 }, GLOOM = { 1: 3, 2: 4.5, 3: 6, 4: 6 };      // evreye göre günlük: gövde yıpranması, moral aşınması
 export function applyFx(s, fx, now = Date.now(), fromCard = false) {
   for (const k of RES) if (fx[k]) { if (k === 'f') foodDelta(s, fx.f, fx.fKind); else s.res[k] = clamp(s.res[k] + (k === 'h' ? gain(s.res.h, fx.h) : fx[k])); }
   if (fx.sup) for (const [id, q] of Object.entries(fx.sup)) addSupply(s, id, q);
@@ -658,13 +666,13 @@ export function evening(s, mode) {
   if (mode === 'half') for (const id of onboard(s)) SO.remember(s, id, 'half');
   s.log.push({ day: s.day, ration: mode });
   // Gece havası olaydan önce belli olur (kart "yağmur bastırdı" derken hava açmasın): gündüz yağdıysa çoğunlukla sürer, yoksa bazen bastırır
-  s.weather = s.weather === 'rain' ? (rng(s) < 0.6 ? 'rain' : 'cloudy') : (rng(s) < 0.14 ? 'rain' : s.weather);
+  if (!STORM(s.day)) s.weather = s.weather === 'rain' ? (rng(s) < 0.6 ? 'rain' : 'cloudy') : (rng(s) < 0.14 ? 'rain' : s.weather);
   if (s.weather === 'rain' && (s.sea || 'calm') === 'calm') s.sea = 'light';
   // Gece: kavga ya da hizip varsa o, yoksa rastgele gece olayı
   const fac = SO.faction(s); s.phase = 'night';
   if (s.feud && s.crew[s.feud.a].onboard && s.crew[s.feud.b].onboard) { s.pair = s.feud; return setNight(s, 'n_feud'); }
   if (fac.length === 1 && s.day - (s.lastFaction || -20) >= 8) { s.pair = { a: 'hamdi', b: fac[0] }; s.lastFaction = s.day; return setNight(s, 'n_faction'); }
-  const n2 = pick(CARDS.filter(c => eligible(c, s, true)), s);
+  const n2 = STORM(s.day) ? null : pick(CARDS.filter(c => eligible(c, s, true)), s);   // büyük fırtınada herkes ayakta, sıradan gece olayı olmaz
   // Gece her zaman oynanır: olay olsa da olmasa da gemide dolaşılır; sabahı oyuncu başlatır (sleep)
   setNight(s, n2 ? n2.id : null);
 }
@@ -731,13 +739,13 @@ function endOfDay(s) {
   if (s.res.h <= 0) return finish(s, 'storm');
   if (ids.some(id => s.crew[id].health <= 0)) return finish(s, 'evacuation');
   if (ids.length && (avgTrust(s) < 15 || SO.faction(s).length >= 2)) return finish(s, 'mutiny');
-  if (s.flags.smuggled >= 1 && s.flags.hidCourt && !s.flags.bmCheck) { s.flags.bmCheck = 1; s.chains.push({ id: 'c_bm_warn', day: s.day + 2 }); }   // önce uyarı kartı; son ancak oyuncu saklamayı seçerse gelir
+  if (s.flags.smuggled >= 1 && s.flags.hidTruth && !s.flags.bmCheck) { s.flags.bmCheck = 1; s.chains.push({ id: 'c_bm_warn', day: s.day + 2 }); }   // önce uyarı kartı; son ancak oyuncu saklamayı seçerse gelir
   if (!ids.length) return finish(s, 'alone');
   if (s.day >= FULL_DAYS) {
-    // 120. gün: kim kaldı, sana ne kadar güveniyorlar, gemi satıldı mı?
+    // 200. gün: kim kaldı, sana ne kadar güveniyorlar, maaşlar için teminat ayrıldı mı?
     const all = ids.length === CREW.length, tr = avgTrust(s);
     if (all && tr >= 55) return finish(s, 'home');
-    if (s.flags.sold && ids.length >= 4) return finish(s, 'paid');
+    if (s.flags.wages && ids.length >= 4) return finish(s, 'paid');
     return finish(s, 'survived');
   }
   s.day++;

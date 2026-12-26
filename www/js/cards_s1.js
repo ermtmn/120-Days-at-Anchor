@@ -26,7 +26,7 @@ export const CARDS_S1 = [
     'Sahil güvenlik telsizle arıyor: "Geminizin çevresinde çöp tespit ettik. Açıklama bekliyoruz."',
     'The coast guard calls on the radio: "We have spotted rubbish around your ship. We expect an explanation."'],
     ['Suçu üstüne al, cezayı öde', 'Take the blame, pay the fine', { c: -8, t: { all: 3 } }],
-    ['"Bizden değil" de', '"It is not ours"', { set: 'hidCourt', t: { deniz: -3 } }]),
+    ['"Bizden değil" de', '"It is not ours"', { set: 'hidTruth', t: { deniz: -3 } }]),
   K('s1_laundry', 'levan', S1, [
     'Levan deniz suyuyla çamaşır yıkamış; herkesin tulumu tuzdan kaskatı. "Tatlı su verirsen düzgün yıkarım kaptan."',
     'Levan has washed the laundry in seawater; everyone\'s overalls are stiff with salt. "Give me fresh water and I\'ll do it properly, captain."'],
@@ -60,7 +60,7 @@ export const CARDS_S1 = [
   K('s1_cat', 'levan', S1, [
     'Bir yük teknesinden atlayan kedi demir zincirine tırmanmış, güverteye çıkmış. Levan kucağına almış: "Kalsın mı kaptan?"',
     'A cat that jumped off a barge has climbed the anchor chain onto the deck. Levan holds it: "Can it stay, captain?"'],
-    ['Kalsın, adı Haciz olsun', 'It stays, call it Arrest', { m: 6, f: -1, set: 'cat', mo: { levan: 4 } }],
+    ['Kalsın, adı Demir olsun', 'It stays, call it Anchor', { m: 6, f: -1, set: 'cat', mo: { levan: 4 } }],
     ['Fareleri yesin ama besleme', 'Let it eat the rats, but don\'t feed it', { m: 2, set: 'cat' }]),
   K('s1_paint', 'hamdi', S1, [
     'Hamdi pas tutmuş küpeşteyi boyamak istiyor. Ambarda yarım varil boya var. "Boş durmaktan iyidir."',

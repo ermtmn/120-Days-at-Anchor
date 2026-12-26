@@ -3,8 +3,8 @@
 Oyun Capacitor ile iOS uygulamasına çevrilir. Derleme GitHub Actions'ta, GitHub'ın Mac sunucusunda yapılır (`.github/workflows/mobile.yml`). **Mac gerekmez.** Android şimdilik yok.
 
 - Uygulama kimliği (Bundle ID): `com.azaleasan.demirde`
-- Ana ekrandaki ad: **120 Days**
-- Mağaza adı: **120 Days at Anchor**
+- Ana ekrandaki ad: **Dead Anchor**
+- Mağaza adı: **Dead Anchor**
 - Sürüm: `package.json` sürümü; derleme numarası: GitHub çalışma numarası
 - Ekran: yalnızca dikey, durum çubuğu gizli
 

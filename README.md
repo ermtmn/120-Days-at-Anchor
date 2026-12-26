@@ -1,11 +1,20 @@
 # Dead Anchor
 
-Azaleasan mobil oyunu. Haciz konmuş 3.000 tonluk bir koster gemisi, Port Azaleasan demir yerinde bekletiliyor. Kaptan olarak yedi kişilik mürettebatı 120 gün ayakta tutmaya çalışıyorsun.
+Azaleasan mobil oyunu. Armatörü 3.000 tonluk koster MV Azaleasan'ı sigorta parası için terk etmiş ve fırtınada batsın diye açık suya demirletmiş. Kaptan olarak yedi kişilik mürettebatı 200 gün ayakta tutmaya çalışıyorsun.
 
 ## Platform
 
 - Yalnızca mobil, yalnızca dikey ekran. Web sürümü yayınlanmayacak; tarayıcı yalnızca geliştirme sırasında hızlı deneme için.
 - İlk etap yalnızca iOS (iPhone). Android şimdilik yok.
+
+## 0.46.0 — yeni hikâye, 200 gün, tek "İşler" düğmesi
+
+- **Hikâye:** haciz, mahkeme ve açık artırma kalktı. Armatör gemiyi sigorta parası için terk etti; inen, maaşından vazgeçmiş sayılıyor. Ana hikâye `www/js/cards_story.js`: haftalık haberler (28 hafta), eksik çekvalf klapesi (105. gün), Levan'ın itirafı (136), acentenin teklifi (175), büyük fırtına (181–184), "Neden hâlâ yüzüyor?" (187), maaşlar (195). Bayraklar claim → case → evidence → wages; eski kayıttaki lawyer/auction/sold/hidCourt `migrate` içinde çevrilir.
+- **200 gün:** 1. gün haziran ortası, 200. gün yıl sonu. Evreler 1–30, 31–80, 81–140, 141–200. Kış kartları `cards_s4.js`. Bölüm hediyeleri 30, 60, 90, 120, 150, 179, 199. Yıpranma 25 günde bir kademe.
+- Kart alanları: `gone: 'levan'` (yalnız o kişi ayrıldıysa), `full: true` (yalnız kimse ayrılmadıysa).
+- **Ekran:** süre kutuları ve iş ikonları yerine tek "İşler" düğmesi (kaç iş sürüyor, kaç kişi boşta); listeden kişi, sonra iş seçilir. Sahnede yalnız olayların sarı "!" işareti ve küçük kuşbakışı düğmesi kalır.
+- `firestore.rules` 200 güne ve 7 mürettebata göre (eskiden 120 ve 5 idi, uzun oyunlar reddedilirdi); `tools/simulate.mjs` bu iki sınırı oyunla karşılaştırır.
+- Sanal oyuncu `tools/player/oyun_200.py`; `isaretler.py` ve `dokunus.py` artık olay işaretlerini dener.
 
 ## Durum: 0.30.0 — giriş ekranı, üç katlı koridor, kişisel kamaralar
 
@@ -254,11 +263,11 @@ npm run simulate     # denge testi (Node gerekir)
 - Mazot artık görev ödüllerinden de gelir (`d_cards`, `d_talk`, `d_engine`, `w_jobs`, `w_talk`). Jeneratör ancak bir günlük mazot (`FUEL_DAY`) varsa çalışır; Kumanya eksik miktarı gösterir. Mazot ya da Rıza yoksa "jeneratör açık" görevi verilmez.
 - İş süreleri: balık 20→12, temizlik 15→10, boya 12→9, su/yemek/yağmur/vardiya 10→8, ağ 10→7 dk.
 - 0.38.1: izmarit atılırken `_hp` tanımsız hatası; kayan işarete dokunuş kaçıyordu (`bindMark`, touchend); küçük ekranda sayaç kartın kapatma düğmesini örtüyordu.
-- Denge ölçümü: `tools/player/oyun_120.py` JENERATÖR satırları.
+- Denge ölçümü: `tools/player/oyun_200.py` JENERATÖR satırları.
 
 ### 0.37.0 (sanal oyuncu)
-Oyun, `tools/player/oyun_120.py` ile telefonda oynar gibi denenir (sanal-oyuncu becerisinin `robot_web.py` aracıyla):
-`TIP=ozenli GUN=120 python3 robot_web.py www --oyun tools/player/oyun_120.py --out /tmp/rapor --sure 7000 [--ekran se|ipad] [--dil en-US]`
+Oyun, `tools/player/oyun_200.py` ile telefonda oynar gibi denenir (sanal-oyuncu becerisinin `robot_web.py` aracıyla):
+`TIP=ozenli GUN=200 python3 robot_web.py www --oyun tools/player/oyun_200.py --out /tmp/rapor --sure 14000 [--ekran se|ipad] [--dil en-US]`
 
 | Bulgu | Düzeltme |
 |---|---|

@@ -24,8 +24,8 @@ export const CARDS_S2 = [
     ['Liman başkanlığından izin iste', 'Ask the harbour master for permission', { c: -5, hp: { riza: 15 }, t: { riza: 6 } }],
     ['Ağrı kesiciyle idare etsin', 'Let him manage with painkillers', { hp: { riza: -8 }, mo: { riza: -5 } }]),
   K('s2_swim', 'deniz', S2, [
-    'Deniz: "Kıyı iki kilometre. Yüzerim kaptan; karaya çıkıp avukatla, gazetecilerle konuşurum." Ciddi görünüyor.',
-    'Deniz: "The shore is two kilometres. I can swim it, captain; go ashore, talk to lawyers and journalists." He looks serious.'],
+    'Deniz: "Kıyı iki kilometre. Yüzerim kaptan; karaya çıkıp liman başkanıyla, gazetecilerle konuşurum." Ciddi görünüyor.',
+    'Deniz: "The shore is two kilometres. I can swim it, captain; go ashore, talk to the harbour master and the journalists." He looks serious.'],
     ['Kesinlikle yasakla', 'Forbid it outright', { t: { deniz: -5 }, mo: { deniz: -4 } }],
     ['Onunla oturup konuş, vazgeçir', 'Sit down with him, talk him out of it', { t: { deniz: 5 }, mo: { deniz: 2 } }]),
   K('s2_gamble', 'yasar', S2, [
@@ -57,7 +57,7 @@ export const CARDS_S2 = [
     'Hamdi fısıldıyor: "Ambardaki yedek kabloları balıkçılar alır, bakırı iyi para eder. Kimse anlamaz."',
     'Hamdi whispers: "The fishermen will buy the spare cables in the hold; the copper fetches good money. Nobody will know."'],
     ['Sat', 'Sell', { c: 10, f: 4, set: 'smuggled', t: { hamdi: 5, riza: -4 } }],
-    ['Haczedilmiş mal, dokunma', 'It\'s arrested property, don\'t touch it', { t: { hamdi: -4, riza: 3 } }]),
+    ['Geminin malı, dokunma', 'It belongs to the ship, leave it', { t: { hamdi: -4, riza: 3 } }]),
   K('s2_quiet', 'deniz', S2, [
     'Salonda iki grup oluşmuş: bir masada Hamdi, Rıza; ötekinde Yaşar, Levan, Deniz. Yemeklerde kimse konuşmuyor.',
     'Two groups have formed in the mess: Hamdi and Rıza at one table; Yaşar, Levan and Deniz at the other. Nobody talks at meals.'],
@@ -112,7 +112,7 @@ export const CARDS_S2 = [
     'Yanaşan bir römorkör kaptanı, yarım varil mazot karşılığı geminin yedek pompasını istiyor.',
     'A tug captain alongside wants the ship\'s spare pump for half a drum of diesel.'],
     ['Değiş', 'Trade', { u: 8, set: 'smuggled' }],
-    ['Haczedilmiş mal', 'Arrested property', { t: { riza: 2 } }]),
+    ['Pompa bize lazım', 'We need that pump', { t: { riza: 2 } }]),
   K('s2_pray', 'yasar', S2, [
     'Yaşar her akşam güvertede yalnız oturup denize bakıyor. "Annem derdi ki sabır acıdır, meyvesi tatlı."',
     'Every evening Yaşar sits alone on deck looking at the sea. "My mother used to say patience is bitter, its fruit is sweet."'],

@@ -1381,7 +1381,7 @@ export function createScene(canvas) {
   let active = 'deck';
   let cam = deckLoc.cam;
 
-  // ---------- Yıpranma (15 günde bir kademe) ----------
+  // ---------- Yıpranma (25 günde bir kademe) ----------
   const WEAR_CFG = {
     corridor: { grime: 1.2, rust: 0.6, webs: 1.2, webFrom: 5 },
     engine: { grime: 1.5, oil: 2.2, soot: 1.2, webs: 0.6, webFrom: 5, tint: 0.35, dirt: 0x2e2822 },

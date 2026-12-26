@@ -1,15 +1,15 @@
-"""120 Days at Anchor için oynayış (sanal-oyuncu becerisinin robot_web.py aracıyla: --oyun tools/player/oyun_120.py).
+"""Dead Anchor için oynayış (sanal-oyuncu becerisinin robot_web.py aracıyla: --oyun tools/player/oyun_200.py).
 İnsan gibi: yalnız ekranda görüneni kullanır, işareti göremezse parmağıyla etrafına bakar, düğmenin ortasını ıskalar.
 Oyun durumunu (__dbg.S) karar için değil, "dokunuş işledi mi" ölçümü için okur.
 Bekleme: telefonu bırakıp dönmüş gibi saat ileri alınır; toplamı TEMPO satırlarında yazılır.
-Ortam: TIP=ozenli|acemi, GUN=120
+Ortam: TIP=ozenli|acemi, GUN=200, KAYIT=kayit.json (o günden sürdürür)
 """
 import json, os, re, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'gozcu'))
 from temas import LIB, LOOK, EL, CANLI
 from govde import YUZEY
 from gorev import BEK
-TIP = os.environ.get('TIP', 'ozenli'); GUN = int(os.environ.get('GUN', '120'))
+TIP = os.environ.get('TIP', 'ozenli'); GUN = int(os.environ.get('GUN', '200'))
 IGNORE = [r'GPU stall', r'favicon', r'context lost', r'CONTEXT_LOST']
 LOC = dict(chart='bridge', sound='deck', wash='deck', dishes='mess', water='engine', gen='engine', maint='engine', fish='deck', net='deck', rain='deck', radio='bridge', watch='bridge', clean='hold', paint='deck', cook='mess', bread='mess')
 WHO = dict(chart='nehir', sound='nehir', wash='tarik', dishes='tarik', gen='riza', maint='riza', water='riza', clean='hamdi', paint='hamdi', cook='yasar', bread='yasar', fish='levan', net='levan', rain='deniz', radio='deniz', watch='deniz')
@@ -74,29 +74,28 @@ def go(r, l):
         dx = -190 if q[1] > r.w else 190; r.swipe(r.w / 2 - dx / 2, q[2], r.w / 2 + dx / 2, q[2], .2); Z['looks'] += 1; r.wait(.5)
     tap(r, f'#locbar [data-loc={l}]', 'bölüm ' + l, '__dbg.scene.location'); r.wait(.3); clear(r); aud(r, 'oda_' + l)
 def sc(r, sel): r.page.evaluate("s=>document.querySelector(s).scrollIntoView({block:'center'})", sel); r.wait(.1)
-def give(r, ids):
+def give(r, ids):   # İşler düğmesi → kişi → işi seç → Başlat
     for who in ids:
         js = [j for j, w in WHO.items() if w == who and j not in ('rain', 'gen')]; r.rng.shuffle(js)
         if who == 'riza': js = ['gen'] + js
         if who == 'deniz': js = ['rain'] + js
         if who == 'levan' and TIP == 'ozenli': js = ['fish', 'net']
+        tab(r, 'deck')
+        if not has(r, '#jobpill'): r.log('YOK', 'İşler düğmesi yok'); shot(r, 'isler_yok'); return
+        if not tap(r, '#jobpill', 'İşler düğmesi') or not bekle(r, '#sheet.on .jrow'): r.log('ÖLÜ', 'İşler düğmesi listeyi açmadı'); shot(r, 'liste_yok'); clear(r); continue
+        aud(r, 'isler_listesi'); txt(r, '#sheet'); q = f'#sheet [data-who={who}]'
+        if not r.page.evaluate("s=>!!document.querySelector(s)", q): kapat(r); continue
+        sc(r, q); tap(r, q, 'kişi ' + who)
+        if not bekle(r, '#sheet.on [data-startjob]', 2): kapat(r); continue
+        aud(r, 'is_secimi'); txt(r, '#sheet')
         for j in js:
-            tab(r, 'deck'); sel = f'#marks [data-job={j}].ready'
-            if j in ('gen', 'rain') and not S(r, "S.gen==='off'&&S.res.u>=3.5" if j == 'gen' else "S.weather==='rain'"): continue   # ekranda: jeneratör/yağmur zaten görünür
-            go(r, LOC[j]); r.wait(.25)
-            if not r.page.evaluate("s=>!!document.querySelector(s)", sel): continue
-            n = 0
-            while n < 9:
-                h = r.page.evaluate("s=>__o.hit(s,.5,.5)", sel)
-                if h and h['inn'] and h['ok']: break
-                r.swipe(r.w * .72, r.h * .42, r.w * .3, r.h * .42, .18); Z['looks'] += 1; n += 1; r.wait(.7)
-            if n >= 9: Z.setdefault('kayip', {}).setdefault(j, 0); Z['kayip'][j] += 1; r.log('YOK', f'"{j}" iş işareti tam tur dönünce de dokunulamıyor'); shot(r, 'kayip_' + j); continue
-            Z['find'].setdefault(j, []).append(n)
-            if not tap(r, sel, 'iş işareti ' + j): continue
-            if not bekle(r, '#sheet.on [data-act=start]'): r.log('ÖLÜ', 'iş işareti kartı açmadı: ' + j); shot(r, 'kart_yok_' + j); continue
-            aud(r, 'is_karti'); txt(r, '#sheet')
-            if tap(r, '#sheet [data-act=start]', 'işi başlat', '__dbg.S.jobs.length'): isine_bak(r, j); break
-        clear(r)
+            q = f'#sheet [data-startjob={j}]'
+            if not r.page.evaluate("s=>{const e=document.querySelector(s);return !!e&&!e.disabled}", q): continue
+            sc(r, q); r.wait(.15)
+            if tap(r, q, 'işi başlat ' + j, '__dbg.S.jobs.length'): kapat(r); isine_bak(r, j); break
+        kapat(r); clear(r)
+def kapat(r):
+    if has(r, '#sheet.on [data-act=close]'): tap(r, '#sheet [data-act=close]', 'kartı kapat'); r.wait(.2)
 def isine_bak(r, j):   # başlattığı işin yanına gidip bakar: karakter kartta yazan işi, o işin aletiyle mi yapıyor
     l, w, _, al, _ = BEK[j]
     if Z.setdefault('isg', {}).get(j, 0) >= 6: return
@@ -111,10 +110,10 @@ def isine_bak(r, j):   # başlattığı işin yanına gidip bakar: karakter kart
 def tempo(r):
     r.log('GÖREV', 'yerinde bakılan işler: ' + ' '.join(f'{k}×{v}' for k, v in Z.get('isg', {}).items()))
     r.log('GÖZCÜ', f"{Z.get('bakis', 0)} kez etrafına baktı")
-    for a, b in ((1, 30), (31, 120)):
+    for a, b in ((1, 30), (31, 80), (81, 140), (141, 200)):
         L = [Z.get('gen', {}).get(d, -1) for d in range(a, b + 1)]; L = [x for x in L if x >= 0]
         if L: r.log('JENERATÖR', f"{a}-{b}. gün: {len(L)} akşamın {sum(L)}'i ışıklı (%{100 * sum(L) / len(L):.0f}), en uzun karanlık {max(map(len, ''.join(map(str, L)).split('1')))} gün")
-    for n, a, b in (('1. gün', 1, 1), ('2-3. gün', 2, 3), ('4-30. gün', 4, 30), ('31+', 31, 999)):
+    for n, a, b in (('1. gün', 1, 1), ('2-3. gün', 2, 3), ('4-30. gün', 4, 30), ('31-140', 31, 140), ('141+', 141, 999)):
         L = [d for d in Z['days'] if a <= d['d'] <= b]
         if L:
             m = lambda k: sum(d[k] for d in L) / len(L)
@@ -134,11 +133,15 @@ def gozle(r):   # oynarken etrafına da bakar: el-eşya teması, bakışlar, mas
         if G[k] == 3: r.log('GÖZCÜ', f"{Z['day']}. gün, {S(r, 'S.phase')}, {S(r, 'S.nightCard')}: {x}"); Z.setdefault('gor', {}).setdefault(k, 0); Z['gor'][k] += 1; shot(r, 'goz_' + re.sub(r'[^a-z]', '', k.lower())[:24])
 def play(r):
     global CL
-    if 'w0' not in Z:   # 5. günden sonra düğmeler arası oyalanma kısalır (reklam süresi hariç), 120 gün makul sürede bitsin
+    if 'w0' not in Z:   # 5. günden sonra düğmeler arası oyalanma kısalır (reklam süresi hariç), 200 gün makul sürede bitsin
         Z['w0'] = r.wait; r.wait = lambda sn: Z['w0'](sn if sn >= 3 or Z['day'] <= 5 else sn * .4)
     import __main__; CL = __main__.COLLECT; r.js(JS)
     if Z['over']: r.t0 = -1e9; return True            # bitti: ana döngü dursun
     if not Z['boot']:
+        if os.environ.get('KAYIT'):
+            r.page.evaluate("t=>localStorage.setItem('anchor120.save.v2',t)", open(os.environ['KAYIT']).read()); r.page.reload(); r.wait(2); r.js(JS)
+            r.page.wait_for_function('()=>window.__dbg&&window.__dbg.scene&&window.__dbg.scene.ready', timeout=60000); r.wait(1.5); r.js(JS)
+            Z['day'] = S(r, 'S.day'); Z['boot'] = True; Z['c0'] = {k: Z[k] for k in ('taps', 'looks', 'wait', 'read', 'ads')}; return True
         aud(r, 'giris')
         if r.a.dil.startswith('en') and not has(r, '[data-l=en].on'): r.log('HATA', 'telefon İngilizce ama oyun Türkçe açıldı')
         tap(r, '#cap', 'ad kutusu'); r.page.keyboard.type('Ermet', delay=50); r.page.keyboard.press('Enter'); tap(r, '#go', 'Başla')
@@ -197,8 +200,10 @@ def play(r):
     act = r.page.evaluate("()=>{const e=document.querySelector('#endday');return e&&__o.vis(e)?e.dataset.act:null}")
     if act == 'jobs':
         aud(r, 'bekleme'); q = re.findall(r'(?:(\d+):)?(\d+):(\d\d)', r.page.inner_text('#endday')); sec = (int(q[-1][0] or 0) * 3600 + int(q[-1][1]) * 60 + int(q[-1][2]) + 1) if q else 60
-        if TIP == 'ozenli' and sec > 240 and one('hizli') and has(r, '#timers .tmr'):
-            tap(r, '#timers .tmr', 'süre sayacı')
+        if TIP == 'ozenli' and sec > 240 and one('hizli') and has(r, '#jobpill'):
+            tap(r, '#jobpill', 'İşler düğmesi'); bekle(r, '#sheet.on [data-openjob]', 2)
+            if not has(r, '#sheet [data-openjob]'): kapat(r); return True
+            sc(r, '#sheet [data-openjob]'); tap(r, '#sheet [data-openjob]', 'süren iş')
             if has(r, '#sheet [data-act=boost]:not([disabled])'): aud(r, 'hizlandir'); tap(r, '#sheet [data-act=boost]', 'reklamla hızlandır'); r.wait(.2); clear(r)
             if has(r, '#sheet [data-act=close]'): tap(r, '#sheet [data-act=close]', 'kartı kapat')
             return True

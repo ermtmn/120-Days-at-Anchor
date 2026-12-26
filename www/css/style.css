@@ -581,3 +581,19 @@ details.credits { color: var(--mute); font-size: 12px; padding: 4px 6px 10px; } 
 /* Küçük ekranda 5 iş sürerken sayaçlar kartın kapatma düğmesini örtüyordu */
 #sheet { z-index: 6; }
 .timers.many { display: grid; grid-template-columns: auto auto; gap: 5px; justify-items: end; } .timers.many .tmr small { display: none; } .timers.many .tmr { min-height: 32px; padding: 4px 9px; }
+
+/* İşler: tek düğme ve liste */
+.timers.off { display: none; }
+.jobpill { display: flex; align-items: center; gap: 7px; height: 40px; padding: 0 15px 0 11px; border-radius: 20px; background: rgba(12, 24, 36, .88); border: 1px solid rgba(255,255,255,.18); font-size: 14.5px; white-space: nowrap; color: var(--ink); pointer-events: auto; }
+.jobpill .ic { width: 19px; height: 19px; color: var(--ok); } .jobpill i { width: 1px; height: 17px; background: rgba(255,255,255,.28); } .jobpill u { text-decoration: none; font-weight: 700; color: #f0bf5c; } .jobpill b { font-weight: 800; }
+.sh.jobs { max-height: 62dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 8px; }
+.sh.jobs .shh { padding-bottom: 6px; } .sh.jobs .shh b small { display: block; font-size: 12.5px; font-weight: 500; color: var(--mute); }
+.jrow { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 5px 0; border-top: 1px solid rgba(255,255,255,.08); text-align: left; }
+.jt { flex: 1; min-width: 0; } .jt b { display: block; font-size: 15.5px; } .jt small { display: block; color: #a9bbca; font-size: 13px; line-height: 1.3; margin-top: 1px; } .jt .du { color: var(--brass); font-weight: 600; }
+.jrow em { font-style: normal; font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
+.give { background: var(--brass); color: #1d1406; font-weight: 700; font-size: 14px; border-radius: 15px; padding: 9px 15px; white-space: nowrap; flex-shrink: 0; } button.give { min-height: 40px; }
+.okd .ic { width: 20px; height: 20px; color: var(--ok); }
+.jopt { display: flex; align-items: center; gap: 12px; background: rgba(8, 18, 28, .5); border-radius: 15px; padding: 11px 12px; margin-top: 8px; } .jopt > .ic { width: 24px; height: 24px; color: var(--brass); flex-shrink: 0; } .jopt .st { color: var(--mute); font-size: 12.5px; max-width: 92px; text-align: right; } .jopt:not(.ready) { opacity: .62; }
+.fc { position: relative; width: 42px; height: 42px; flex-shrink: 0; } .fc b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 16px !important; } .fc img { position: absolute; inset: 4px; width: 34px; height: 34px; border-radius: 50%; object-fit: cover; } .fc svg { position: absolute; inset: 0; transform: rotate(-90deg); } .fc circle { fill: none; stroke: rgba(255,255,255,.18); stroke-width: 3; } .fc .pr { stroke: var(--ok); stroke-linecap: round; } .fc.idle circle { stroke: var(--brass); }
+.bk { width: 34px; height: 40px; display: grid; place-items: center; margin-left: -8px; }
+.mk.viewbtn { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; background: rgba(12, 24, 36, .88); border: 1.5px solid var(--brass); color: var(--brass); box-shadow: 0 4px 14px rgba(0,0,0,.4); } .mk.viewbtn .ic { width: 24px; height: 24px; }

@@ -2,7 +2,7 @@
 // ShipMaze'in Faz 6 servislerinden uyarlandı (UMP izin formu → ATT → SDK → reklam yükle).
 //
 // Kurallar (Faz 0 planı):
-//  - İlk 30 gün ücretsiz. Tam Sürüm ($3,99, tek sefer) 31–120. günleri açar ve geçiş reklamlarını kaldırır.
+//  - İlk 30 gün ücretsiz. Tam Sürüm ($3,99, tek sefer) 31–200. günleri açar ve geçiş reklamlarını kaldırır.
 //  - Ödüllü reklamlar isteğe bağlıdır: erzak teknesi (günde 1), kararı geri al (oyun başına 3),
 //    devam et (kötü sondan bir gün geri, oyun başına 1), işi hızlandır (iş başına 1).
 //    Tam Sürüm sahipleri bu ödülleri reklam izlemeden alır.

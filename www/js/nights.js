@@ -15,6 +15,8 @@ export const NIGHT = {
   s3n_aurora: N(h(2, 40), 'deck', ['deniz'], { wx: 'clear', setSea: 'calm' }),
   gn_rain_night: N(h(23, 30), 'deck', [], { wx: 'rain' }), gn_noise: N(h(1)), gn_talk_late: N(h(0, 15), 'mess', ['riza', 'hamdi']), gn_insomnia: N(h(2, 50), 'captain'),
   en_radar: N(h(1, 20), 'bridge', ['nehir']), en_zeynep: N(h(22, 40), 'deck', ['tarik']), en_story: N(h(23, 10), 'mess', ['tarik', 'riza']),
+  s4n_ice: N(h(1, 10), 'deck', ['tarik'], { wx: 'clear' }), s4n_pump: N(h(3), 'engine', ['riza', 'levan']), s4n_stars: N(h(23, 20), 'bridge', ['nehir'], { wx: 'clear' }),
+  s4n_mess: N(h(1, 30), 'mess', ['yasar']), s4n_boatlights: N(h(2, 20)),
   gn_ship_lights: N(h(22, 10), 'deck', ALL), gn_cat_night: N(h(3, 40), 'corridor', ['levan'])
 };
 export const nightOf = (id, pair) => { const n = NIGHT[id]; if (!n) return null; return n.cast === 'pair' ? { ...n, cast: pair ? [pair.a, pair.b] : [] } : n; };

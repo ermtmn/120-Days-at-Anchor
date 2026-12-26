@@ -1,9 +1,9 @@
-// Geminin yıpranması: 15 günde bir kademe (0..7). Gün geçtikçe boya kirlenir ve paslanır, duvar/tavanda lekeler,
-// güverte, ambar ve makine dairesinde yağ/mazot lekeleri çoğalır; ~80. günden sonra koridorda örümcek ağları,
+// Geminin yıpranması: 25 günde bir kademe (0..7). Gün geçtikçe boya kirlenir ve paslanır, duvar/tavanda lekeler,
+// güverte, ambar ve makine dairesinde yağ/mazot lekeleri çoğalır; ~125. günden sonra koridorda örümcek ağları,
 // ambarda ağlar ve örümcekler belirir. Her şey tohumlu rastgele yerleşir (her oyunda aynı yerde, kademeyle açılır).
 import * as THREE from 'three';
 
-export const wearStage = day => Math.max(0, Math.min(7, Math.floor(((day || 1) - 1) / 15)));
+export const wearStage = day => Math.max(0, Math.min(7, Math.floor(((day || 1) - 1) / 25)));
 
 function rnd(seed) { let x = seed >>> 0 || 1; return () => { x ^= x << 13; x >>>= 0; x ^= x >> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; }
 

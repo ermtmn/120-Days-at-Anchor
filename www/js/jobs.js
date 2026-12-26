@@ -54,7 +54,7 @@ export const JOBS = {
     who: 'levan', dur: 12 * 60, icon: 'f', once: true,
     avail: s => fit(s, 'levan'),
     // Kış yaklaştıkça balık azalır (31. günden sonra %80, 81. günden sonra %65); tamir edilmiş olta %40 fazla getirir
-    done: (s, r) => { const k = (s.day <= 30 ? 1 : s.day <= 80 ? 0.8 : 0.65) * (s.netFixed ? 1.4 : 1); s.netFixed = false;
+    done: (s, r) => { const k = (s.day <= 30 ? 1 : s.day <= 80 ? 0.8 : s.day <= 140 ? 0.65 : 0.55) * (s.netFixed ? 1.4 : 1); s.netFixed = false;
       return { f: Math.round((3 + Math.floor(r() * 4)) * k * 10) / 10, fKind: 'fish', hp: { levan: -2 } }; }
   },
   net: {
