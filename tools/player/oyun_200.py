@@ -174,6 +174,11 @@ def play(r):
             if TIP == 'ozenli' and re.search(r'biter|ayrılır|ends|leaves', q[sd][0]) or re.search(r'oyun.*biter|game ends', q[sd][0]):   # okuyan insan uyarıyı görür
                 if not q[o][1]: sd = o
             tap(r, f'#sheet [data-side={sd}]', 'karar ' + sd, '__dbg.S.stats.cards')
+        elif has(r, '#sheet [data-pass]'):
+            aud(r, 'ne_yapalim'); a = r.rng.choice(['sit', 'walk', 'radio']); tap(r, f'#sheet [data-pass={a}]', 'vakit ' + a, '__dbg.S.clock'); r.wait(.4); x = txt(r, '#sheet'); aud(r, 'vakit_' + a); Z['gec'] = Z.get('gec', 0) + 1
+            eksik = S(r, "(()=>{const e=document.querySelector('#sheet .txt');if(!e||__dbg.scene.location!=='mess')return [];return Object.entries({riza:'Rıza',hamdi:'Hamdi',yasar:'Yaşar',levan:'Levan',deniz:'Deniz',nehir:'Nehir',tarik:'Tarık'}).filter(([k,n])=>e.innerText.includes(n)&&!(__dbg.scene._walk.crew[k].userData.loc==='mess'&&__dbg.scene._walk.crew[k].visible)).map(q=>q[1])})()")
+            if eksik: r.log('HATA', f'metinde adı geçen salonda yok: {eksik}'); shot(r, 'eksik_kisi')
+            gozle(r); tap(r, '#sheet [data-act=passev],#sheet [data-act=close]', 'devam')
         elif has(r, '#sheet [data-m]'): aud(r, 'aksam_payi'); Z.setdefault('gen', {})[S(r, 'S.day')] = S(r, "S.crew.riza.onboard?+(S.gen==='on'):-1"); m = 'equal' if TIP == 'ozenli' else r.rng.choice(['equal', 'half', 'workers']); tap(r, f'#sheet [data-m={m}]', 'akşam payı', '__dbg.S.phase')
         elif has(r, '#sheet [data-act=testunlock]'): aud(r, 'satin_alma'); r.log('AKIŞ', f'satın alma ekranı {d}. günün akşamında'); tap(r, '#sheet [data-act=testunlock]', 'test kilidi')
         else: tap(r, '#sheet [data-act=close]', 'kartı kapat')
@@ -213,6 +218,6 @@ def play(r):
         if one('x') and d == 1: tap(r, '#endday', 'Görev bekliyor'); r.wait(.4); aud(r, 'gorev_bekliyor'); tab(r, 'deck')
         give(r, ids); return True
     if act == 'advance' and one('is'): give(r, list(AD)); return True
-    if act: tap(r, '#endday', {'advance': 'Zamanı ilerlet', 'event': 'olay', 'evening': 'Akşam yemeği', 'sleep': 'Sabahı bekle'}.get(act, act)); r.wait(.25)
+    if act: tap(r, '#endday', {'advance': 'Ne yapalım?', 'event': 'olay', 'evening': 'Akşam yemeği', 'sleep': 'Sabahı bekle'}.get(act, act)); r.wait(.25)
     else: r.wait(.5)
     return True

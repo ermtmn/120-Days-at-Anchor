@@ -48,7 +48,7 @@ for (let g = 0; g < G; g++) {
     if (s.phase === 'day') {
       if (s.events.length) { const c = CARD_BY_ID[s.events[0]]; show(c); E.resolveEvent(s, c.id, Math.random() < 0.7 ? 'left' : 'right', now); continue; }
       for (const id of JOB_IDS) if (E.jobState(s, id) === 'ready') E.startJob(s, id, now);
-      if (E.canAdvance(s)) { E.advance(s); now += 15e5; E.tick(s, now); continue; }
+      if (E.canAdvance(s)) { E.passTime(s, E.PASS[Math.floor(Math.random() * 3)]); now += 15e5; E.tick(s, now); continue; }
       now += 6e5; E.tick(s, now); if (E.endBlock(s) === 'crew') for (const w of E.idleCrew(s)) s.jobsToday.push(Object.keys(JOBS).find(j => JOBS[j].who === w)); E.endDay(s);
       if (s.res.f < 30) E.applyFx(s, { f: 40, w: 40, u: 20 });      // uzun yaşasın ki bütün kartlar görülsün
       for (const id of E.onboard(s)) s.crew[id].trust = Math.max(25, s.crew[id].trust), s.crew[id].health = Math.max(50, s.crew[id].health);

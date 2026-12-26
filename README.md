@@ -7,6 +7,12 @@ Azaleasan mobil oyunu. Armatörü 3.000 tonluk koster MV Azaleasan'ı sigorta pa
 - Yalnızca mobil, yalnızca dikey ekran. Web sürümü yayınlanmayacak; tarayıcı yalnızca geliştirme sırasında hızlı deneme için.
 - İlk etap yalnızca iOS (iPhone). Android şimdilik yok.
 
+## 0.47.0 — "Ne yapalım?", bilekler
+
+- "Zamanı ilerlet" yerine **Ne yapalım?**: mürettebatla otur, gemiyi dolaş, telsiz başında bekle (`engine.js passTime`, metinler `i18n.js pass`). Her seçim 2–3 saat; aynı gün tekrarı daha az işe yarar. Telsiz yarının havasını öğretir (`forecast`), öğrenilen hava değişmez. Adı geçen kişiler masada görünür (`scene.gather`).
+- **Bilek:** `pose.js grip` sapın çevresinde bileği en az büken tutuşu ve dirsek yönünü arar; çay içerken dirsek yana kalkar. Yeni gözcü `tools/gozcu/bilek.py` (16 iş + masa).
+- Olta tamirinde el kamışın üstünde çalışır, içinden geçmez. Tatlı su yapıcı levhası kaburganın önünde (titreme). Bildirim İşler düğmesini örtmez.
+
 ## 0.46.1 — küçük kusurlar
 
 - Gece kavgası kuzinenin önündeki açık yerde geçer; iki kişi de karşıda, yüz yüze görünür (`NIGHT_STAND.n_feud`).

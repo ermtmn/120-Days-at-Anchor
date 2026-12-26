@@ -68,7 +68,36 @@ export function makePoser(root, bones, rest) {
     const sh = at('upperarm_' + s), pole = at('lowerarm_' + s).sub(sh); arm(s, at('hand_' + s).addScaledVector(d, w), getD(S[s].B[2], S[s].R[2]), 0, pole); relax(s);
   }
   // Elin kavradığı nokta c (elin içinde) dünya doğrusunun üstünde: olta sapı
-  function onRod(s, p, dir, f) { const q = handQ(s, f.addScaledVector(dir, -f.dot(dir)), dir), pole = V(S[s].sg * -0.6, -0.7, -0.35); return arm(s, p.clone().sub(inHand(s, ROD_AT, q)), q, 1, pole, true); }
+  function onRod(s, p, dir, f) { return grip(s, p, dir, f, ROD_AT, V(S[s].sg * -0.6, -0.7, -0.35), true); }
+  // Bilek: elin ön kola göre büküldüğü açı (derece). flex avuç/el üstü yönünde, dev başparmak/serçe yönünde; kayıttaki düz duruş sıfırdır
+  const DEG = 180 / Math.PI, bend = (s, fore, q) => { const A = S[s], c = v => fore.dot(v.clone().applyQuaternion(q)), cf = c(A.f); return [Math.atan2(c(A.n), cf) * DEG - A.b0[0], Math.atan2(c(A.a), cf) * DEG - A.b0[1]]; };
+  for (const s of ['r', 'l']) { const A = S[s], cf = A.w.dot(A.f); A.b0 = [Math.atan2(A.w.dot(A.n), cf) * DEG, Math.atan2(A.w.dot(A.a), cf) * DEG]; }
+  const over = (v, a, b) => { const e = Math.max(0, Math.abs(v) - a) / b; return e * e; };
+  // Sapı kavrayan el: el sapın çevresinde döner, biraz eğik tutar, dirsek açılır; bileğin en az büküldüğü tutuş aranır.
+  // İlk karede geniş taranır, sonra kareden kareye küçük adımlarla izlenir (el zıplamaz)
+  function grip(s, p, dir, f, at0, pole, fist) {
+    const A = S[s], sh = at('upperarm_' + s), D = dir.clone().normalize(), f0 = f.clone().addScaledVector(D, -f.dot(D)).normalize(), side = V().crossVectors(D, f0), L = A.l1 + A.l2 - 0.002, o = A.opt;
+    const make = ([th, ps, ph]) => {
+      const fd = f0.clone().applyAxisAngle(D, th / DEG), ax = V().crossVectors(D, fd).normalize(), q = handQ(s, fd.clone().applyAxisAngle(ax, ps / DEG), D.clone().applyAxisAngle(ax, ps / DEG)), w = p.clone().sub(inHand(s, at0, q));
+      const d = w.clone().sub(sh), len = d.length(), dist = Math.min(L, Math.max(0.06, len)); d.normalize(); const pl = pole.clone().applyAxisAngle(d, ph / DEG);
+      const x = (A.l1 * A.l1 - A.l2 * A.l2 + dist * dist) / (2 * dist), r = Math.sqrt(Math.max(0, A.l1 * A.l1 - x * x)), el = sh.clone().addScaledVector(d, x).addScaledVector(pl.clone().addScaledVector(d, -pl.dot(d)).normalize(), r);
+      const [fx, dv] = bend(s, w.clone().sub(el).normalize(), q);
+      return { q, w, pl, c: over(fx, 18, 22) + over(dv, 8, 14) + Math.max(0, len - L) * 60 + Math.max(0, 0.13 - len) * 30 + 0.12 * ((th / 60) ** 2 + (ps / 20) ** 2 + (ph / 35) ** 2) };
+    };
+    let best = null, bo = null; const tryO = v => { const m = make(v); if (!best || m.c < best.c) { best = m; bo = v; } };
+    const scan = () => { for (let th = -90; th <= 90; th += 22.5) for (const ps of [-24, -12, 0, 12, 24]) for (const ph of [-45, -22, 0, 22, 45]) tryO([th, ps, ph]); };
+    if (o && A.goal) {                                               // daha iyi tutuşa sıçramadan, kare kare geçilir
+      const e = A.goal.map((v, k) => v - o[k]), m = Math.max(...e.map(Math.abs)), st = Math.min(1, 5 / Math.max(m, 0.01)), v = o.map((x, k) => x + e[k] * st); if (st === 1) A.goal = null;
+      const g = make(v); A.opt = v; return arm(s, g.w, g.q, 1, g.pl, fist);
+    }
+    if (!o) scan(); else tryO(o);
+    const lim3 = [100, 26, 50], st = o ? [2, 1, 1.5] : [8, 5, 8];
+    for (let n = 0; n < (o ? 2 : 6); n++) for (let k = 0; k < 3; k++) for (const g of [-1, 1]) { const v = bo.slice(); v[k] = Math.max(-lim3[k], Math.min(lim3[k], v[k] + g * st[k] / (o ? 1 : 1 + n * 0.6))); tryO(v); }
+    if (o && best.c > 1.9 && (A.wait = (A.wait || 0) + 1) > 5) { A.wait = 0; const now = best, was = bo; scan(); if (best.c < now.c * 0.6) A.goal = bo; best = now; bo = was; }   // yerel çukurda kaldıysa geniş taranır
+    A.opt = bo; return arm(s, best.w, best.q, 1, best.pl, fist);
+  }
+  const fresh = () => { S.r.opt = S.l.opt = S.r.goal = S.l.goal = null; };                 // yeni iş: tutuş baştan aranır
+  const wrist = s => { begin(); return bend(s, at('hand_' + s).sub(at('lowerarm_' + s)).normalize(), getD(S[s].B[2], S[s].R[2])).map(v => Math.round(v)); };   // ölçüm (tools/gozcu/gorev.py)
   const headD = () => { begin(); return getD(bones.Head, rest.Head); };
-  return { relax, begin, headD, toLips, onRod, arm, fingers, gaze, mouth, holdAt, handQ, palmQ, inHand, at, side: S, getD, G, toLocal: v => v.clone().applyMatrix4(mi) };
+  return { relax, begin, headD, toLips, onRod, grip, fresh, wrist, arm, fingers, gaze, mouth, holdAt, handQ, palmQ, inHand, at, side: S, getD, G, toLocal: v => v.clone().applyMatrix4(mi) };
 }

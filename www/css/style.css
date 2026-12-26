@@ -597,3 +597,9 @@ details.credits { color: var(--mute); font-size: 12px; padding: 4px 6px 10px; } 
 .fc { position: relative; width: 42px; height: 42px; flex-shrink: 0; } .fc b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 16px !important; } .fc img { position: absolute; inset: 4px; width: 34px; height: 34px; border-radius: 50%; object-fit: cover; } .fc svg { position: absolute; inset: 0; transform: rotate(-90deg); } .fc circle { fill: none; stroke: rgba(255,255,255,.18); stroke-width: 3; } .fc .pr { stroke: var(--ok); stroke-linecap: round; } .fc.idle circle { stroke: var(--brass); }
 .bk { width: 34px; height: 40px; display: grid; place-items: center; margin-left: -8px; }
 .mk.viewbtn { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; background: rgba(12, 24, 36, .88); border: 1.5px solid var(--brass); color: var(--brass); box-shadow: 0 4px 14px rgba(0,0,0,.4); } .mk.viewbtn .ic { width: 24px; height: 24px; }
+
+/* "Ne yapalım?" kartı */
+.ration.pass .pt { flex: 1; min-width: 0; } .ration.pass .pt > span { display: block; line-height: 1.3; } .ration.pass .ag { color: var(--warn); } .ration.pass em { font-style: normal; font-size: 13px; color: var(--brass); font-weight: 600; white-space: nowrap; }
+.pfx { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; } .pfx:empty { display: none; }
+#sheet .sh p.txt { font-size: 16px; line-height: 1.42; margin: 4px 0 10px; }
+#app.deckmode .toast { top: calc(var(--st) + 166px); }   /* İşler düğmesinin altında */

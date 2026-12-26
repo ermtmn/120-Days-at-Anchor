@@ -401,9 +401,10 @@ function startDay(s, before, left, forced = []) {
   // dünkü sabaha göre azalanlar (kumanya ekranı için)
   s.pantryPrev = s._pm || null; s.suppliesPrev = s._sm || null;
   s._pm = { ...(s.pantry || {}), __w: s.res.w, __u: s.res.u }; s._sm = { ...(s.supplies || {}) };
-  s.weather = rollWeather(s);
-  s.sea = rollSea(s);
-  if (s.sea === 'storm') s.res.h = Math.max(1, s.res.h - (1 + Math.floor(rng(s) * 2)));   // fırtına gövdeyi yorar
+  const fc = s.fc?.day === s.day ? s.fc : null;   // dün telsizden öğrenildiyse o hava gelir
+  s.weather = fc ? fc.weather : rollWeather(s);
+  s.sea = fc ? fc.sea : rollSea(s);
+  if (s.sea === 'storm') s.res.h = Math.max(1, s.res.h - (fc ? 0 : 1 + Math.floor(rng(s) * 2)));   // fırtına gövdeyi yorar
   s.clock = DAY_START;
   const ev = [...forced];
   // Günlere bağlı olaylar (20. gün aşçı çıplak dolaştı, 40. gün herkes kilo veriyor…)
@@ -480,6 +481,7 @@ export function applyFx(s, fx, now = Date.now(), fromCard = false) {
   if (fx.risk && rng(s) < fx.risk.p) s.pendingEnd = fx.risk.end;
   if (fx.leave) for (const id of fx.leave) if (s.crew[id]?.onboard) { s.crew[id].onboard = false; s.crew[id].leftDay = s.day; SO.onLeave(s, id); s.leftNow = [...(s.leftNow || []), id]; s.events = s.events.filter(e => castOk(s, CARD_BY_ID[e])); }
   if (fx.gen) { s.gen = fx.gen; if (Array.isArray(s.events)) s.events = s.events.filter(id => !(CARD_BY_ID[id].gen && CARD_BY_ID[id].gen !== s.gen) && !(id === 'c_gen_fail' && s.gen === 'on')); }   // bekleyen olay artık doğru değilse kalkar
+  if (fx.w > 0 && s.res.w > 45 && Array.isArray(s.events)) s.events = s.events.filter(id => id !== 'g_water_ration');   // su geldiyse "su azalıyor" diyen olay kalkar
   if (fx.set) s.flags[fx.set] = (s.flags[fx.set] || 0) + 1;
   // Kararın devamı: aynı sonuç zaten sıradaysa ya da son 5 günde yaşandıysa eklenmez; yoksa her seferinde gelir
   if (fx.chain && !s.chains.some(c => c.id === fx.chain.id) && !(s.lastSeen?.[fx.chain.id] > s.day - 5)) s.chains.push({ id: fx.chain.id, day: s.day + fx.chain.in });
@@ -613,7 +615,7 @@ export function tick(s, now = Date.now()) {
 
 // ---------- Gün sonu ----------
 // ---------- Gün içi saat ----------
-// Gün 06.00'da başlar. "Zamanı ilerlet" saati rastgele 45 dk – 2,5 sa ilerletir; yolda olay çıkabilir.
+// Gün 06.00'da başlar. "Ne yapalım?" düğmesi kaptanın vaktini harcar (passTime); yolda olay çıkabilir.
 // 18.00'den sonra akşam yemeği: olaylar bitmiş, süren iş kalmamış ve herkes bugün en az bir iş yapmış olmalı.
 export const DAY_START = 6 * 60, EVENING_AT = 18 * 60, NIGHT_AT = 21 * 60;
 export const running = s => s.jobs.length > 0;
@@ -622,20 +624,68 @@ export function idleCrew(s) {
   return onboard(s).filter(id => s.crew[id].health >= 25 && !s.jobsToday.some(j => JOBS[j]?.who === id) && !s.jobs.some(j => JOBS[j.id].who === id));
 }
 export function canAdvance(s) { return s.phase === 'day' && s.events.length === 0 && (s.clock ?? DAY_START) < EVENING_AT; }
-export function advance(s) {
-  if (!canAdvance(s)) return 0;
-  const step = 45 + Math.round(rng(s) * 21) * 5;            // 45–150 dk
-  const before = s.clock ?? DAY_START;
-  s.clock = Math.min(EVENING_AT, before + step);
-  // Yolda olay: tartışma, ilginç bir an… (öğleden sonra biraz daha sık)
-  const p = 0.32 + (s.clock > 13 * 60 ? 0.08 : 0) + (stage(s) - 1) * 0.04;
-  if (rng(s) < p) {
-    const busySpk = new Set(s.events.map(id => CARD_BY_ID[id].speaker));
-    const pool = CARDS.filter(c => eligible(c, s, false) && !s.events.includes(c.id) && !busySpk.has(c.speaker) && !(s.todayCards || []).includes(c.id));
-    const c = pick(pool, s);
-    if (c) { s.events.push(c.id); s.todayCards = [...(s.todayCards || []), c.id]; }
+// Kaptanın vakti: her seçim 2–3 saat sürer. sit: mürettebatla otur, walk: gemiyi dolaş, radio: telsiz başında bekle.
+// Aynı seçim gün içinde tekrarlandıkça daha az işe yarar. Dönen k, i18n'deki metnin anahtarıdır; loc: sahnenin gideceği bölüm.
+export const PASS = ['sit', 'walk', 'radio'];
+export const passCount = (s, act) => s.passed?.day === s.day ? s.passed[act] || 0 : 0;
+const draw = (s, L) => { const l = L.filter(x => x[1] > 0); let r = rng(s) * l.reduce((a, x) => a + x[1], 0); for (const x of l) if ((r -= x[1]) <= 0) return x; return l[l.length - 1]; };
+// Yarının havası telsizden öğrenilince değişmez
+export function forecast(s) {
+  if (s.fc?.day !== s.day + 1) { const c = { ...s, day: s.day + 1 }; c.weather = rollWeather(c); c.sea = rollSea(c); s.seed = c.seed; s.fc = { day: c.day, weather: c.weather, sea: c.sea }; }
+  return s.fc;
+}
+const worstPair = (s, L) => { let w = null; for (const a of L) for (const b of L) if (a < b) { const v = SO.rel(s, a, b); if (v <= -15 && (!w || v < w.v)) w = { a, b, v }; } return w; };
+export function passHint(s, act) {
+  if (act === 'sit') { const L = onboard(s).filter(id => !busy(s, id)); if (!L.length) return { k: 'tea' }; const w = worstPair(s, L); if (w) return { k: 'pair', who: [w.a, w.b] }; const id = L.sort((a, b) => s.crew[a].morale - s.crew[b].morale)[0]; return { k: s.crew[id].morale < 60 ? 'low' : 'sit', who: [id] }; }
+  if (act === 'walk') return { k: 'walk', n: Math.round(s.res.h) };
+  return s.fc?.day === s.day + 1 ? { k: 'wx', wx: s.fc.sea === 'storm' ? 'storm' : s.fc.weather } : { k: 'radio' };
+}
+const PASS_WALK = [   // [metin, ağırlık, bölüm, etki]
+  ['cans', 1.5, 'hold', { f: 1.5, fKind: 'cans' }], ['diesel', 1.2, 'engine', { u: 1 }], ['soap', 1.2, 'hold', { sup: { soap: 4, tp: 6 } }], ['cloth', 1.2, 'hold', { sup: { detergent: 1, sponge: 2 } }],
+  ['valve', 1.8, 'engine', { h: 2 }], ['rust', 1.8, 'deck', { h: 1.5 }], ['crack', 1.6, 'hold', { h: -2 }], ['rats', 1.4, 'hold', { f: -1.5 }], ['drip', 1.2, 'engine', { u: -1 }], ['nothing', 1.8, 'deck', { m: 1 }]];
+export function passTime(s, act) {
+  if (!canAdvance(s) || !PASS.includes(act)) return null;
+  const n = passCount(s, act), k = [1, 0.5, 0.25][Math.min(2, n)], before = s.clock ?? DAY_START;
+  s.clock = Math.min(EVENING_AT, before + 120 + Math.round(rng(s) * 12) * 5); if (EVENING_AT - s.clock < 45) s.clock = EVENING_AT;
+  s.passed = { ...(s.passed?.day === s.day ? s.passed : { day: s.day }), [act]: n + 1 };
+  let key, loc, fx = {}, who = [];
+  if (act === 'sit') {
+    const free = onboard(s).filter(id => !busy(s, id)); loc = 'mess';
+    if (!free.length) {   // herkes çalışıyor: çay işin başına gider
+      const j = s.jobs.slice().sort((a, b) => s.crew[JOBS[a.id].who].morale - s.crew[JOBS[b.id].who].morale)[Math.min(n, s.jobs.length - 1)], id = JOBS[j.id].who;
+      key = 'tea'; loc = 'job'; who = [id]; fx = { t: { [id]: 3 * k }, mo: { [id]: 5 * k }, job: null };
+    } else {
+      const w = worstPair(s, free), rest = free.filter(id => !w || (id !== w.a && id !== w.b)).sort((a, b) => s.crew[a].morale + s.crew[a].trust - s.crew[b].morale - s.crew[b].trust);
+      who = [...(w ? [w.a, w.b] : []), ...rest].slice(0, 3);
+      key = who.length < 2 ? 'one' : draw(s, [['laugh', 4], ['quiet', 2.5], ['ask', avgTrust(s) < 50 ? 3 : 0], ['peace', w ? 6 : 0], ['quarrel', w ? 3 : 0]])[0];
+      const all = v => Object.fromEntries(who.map(id => [id, v * k]));
+      fx = { laugh: { t: all(1), mo: all(3) }, one: { t: all(3), mo: all(4) }, quiet: { t: all(2), mo: all(2) }, ask: { t: all(3), mo: all(-1) }, peace: { t: all(1), mo: all(2), r: w && { [w.a + '|' + w.b]: 8 * k } }, quarrel: { mo: all(-3), r: w && { [w.a + '|' + w.b]: -5 } } }[key];
+    }
+    s.pantry.tea = Math.max(0, s.pantry.tea - 0.01 * (who.length + 1));
+  } else if (act === 'walk') {
+    const seen = s.passed.w || []; let o = draw(s, PASS_WALK.map(x => [x[0], x[0] === 'nothing' ? x[1] + n * 5 : seen.includes(x[0]) || (x[0] === 'valve' || x[0] === 'rust') && s.res.h > 96 ? 0 : x[0] === 'crack' && s.res.h < 60 ? x[1] * 1.6 : x[1], x[2], x[3]]));
+    [key, , loc, fx] = o; s.passed.w = [...seen, key];
+  } else {
+    loc = 'bridge'; const known = s.fc?.day === s.day + 1, L = onboard(s), id = L[Math.floor(rng(s) * L.length)];
+    key = draw(s, [['wx', known ? 0 : 6], ['ship', s.day - (s.passShip ?? -9) >= 6 && !STORM(s.day) ? 1.2 : 0], ['family', n ? 1 : 2], ['others', n ? 0.7 : 1.6], ['agent', s.day < 150 ? 1.2 : 0], ['static', 1.5 + n * 3]])[0];
+    if (key === 'wx') { const f = forecast(s); key = f.sea === 'storm' ? 'wxStorm' : f.weather === 'rain' ? 'wxRain' : f.weather === 'cloudy' ? 'wxCloudy' : 'wxClear'; }   // haber hazırlık demek: fırtınada gövde az yorulur, yağmurda kovalar hazırdır
+    if (key === 'ship') s.passShip = s.day;
+    if (key === 'family') who = [id];
+    fx = { ship: { f: 3, fKind: 'cans', w: 3 }, family: { mo: { [id]: 7 } }, others: { m: 2 }, agent: { m: -1.5 } }[key] || {};
   }
-  return s.clock - before;
+  delete fx.job;
+  const sum = f => who.length ? who.reduce((a, id) => a + s.crew[id][f], 0) / who.length : onboard(s).reduce((a, id) => a + s.crew[id][f], 0) / onboard(s).length;
+  const t0 = sum('trust'), m0 = sum('morale'); applyFx(s, fx);
+  const show = { f: fx.f, fKind: fx.fKind, w: fx.w, u: fx.u, h: fx.h, sup: fx.sup, t: sum('trust') - t0, mo: sum('morale') - m0, r: fx.r ? Math.sign(Object.values(fx.r)[0]) : 0 };
+  // Yolda olay: tartışma, ilginç bir an… (öğleden sonra biraz daha sık). Yapılan işe uyan kart önce gelir
+  let ev = null; const p = 0.55 + (s.clock > 13 * 60 ? 0.1 : 0) + (stage(s) - 1) * 0.05;
+  if (rng(s) < p) {
+    const pool = CARDS.filter(c => eligible(c, s, false) && !(s.todayCards || []).includes(c.id));
+    const near = pool.filter(c => act === 'radio' ? ['radio', 'agent'].includes(c.speaker) : act === 'sit' ? CREW.includes(c.speaker) : ['deck', 'hamdi', 'riza', 'levan', 'tarik'].includes(c.speaker));
+    const c = pick(near.length && rng(s) < 0.75 ? near : pool, s);
+    if (c) { s.events.push(c.id); s.todayCards = [...(s.todayCards || []), c.id]; ev = c.id; }
+  }
+  return { act, key, loc, who, show, n, mins: s.clock - before, ev };
 }
 // Akşama geçiş koşulları; engel varsa nedenini döndürür
 export function endBlock(s) {

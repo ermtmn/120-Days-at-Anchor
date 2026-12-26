@@ -13,7 +13,7 @@ import { createScene } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.46.1';
+const VERSION = '0.47.0';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -158,6 +158,7 @@ const COACH = [
   { id: 'event', day: 1, auto: true, when: () => tab === 'deck' && S.phase === 'day' && S.report.seen && !sheet && S.events.length > 0, at: () => $('#marks .mk.ev') ? '#marks .mk.ev' : '#endday' },
   { id: 'card', day: 1, auto: true, when: () => tab === 'deck' && sheet?.type === 'event' && S.phase === 'day', at: () => '#sheet .acts', pos: 'above' },
   { id: 'job', day: 1, auto: false, when: () => tab === 'deck' && !sheet && S.phase === 'day' && S.report.seen && !S.events.length, at: () => '#jobpill', pos: 'below' },
+  { id: 'pass', day: 1, auto: true, when: () => tab === 'deck' && !sheet && S.phase === 'day' && S.report.seen && E.canAdvance(S) && prefs.tut?.includes('job'), at: () => '#endday', pos: 'above' },
   { id: 'endday', day: 1, auto: true, when: () => tab === 'deck' && !sheet && E.canEndDay(S), at: () => '#endday', pos: 'above' },
   { id: 'evening', day: 1, auto: true, when: () => tab === 'deck' && S.phase === 'evening', at: () => '#sheet', pos: 'above' },
   { id: 'crew', day: 2, auto: true, when: () => tab === 'deck' && S.day >= 2 && S.phase === 'day' && S.report.seen && !sheet, at: () => '[data-tab="crew"]', pos: 'above' },
@@ -258,10 +259,7 @@ function build() {
       haptic(); const id = S.events[0]; goLoc(eventLoc(CARD_BY_ID[id])); sheet = { type: 'event', id }; renderSheet(); { const w = CARD_BY_ID[id].speaker; if (E.CREW.includes(w)) setTimeout(() => scene?.focusCast(w), 60); } return;
     }
     if (st.act === 'advance') {
-      haptic(); const n0 = S.events.length, d = E.advance(S); E.save(S);
-      toast(t.advanced(Math.floor(d / 60), d % 60, hhmm(S.clock)));
-      if (S.events.length > n0) { haptic('medium'); Audio.sfx('card'); }
-      render(); return;
+      haptic(); sheet = { type: 'pass' }; renderSheet(); return;
     }
     if (st.act === 'jobs') { haptic(); toast(t.waitJobs); sheet = { type: 'jobs' }; renderSheet(); return; }
     if (st.act === 'crew') { haptic(); sheet = { type: 'jobs' }; renderSheet(); return; }
@@ -484,6 +482,8 @@ function renderSheet() {
   else if (sheet?.type === 'who') html = whoSheet(sheet.id);
   else if (sheet?.type === 'job') html = jobSheet(sheet.id);
   else if (sheet?.type === 'pay') html = paywallSheet();
+  else if (sheet?.type === 'pass' && E.canAdvance(S)) html = passSheet();
+  else if (sheet?.type === 'passed') html = passedSheet(sheet.r);
   else sheet = null;
   box.innerHTML = html;
   box.className = html ? 'on' : '';
@@ -588,6 +588,35 @@ function jobSheet(id) {
     <div class="chips"><span class="chip">${icon('crew')}${who}</span><span class="chip">${icon('sun')}${fmtDur(E.jobDur(S, id))}</span></div>${foot}</div>`;
 }
 
+// "Ne yapalım?": kaptan vaktini neye harcar (engine.js passTime)
+const PASS_ICON = { sit: 'bowl', walk: 'walk', radio: 'chat' };
+function passSheet() {
+  const t = T(), P = t.pass, hint = a => { const h = E.passHint(S, a), nm = (h.who || []).map(id => t.crew[id][0]); return h.k === 'walk' ? P.hint.walk(h.n) : h.k === 'wx' ? P.hint.wx(h.wx) : P.hint[h.k](...nm); };
+  return `<div class="sh"><div class="shh">${icon('clock')}<b>${P.title}</b><small>${hhmm(S.clock ?? E.DAY_START)}</small><button class="x" data-act="close" aria-label="${t.close}">×</button></div>
+    <div class="ration pass">${E.PASS.map(a => `<button data-pass="${a}"><span class="ico">${icon(PASS_ICON[a])}</span><span class="pt"><b>${P[a]}</b><span>${hint(a)}</span>${E.passCount(S, a) ? `<span class="ag">${P.again}</span>` : ''}</span><em>${P.dur}</em></button>`).join('')}</div></div>`;
+}
+function passFx(f) {
+  const out = [], chip = (v, h) => out.push(`<span class="fx ${v < 0 ? 'neg' : 'pos'}">${h}</span>`), sg = v => v < 0 ? '−' : '+';
+  for (const k of ['f', 'u', 'w']) if (f[k]) chip(f[k], rewardText({ [k]: Math.abs(f[k]), fKind: f.fKind || 'rice' }).replace('</svg>', '</svg>' + sg(f[k])));
+  if (f.sup) for (const [id, q] of Object.entries(f.sup)) chip(1, rewardText({ sup: { [id]: q } }).replace('</svg>', '</svg>+'));
+  if (f.h) chip(f.h, `${icon('h')}${sg(f.h)}${Math.abs(f.h)}`);
+  for (const [k, ic] of [['t', 'trust'], ['mo', 'm']]) if (Math.abs(f[k]) >= 0.05) chip(f[k], `${icon(ic)}${sg(f[k])}${Math.round(Math.abs(f[k]) * 10) / 10}`);
+  return out.join('');
+}
+function passedSheet(r) {
+  const t = T(), P = t.pass, nm = r.who.map(id => t.crew[id][0]), ev = r.ev && S.events.includes(r.ev);
+  return `<div class="sh"><div class="shh">${icon(PASS_ICON[r.act])}<b>${P[r.act]}</b><small>${P.took(Math.floor(r.mins / 60), r.mins % 60, hhmm(S.clock))}</small></div>
+    <p class="txt">${P.out[r.key](P.and(nm), ...nm)}</p><div class="fxs pfx">${passFx(r.show)}</div>
+    <button class="cta" data-act="${ev ? 'passev' : 'close'}">${ev ? P.look : P.cont}</button></div>`;
+}
+function doPass(act) {
+  const r = E.passTime(S, act); if (!r) return; E.save(S); haptic('medium'); Audio.sfx('decide');
+  const j = r.loc === 'job' && S.jobs.find(x => JOBS[x.id].who === r.who[0]), loc = j ? JOB_LOC[j.id][0] : r.loc === 'job' ? 'deck' : r.loc;
+  if (r.loc === 'mess') scene.gather(r.who);
+  goLoc(loc, true); sheet = { type: 'passed', r }; render();
+  setTimeout(() => { if (sheet?.type !== 'passed') return; if (j) scene.focusJob(j.id); else if (r.loc === 'mess') scene.focusCast(r.who); }, 60);
+}
+
 function eveningSheet() {
   const t = T(), ic = { equal: 'bowl', half: 'f', workers: 'crew' };
   return `<div class="sh"><div class="shh">${icon('moon')}<b>${t.eveningTitle}</b></div><p class="muted">${t.eveningText}</p>
@@ -605,6 +634,7 @@ function bindSheet() {
     if (a === 'testunlock') { M.testUnlock(); toast(T().bought); sheet = null; render(); return; }
     if (a === 'close') sheet = null;
     if (a === 'joblist') sheet = { type: 'jobs' };
+    if (a === 'passev') { sheet = null; render(); $('#endday').onclick(); return; }
     if (a === 'seejob') { goLoc(JOB_LOC[sheet.id][0]); scene.focusJob(sheet.id); sheet.seen = 1; }
     if (a === 'start') { const j = E.startJob(S, sheet.id, now()); if (j) { scheduleJobNotif(j); sheet = null; haptic('medium'); } }
     if (a === 'rush') {
@@ -615,6 +645,7 @@ function bindSheet() {
     if (a === 'boost') { const id = sheet.id; watchAd(() => { E.boost(S, id, now()); const j = S.jobs.find(x => x.id === id); if (j) scheduleJobNotif(j); E.save(S); render(); }); return; }
     render();
   });
+  box.querySelectorAll('[data-pass]').forEach(b => b.onclick = () => doPass(b.dataset.pass));
   box.querySelectorAll('[data-who]').forEach(b => b.onclick = () => { haptic(); sheet = { type: 'who', id: b.dataset.who }; renderSheet(); });
   box.querySelectorAll('[data-openjob]').forEach(b => b.onclick = () => { haptic(); sheet = { type: 'job', id: b.dataset.openjob }; renderSheet(); });
   box.querySelectorAll('[data-startjob]').forEach(b => b.onclick = () => { const j = E.startJob(S, b.dataset.startjob, now()); if (j) { scheduleJobNotif(j); haptic('medium'); sheet = idleCrew().length ? { type: 'jobs' } : null; } render(); });

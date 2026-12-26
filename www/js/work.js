@@ -15,9 +15,9 @@ const hold = (P, s, a, b, k, f) => P.onRod(s, lerp(a, b, k), b.clone().sub(a).no
 const FR = () => V(0.45, -0.25, 0.8), FL = () => V(-0.45, -0.25, 0.8);
 
 const BUILD = {
-  // Olta tamiri: sandıkta oturur, kamış dizinin üstünde; sol el sapı tutar, sağ el makaradan gelen ipliği halkanın üstüne sarar
+  // Olta tamiri: sandıkta oturur, kamış dizinin üstünde; sol el sapı tutar, sağ el ip makarasını kamışın üstünde tutup ipi halkanın ayağına sarar
   net() {
-    const g = new THREE.Group(), y = 0.585, z = 0.265, wood = WOOD(), dark = BLACK();
+    const g = new THREE.Group(), y = 0.585, z = 0.31, wood = WOOD(), dark = BLACK();
     g.add(box(0.36, 0.33, 0.3, wood, 0, 0.165, -0.05)); for (const h of [0.06, 0.165, 0.27]) g.add(box(0.37, 0.012, 0.31, M(0x7d5a34), 0, h, -0.05));
     const rod = new THREE.Group(); rod.name = 'olta'; rod.position.set(0, y, z); g.add(rod);
     const blank = stick(0.0085, dark, 0.004).set(V(0.42, 0, 0), V(-1.05, 0.05, 0)), cork = stick(0.012, M(0x9a6a3a, { roughness: 0.9 })).set(V(0.42, 0, 0), V(0.05, 0.012, 0)); rod.add(blank, cork);
@@ -27,7 +27,8 @@ const BUILD = {
     const wrap = cyl(0.0125, 0.03, M(0xc23a2a), -0.13, 0.0185, 0); wrap.rotation.z = Math.PI / 2; rod.add(wrap);
     const bx = new THREE.Group(); bx.position.set(0.42, 0, 0.12); bx.add(box(0.26, 0.11, 0.16, M(0x2f6b4a), 0, 0.055, 0), box(0.26, 0.012, 0.16, M(0x3d8059), 0, 0.17, -0.085), box(0.02, 0.012, 0.05, STEEL(), 0, 0.115, 0.07)); bx.children[1].rotation.x = -1.2; g.add(bx);
     let a = 0; const at = V();
-    return { g, tool: ['olta', 'iplik'], lean: 0.2, look: V(-0.1, y, z), step(dt, t) { a = t * 2.4; at.set(-0.13, y + 0.02 + Math.cos(a) * 0.04, z + Math.sin(a) * 0.034); spool.position.copy(at).x += Math.sin(t * 0.7) * 0.012; spool.rotation.z = Math.PI / 2; thread.set(spool.position.clone(), V(-0.13, y + 0.019, z)); },
+    return { g, tool: ['olta', 'iplik'], lean: 0.2, look: V(-0.1, y, z), step(dt, t) { a = Math.sin(t * 2.4) * 0.62 - 0.22; at.set(-0.13, y + 0.02 + Math.cos(a) * 0.1, z + Math.sin(a) * 0.1); spool.position.copy(at).x += Math.sin(t * 0.7) * 0.012;   // el kamışın üstünde gidip gelir, ipi gererek sarar: kamışın içinden geçmez
+      spool.rotation.z = Math.PI / 2; thread.set(spool.position.clone(), V(-0.13, y + 0.019, z)); },
       arms(P) { P.onRod('l', V(0.16, y + 0.008, z), V(-1, 0.03, 0).normalize(), V(0, -0.3, 0.9)); P.onRod('r', spool.position, V(1, 0, 0), V(0, -0.3, 0.9)); } };
   },
   // Pas sök, boya: uzun saplı rulo küpeşte sacında aşağı yukarı gider; öbür elde boya kovası
@@ -37,7 +38,7 @@ const BUILD = {
     for (const s of [-1, 1]) can.add(stick(0.0022, STEEL()).set(V(0, 0, s * 0.03), V(0, -0.08, s * 0.06))); const bail = cyl(0.0105, 0.075, WOOD()); bail.rotation.x = Math.PI / 2; can.add(bail);
     const drip = box(0.3, 0.006, 0.18, M(0xb9b19c), 0.02, 0.006, 0.3); g.add(drip);
     let a = V(), b = V();
-    return { g, tool: ['rulo', 'boya kovası'], lean: 0.16, look: V(-0.06, 0.5, 0.42), step(dt, t) { const h = Math.sin(t * 1.9), x = -0.07 + Math.sin(t * 0.33) * 0.05; roll.position.set(x, 0.47 + h * 0.09, 0.375); roll.rotation.x = h * 3; b.copy(roll.position).add(V(0, 0.03, -0.035)); a.set(-0.12, 0.79 + h * 0.055, 0.12); pole.set(a, b); frame.set(b, roll.position); can.position.set(0.185, 0.64, 0.1); can.rotation.x = Math.sin(t * 1.9) * 0.05; },
+    return { g, tool: ['rulo', 'boya kovası'], lean: 0.16, look: V(-0.06, 0.5, 0.42), step(dt, t) { const h = Math.sin(t * 1.9), x = -0.07 + Math.sin(t * 0.33) * 0.05; roll.position.set(x, 0.47 + h * 0.09, 0.375); roll.rotation.x = h * 3; b.copy(roll.position).add(V(0, 0.03, -0.035)); a.set(-0.06, 0.79 + h * 0.055, 0.22); pole.set(a, b); frame.set(b, roll.position); can.position.set(0.185, 0.64, 0.1); can.rotation.x = Math.sin(t * 1.9) * 0.05; },
       arms(P) { hold(P, 'r', a, b, 0.2, FR()); P.onRod('l', can.position, V(0, 0, 1), V(-0.2, -1, 0)); } };
   },
   // Harita: pergelle mevki ölçer, öbür eliyle paralel cetveli tutar
@@ -62,7 +63,7 @@ const BUILD = {
     mop.add(cyl(0.03, 0.05, M(0x9aa2a8, { metalness: 0.5 }), 0, 0.075, 0)); for (let i = 0; i < 16; i++) { const q = i / 16 * Math.PI * 2, s = stick(0.009, M(i % 2 ? 0xe6e2d6 : 0xd2cdbf, { roughness: 1 }), 0.007).set(V(Math.cos(q) * 0.016, 0.06, Math.sin(q) * 0.016), V(Math.cos(q) * (0.075 + (i % 3) * 0.012), 0.012, Math.sin(q) * (0.075 + (i % 3) * 0.012))); mop.add(s); }
     const bk = new THREE.Group(); bk.position.set(-0.42, 0, 0.28); bk.add(cyl(0.09, 0.17, M(0xc9cfd2, { metalness: 0.7, roughness: 0.35 }), 0, 0.085, 0, 0.068), cyl(0.084, 0.004, M(0x4d7f92, { roughness: 0.05 }), 0, 0.15, 0)); const hn = mesh(new THREE.TorusGeometry(0.085, 0.004, 6, 20, Math.PI), STEEL(), 0, 0.165, 0); hn.rotation.set(-1.2, 0, 0); bk.add(hn); g.add(bk);
     let a = V(), b = V();
-    return { g, tool: ['paspas'], lean: 0.2, look: V(0, 0.05, 0.62), step(dt, t) { const h = Math.sin(t * 2.1); b.set(h * 0.1, 0.09, 0.47 + Math.abs(h) * 0.03); a.set(-0.02 + h * 0.02, 0.88, 0.17); pole.set(b, a); mop.position.set(b.x, 0, b.z); mop.rotation.y = h * 0.9; }, arms(P) { hold(P, 'l', b, a, 0.9, V(-0.5, 0.1, 0.8)); hold(P, 'r', b, a, 0.62, V(0.5, 0.1, 0.8)); } };
+    return { g, tool: ['paspas'], lean: 0.2, look: V(0, 0.05, 0.62), step(dt, t) { const h = Math.sin(t * 2.1); b.set(h * 0.1, 0.09, 0.47 + Math.abs(h) * 0.03); a.set(-0.06 + h * 0.02, 0.91, 0.22); pole.set(b, a); mop.position.set(b.x, 0, b.z); mop.rotation.y = h * 0.9; }, arms(P) { hold(P, 'l', b, a, 0.95, V(-0.5, 0.1, 0.8)); hold(P, 'r', b, a, 0.75, V(0.5, 0.1, 0.8)); } };
   },
   // Bulaşık: bir elde tabak, öbüründe sünger
   dishes() {
@@ -79,8 +80,8 @@ const BUILD = {
     const g = new THREE.Group(), pole = stick(0.0105, WOOD()), head = new THREE.Group(), dust = box(0.26, 0.012, 0.05, M(0x6b4a30, { roughness: 1 })); pole.name = 'süpürge'; g.add(pole, head, dust);
     head.add(box(0.26, 0.035, 0.05, M(0x7a4c26), 0, 0.075, 0), box(0.25, 0.06, 0.04, M(0x3a2c1e, { roughness: 1 }), 0, 0.03, 0)); const bk = new THREE.Group(); bk.position.set(0.42, 0, 0.1); bk.add(cyl(0.085, 0.16, M(0x3f7fb5), 0, 0.08, 0, 0.065), cyl(0.08, 0.004, M(0x7f98a0, { roughness: 0.1 }), 0, 0.14, 0)); g.add(bk);
     let a = V(), b = V();
-    return { g, tool: ['süpürge'], lean: 0.2, look: V(0, 0.05, 0.6), step(dt, t) { const h = Math.sin(t * 1.7), l = Math.max(0, Math.cos(t * 1.7)) * 0.02; b.set(-0.02 + h * 0.05, 0.085 + l, 0.46 + h * 0.1); a.set(0.03 - h * 0.015, 0.89, 0.16 + h * 0.03); pole.set(b, a); head.position.set(b.x, l, b.z); dust.position.set(0, 0.007, 0.62); },
-      arms(P) { hold(P, 'l', b, a, 0.9, V(-0.5, 0.1, 0.8)); hold(P, 'r', b, a, 0.62, V(0.5, 0.1, 0.8)); } };
+    return { g, tool: ['süpürge'], lean: 0.2, look: V(0, 0.05, 0.6), step(dt, t) { const h = Math.sin(t * 1.7), l = Math.max(0, Math.cos(t * 1.7)) * 0.02; b.set(-0.02 + h * 0.05, 0.085 + l, 0.46 + h * 0.1); a.set(-0.03 - h * 0.015, 0.92, 0.2 + h * 0.03); pole.set(b, a); head.position.set(b.x, l, b.z); dust.position.set(0, 0.007, 0.62); },
+      arms(P) { hold(P, 'l', b, a, 0.95, V(-0.5, 0.1, 0.8)); hold(P, 'r', b, a, 0.75, V(0.5, 0.1, 0.8)); } };
   },
   // Yağmur suyu: brandanın ipini iki elle çekip gerer
   rain() {
@@ -115,7 +116,7 @@ const BUILD = {
     const g = new THREE.Group(), mic = new THREE.Group(), cord = [], N = 14, cm = BLACK(); mic.name = 'telsiz mikrofonu'; mic.add(box(0.036, 0.062, 0.022, cm), cyl(0.0125, 0.003, M(0x777d82, { metalness: 0.5 }), 0, 0.012, -0.012), box(0.006, 0.03, 0.012, M(0xb3261e), 0.02, 0.008, 0)); mic.children[1].rotation.x = Math.PI / 2; g.add(mic);
     for (let i = 0; i < N; i++) { const c = stick(0.0032, cm); cord.push(c); g.add(c); } let up = 0;
     return { g, tool: ['telsiz mikrofonu'], lean: 0.05, look: V(0.02, 1.1, 0.5), step(dt, t) { const q = Math.sin(t * 0.55) * 1.6; up += ((q > -0.4 ? 1 : 0) - up) * Math.min(1, dt * 2.5); },
-      arms(P) { const m = P.mouth(), k = up * up * (3 - 2 * up), p = lerp(V(-0.1, 0.86, 0.13), m.add(V(-0.012, -0.018, 0.04)), k); mic.position.copy(p); mic.rotation.set(-0.15 + (1 - k) * 0.4, 0, 0); const ax = V(0, 1, 0).applyQuaternion(mic.quaternion), q = P.handQ('r', V(0.75, 0.05, 0.55), ax); P.arm('r', p.clone().sub(P.inHand('r', [CUP_AT[0], 0.004, CUP_AT[2]], q)), q, 1, V(-0.5, -0.8, -0.2));
+      arms(P) { const m = P.mouth(), k = up * up * (3 - 2 * up), p = lerp(V(-0.1, 0.86, 0.13), m.add(V(-0.012, -0.018, 0.04)), k); mic.position.copy(p); mic.rotation.set(-0.15 + (1 - k) * 0.4, 0, 0); const ax = V(0, 1, 0).applyQuaternion(mic.quaternion); P.grip('r', p, ax, V(0.75, 0.05, 0.55), [CUP_AT[0], 0.004, CUP_AT[2]], V(-0.5, -0.8, -0.2), false);
         const a = p.clone().addScaledVector(ax, -0.03), b = V(0.06, 1.05, 0.3), pt = i => { const u = i / N, o = lerp(a, b, u); o.y -= Math.sin(Math.PI * u) * 0.16; return o; }; for (let i = 0; i < N; i++) cord[i].set(pt(i), pt(i + 1));
         P.onRod('l', V(0.15, 0.975, 0.2), V(-1, 0, 0), V(0, -0.2, 0.95)); } };
   },
@@ -159,6 +160,6 @@ const BUILD = {
 export const WORK_JOBS = Object.keys(BUILD);
 export function workAct(job) {
   const b = BUILD[job]?.(); if (!b) return null; b.g.name = 'iş:' + job;
-  const act = { job, work: true, tool: b.g, tools: b.tool, lean: b.lean, gazeK: 1, miss: 0, held: false, look: b.look, step(dt, t) { b.step(dt, t); act.lean = b.lean + Math.sin(t * 1.4) * 0.006; }, arms(P) { b.arms(P); }, home() {} };
+  const act = { job, work: true, tool: b.g, tools: b.tool, lean: b.lean, gazeK: 1, miss: 0, held: false, look: b.look, step(dt, t) { b.step(dt, t); act.lean = b.lean + Math.sin(t * 1.4) * 0.006; }, arms(P) { if (!act.on) { act.on = true; P.fresh(); } b.arms(P); }, home() {} };
   act.step(0, 0); return act;
 }

@@ -31,7 +31,7 @@ export function sitAct(side, tea, { smoke = false, seed = Math.random(), thick =
       const rest = flat(side, sg * 0.2, 0.275, 0.2 + seed * 0.12), hold = grip(side, home.clone().add(V(0, CUP_H, 0)), V(-sg * 0.42, 0, 0.9), up);
       const pre = { q: hold.q, w: hold.w.clone().add(V(sg * 0.05, 0.026, -0.012)), k: 0.1 };
       const tilt = ph === 'sip' ? 0.16 + 0.62 * Math.sin(Math.PI * S(T / D)) : 0.16, ax = V(0, Math.cos(tilt), -Math.sin(tilt)), rf = V(0, -Math.sin(tilt), -Math.cos(tilt));
-      const lip = m.clone().addScaledVector(ax, -RIM).addScaledVector(rf, -RAD), f = V(-sg * 0.9, 0, 0.35); f.addScaledVector(ax, -f.dot(ax)).normalize();
+      const lip = m.clone().addScaledVector(ax, -RIM).addScaledVector(rf, -RAD), f = V(-sg * 0.985, 0, 0.174); f.addScaledVector(ax, -f.dot(ax)).normalize();
       const sip = grip(side, lip, f, ax);
       let H = rest;
       if (ph === 'reach') H = mix(rest, pre, k); else if (ph === 'grab') H = mix(pre, hold, k); else if (ph === 'lift') H = mix(hold, sip, k); else if (ph === 'sip') H = sip;
@@ -39,7 +39,8 @@ export function sitAct(side, tea, { smoke = false, seed = Math.random(), thick =
       if (ph === 'lift' || ph === 'lower') { const u = ph === 'lift' ? k : 1 - k; H.w.y += Math.sin(Math.PI * u) * 0.012; H.k = 1; }
       if (ph === 'reach' || ph === 'back') H.w.y += Math.sin(Math.PI * k) * 0.018;
       const L = act.lift();
-      act.miss = P.arm(side, H.w, H.q, H.k, V(sg * (0.75 - 0.35 * L), -0.38 - 0.52 * L, -0.35 + 0.2 * L));
+      // içerken dirsek yana kalkar: bilek kırılmadan bardak dudağa gelir (tools/gozcu/bilek.py)
+      act.miss = P.arm(side, H.w, H.q, H.k, V(sg * (0.75 + 0.25 * L), -0.38 - 0.04 * L, -0.35 + 0.35 * L));
       act.held = ph === 'lift' || ph === 'sip' || ph === 'lower';
       if (act.held) { const h = P.holdAt(side, CUP_AT); tea.cup.quaternion.setFromUnitVectors(up, h.up); tea.cup.position.copy(h.p).addScaledVector(h.up, -CUP_H).sub(tea.home); tea.cup.quaternion.premultiply(tea.inv); tea.cup.position.applyQuaternion(tea.inv); }
       else { tea.cup.position.set(0, 0, 0); tea.cup.quaternion.identity(); }

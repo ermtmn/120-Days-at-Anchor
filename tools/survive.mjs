@@ -18,7 +18,7 @@ function run(name, { fish = true, rain = true, maker = true, gen = 'smart', rati
     if (s.phase === 'day') {
       if (s.events.length) { const k = freeze(s); E.resolveEvent(s, s.events[0], 'left', now); restore(s, k); continue; }
       for (const id of JOB_IDS) if (E.jobState(s, id) === 'ready' && allow(id)) E.startJob(s, id, now);
-      if (E.canAdvance(s)) { E.advance(s); now += 25 * 60e3; E.tick(s, now); continue; }
+      if (E.canAdvance(s)) { E.passTime(s, E.PASS[Math.floor(Math.random() * 3)]); now += 25 * 60e3; E.tick(s, now); continue; }
       now += 10 * 60e3; E.tick(s, now);
       if (E.endBlock(s) === 'crew') for (const w of E.idleCrew(s)) s.jobsToday.push(Object.keys(JOBS).find(j => JOBS[j].who === w));
       E.endDay(s);

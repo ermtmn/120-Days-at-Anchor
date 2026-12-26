@@ -52,7 +52,7 @@ function play(seed, good) {
         const order = E.onboard(s).sort((a, b) => s.crew[a].trust + s.crew[a].morale - s.crew[b].trust - s.crew[b].morale);
         for (const id of order.slice(0, 3)) E.talk(s, id, s.crew[id].trust >= 40 ? 'family' : 'ask');
       }
-      if (E.canAdvance(s)) { E.advance(s); now += 25 * 60 * 1000; E.tick(s, now); continue; }
+      if (E.canAdvance(s)) { E.passTime(s, good ? E.PASS.slice().sort((a, b) => E.passCount(s, a) - E.passCount(s, b))[0] : E.PASS[Math.floor(Math.random() * 3)]); now += 25 * 60 * 1000; E.tick(s, now); continue; }
       now += 10 * 60 * 1000; E.tick(s, now);
       for (const q of [...s.quests.daily, ...s.quests.weekly]) E.claimQuest(s, q.id); for (const d of E.GIFT_DAYS) E.claimGift(s, d);
       if (E.endBlock(s) === 'crew') { const idle = E.idleCrew(s); let started = false; for (const id of JOB_IDS) if (E.jobState(s, id) === 'ready') { E.startJob(s, id, now); started = true; } if (!started) for (const w of idle) s.jobsToday.push(Object.keys(JOBS).find(j => JOBS[j].who === w)); }
