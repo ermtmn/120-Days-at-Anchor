@@ -535,7 +535,7 @@ function bridge() {
     exit: { floor: 2, at: exitAt }, scene, cam: Object.assign(rig(V(0, 0.8, 0), 6.4, 0.62, 0.28, 6.2), { yaw: 0.22 }), eye0: V(0.8, 1.12, 1.25),   // dümenin yanında: camlar, dümen ve cihazlar birlikte görünür
     walk: [V(-2.2, 0, 0.2), V(0.9, 0, 0.6), V(2.0, 0, 0.1), V(-1.7, 0, 0.0), V(0.4, 0, 1.0)], fitH: H, fitD: D,
     spots: { radio: V(-W / 2 + 0.5, 1.7, -0.62), wheel: V(1.5, 1.7, -0.72), chart: V(-2.35, 1.6, 0.6) },
-    work: { chart: V(-2.35, 0, 0.53), radio: V(-W / 2 + 0.58, 0, -0.62), watch: V(1.5, 0, -0.72) }, workFace: { chart: 0, radio: -Math.PI / 2, watch: Math.PI }, workEye: { watch: V(2.35, 0, 0.6), chart: V(-1.2, 0, 0.15) },
+    work: { chart: V(-2.35, 0, 0.53), radio: V(-W / 2 + 0.58, 0, -0.62), watch: V(1.5, 0, -0.72), lamp: V(1.5, 0, -0.62), log: V(-2.35, 0, 0.53), meds: V(-2.35, 0, 0.53) }, workFace: { lamp: Math.PI, log: 0, meds: 0, chart: 0, radio: -Math.PI / 2, watch: Math.PI }, workEye: { lamp: V(2.35, 0, 0.6), log: V(-1.2, 0, 0.15), meds: V(-1.2, 0, 0.15), watch: V(2.35, 0, 0.6), chart: V(-1.2, 0, 0.15) },
     idle: { deniz: V(0, 0.04, 0.42), riza: V(1.0, 0, 0.6), hamdi: V(1.8, 0, 0.5), levan: V(-1.7, 0, 0.1), yasar: V(0.4, 0, 1.0), nehir: V(-1.6, 0, 0.0), tarik: V(1.4, 0, 1.0) },
     face: { deniz: Math.PI },
     update(t, s, k) {
@@ -672,7 +672,7 @@ function mess() {
       return pts;
     },
     spots: { stove: V(-1.9, 1.6, -0.72), table: V(1.3, 1.0, 0.24), counter: V(-1.08, 1.6, -0.75), sink: V(-0.64, 1.6, -0.75) },
-    work: { cook: V(-1.9, 0, -0.7), bread: V(-1.08, 0, -0.75), dishes: V(-0.64, 0, -0.74) }, workFace: { cook: Math.PI, bread: Math.PI, dishes: Math.PI }, workEye: { bread: V(-0.35, 0, 0.35), cook: V(-1.0, 0, 0.45), dishes: V(-1.35, 0, 0.5) },
+    work: { cook: V(-1.9, 0, -0.7), bread: V(-1.08, 0, -0.75), pantry: V(-1.08, 0, -0.75), tea: V(-1.08, 0, -0.75), peel: V(-1.08, 0, -0.75), knives: V(-1.08, 0, -0.75), dishes: V(-0.64, 0, -0.74) }, workFace: { cook: Math.PI, bread: Math.PI, pantry: Math.PI, tea: Math.PI, peel: Math.PI, knives: Math.PI, dishes: Math.PI }, workEye: { bread: V(-0.35, 0, 0.35), pantry: V(-0.35, 0, 0.35), tea: V(-0.35, 0, 0.35), peel: V(-0.35, 0, 0.35), knives: V(-0.35, 0, 0.35), cook: V(-1.0, 0, 0.45), dishes: V(-1.35, 0, 0.5) },
     idle: { yasar: V(-1.4, 0, -0.25) },
     seats: SEATS, seatFace: { tarik: -Math.PI / 2 },
     face: { yasar: Math.PI },
@@ -782,9 +782,9 @@ function engine() {
     walk: [V(0.6, 0, 0.55), V(-1.5, 0, 0.6), V(-0.4, 0, 0.6), V(1.4, 0, 0.3), V(2.1, 0, 0.1)], fitH: H, fitD: D,
     spots: { gen: V(1.0, 1.65, 0.0), tank: V(2.32, 2.0, -1.05), evap: V(1.5, 1.6, 0.9), bench: V(-1.6, 1.6, 0.9) },
     idle: { riza: V(0.6, 0, 0.55) },
-    work: { gen: V(1.0, 0, 0.06), maint: V(-1.6, 0, 0.76), water: V(1.5, 0, 0.85) },
+    work: { gen: V(1.0, 0, 0.06), maint: V(-1.6, 0, 0.76), water: V(1.5, 0, 0.85), fuel: V(-1.6, 0, 0.76), bilge: V(2.2, 0, 0.12) },
     face: { riza: Math.PI },
-    workFace: { gen: Math.PI, maint: 0, water: 0 }, workEye: { maint: V(-0.35, 0, 0.55), gen: V(1.75, 0, 0.62), water: V(0.45, 0, 0.55) },
+    workFace: { gen: Math.PI, maint: 0, water: 0, fuel: 0, bilge: Math.PI }, workEye: { fuel: V(-0.35, 0, 0.55), bilge: V(1.3, 0, 0.2), maint: V(-0.35, 0, 0.55), gen: V(1.75, 0, 0.62), water: V(0.45, 0, 0.55) },
     update(t, s, k, dt, busy) {
       R.lights(k, t);
       for (const lm of lamps) lm.emissiveIntensity = k * 1.4;
@@ -859,9 +859,9 @@ function hold(cargo, no = 1) {
     walk: [V(-4.5, 0, 1.2), V(0, 0, 0.8), V(4, 0, -0.5), V(-2, 0, -1), V(5.5, 0, 1.2)], fitH: H, fitD: 3.0,
     spots: { floor: V(2.4, 1.6, 0.2) },
     idle: { hamdi: V(-4.5, 0, 1.2) },
-    work: { clean: V(2.0, 0, 0.1) },
+    work: { clean: V(2.0, 0, 0.1), wedge: V(-2.0, 0, -1.3), pallet: V(0.2, 0, 0.35), search: V(-1.2, 0, 0.2) },
     face: { hamdi: Math.PI * 0.8 },
-    workFace: { clean: -0.6 },
+    workFace: { clean: -0.6, wedge: Math.PI, pallet: 0.5, search: 0.9 }, workEye: { wedge: V(-0.95, 0, -1.35), pallet: V(1.3, 0, 0.75), search: V(-0.1, 0, 0.75) },
     update(t, s, k) { R.lights(Math.max(k, 0.35), t); const b = !!s?.jobs.some(j => j.id === 'clean'); broom.visible = bucket.visible = !b; }   // iş sırasında süpürge ve kova Hamdi'de
   };
 }

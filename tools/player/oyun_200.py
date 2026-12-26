@@ -11,8 +11,7 @@ from govde import YUZEY
 from gorev import BEK
 TIP = os.environ.get('TIP', 'ozenli'); GUN = int(os.environ.get('GUN', '200'))
 IGNORE = [r'GPU stall', r'favicon', r'context lost', r'CONTEXT_LOST']
-LOC = dict(chart='bridge', sound='deck', wash='deck', dishes='mess', water='engine', gen='engine', maint='engine', fish='deck', net='deck', rain='deck', radio='bridge', watch='bridge', clean='hold', paint='deck', cook='mess', bread='mess')
-WHO = dict(chart='nehir', sound='nehir', wash='tarik', dishes='tarik', gen='riza', maint='riza', water='riza', clean='hamdi', paint='hamdi', cook='yasar', bread='yasar', fish='levan', net='levan', rain='deniz', radio='deniz', watch='deniz')
+LOC = {k: v[0] for k, v in BEK.items()}; WHO = {k: v[1] for k, v in BEK.items()}   # iş listesi tek yerde: tools/gozcu/gorev.py
 AD = dict(riza='Rıza', hamdi='Hamdi', yasar='Yaşar', levan='Levan', deniz='Deniz', nehir='Nehir', tarik='Tarık')
 Z = dict(boot=False, day=1, taps=0, looks=0, wait=0, read=0, ads=0, days=[], find={}, aud=set(), last='', idle=0, done=set(), over=False)
 JS = r"""()=>{ if(window.__o) return; let off=0; const n0=Date.now.bind(Date); Date.now=()=>n0()+off; window.__ileri=ms=>{off+=ms};
@@ -79,7 +78,8 @@ def give(r, ids):   # İşler düğmesi → kişi → işi seç → Başlat
         js = [j for j, w in WHO.items() if w == who and j not in ('rain', 'gen')]; r.rng.shuffle(js)
         if who == 'riza': js = ['gen'] + js
         if who == 'deniz': js = ['rain'] + js
-        if who == 'levan' and TIP == 'ozenli': js = ['fish', 'net']
+        if who == 'levan' and TIP == 'ozenli': js = ['fish'] + [j for j in js if j != 'fish']
+        ac = [j for j in js if j in ('wedge', 'lash', 'pallet', 'search')]; js = ac + [j for j in js if j not in ac]   # acil iş önce
         tab(r, 'deck')
         if not has(r, '#jobpill'): r.log('YOK', 'İşler düğmesi yok'); shot(r, 'isler_yok'); return
         if not tap(r, '#jobpill', 'İşler düğmesi') or not bekle(r, '#sheet.on .jrow'): r.log('ÖLÜ', 'İşler düğmesi listeyi açmadı'); shot(r, 'liste_yok'); clear(r); continue
@@ -98,7 +98,7 @@ def kapat(r):
     if has(r, '#sheet.on [data-act=close]'): tap(r, '#sheet [data-act=close]', 'kartı kapat'); r.wait(.2)
 def isine_bak(r, j):   # başlattığı işin yanına gidip bakar: karakter kartta yazan işi, o işin aletiyle mi yapıyor
     l, w, _, al, _ = BEK[j]
-    if Z.setdefault('isg', {}).get(j, 0) >= 6: return
+    if Z.setdefault('isg', {}).get(j, 0) >= 3: return
     r.page.evaluate("l=>{__dbg.scene.setLocation(l);__dbg.scene.setState(__dbg.S)}", l)
     for _ in range(200):
         r.page.wait_for_timeout(300)

@@ -10,6 +10,7 @@ import { nightOf } from './nights.js';
 import { dressChef } from './chef.js';
 import { sitAct } from './table.js';
 import { workAct } from './work.js';
+import { JOBS } from './jobs.js';
 import { SHIP } from './ship.js';
 import { buildInteriors, initRoomEnv } from './interiors.js';
 import { wearStage, roomWear, deckWear, tintTree } from './wear.js';
@@ -24,8 +25,8 @@ import { flagEmoji, countryName } from './countries.js';
 import { hullBand, halfBreadth, topY, deckShape, sheerLine, KEEL, Z_STERN, Z_BOW } from './hull.js';
 
 const FACE_CAM = -2.6;          // kameraya dönük bakış
-const JOB_FACE = { gen: 0, fish: -Math.PI / 2, rain: Math.PI, clean: 0, paint: -Math.PI / 2, net: 0, sound: 0, wash: 0 };
-const JOB_CLIP = { fish: 'fishidle', net: 'sit2' };   // öbür işlerde ayakta; kollar ve alet work.js'te
+const JOB_FACE = { gen: 0, fish: -Math.PI / 2, rain: Math.PI, clean: 0, paint: -Math.PI / 2, net: 0, sound: 0, wash: 0, chain: -Math.PI / 2, grease: -Math.PI / 2, antenna: Math.PI / 2, lash: 0 };
+const JOB_CLIP = { fish: 'fishidle', net: 'sit2', rope: 'sit2', bucket: 'sit2' };   // öbür işlerde ayakta; kollar ve alet work.js'te
 const IDLE_CLIP = { riza: 'stand', hamdi: 'stand2', yasar: 'smoke', levan: 'lookout', deniz: 'stand', nehir: 'stand', tarik: 'stand2' };
 const CREW_COLORS = { riza: 0x3b5f8a, hamdi: 0xd08a2e, yasar: 0xe8e2d4, levan: 0x5d8a4e, deniz: 0xc0504d, nehir: 0x8a6fc0, tarik: 0xe0654a };
 const DECK = 2.5;
@@ -48,7 +49,9 @@ const IDLE = {
 const WORK = {
   engine: new THREE.Vector3(1.6, DECK, 11.5), stern: new THREE.Vector3(-2.65, DECK, 5.6),
   hatch: new THREE.Vector3(0.9, DECK, 9.3),           // yağmur: brandanın ipini ambarın kıç ucundan çeker, yan geçitler açık kalır
-  paint: new THREE.Vector3(-2.6, DECK, -5.2), net: new THREE.Vector3(0.05, DECK, 9.15), sound: new THREE.Vector3(0.75, DECK, 10.35), wash: new THREE.Vector3(-1.0, DECK, 10.55)
+  paint: new THREE.Vector3(-2.6, DECK, -5.2), net: new THREE.Vector3(0.05, DECK, 9.15), sound: new THREE.Vector3(0.75, DECK, 10.35), wash: new THREE.Vector3(-1.0, DECK, 10.55),
+  chain: new THREE.Vector3(0.7, DECK, -10.78), lash: new THREE.Vector3(0.3, DECK, -10.72),   // baş tarafta, kapağın önündeki geçit
+  grease: new THREE.Vector3(0.9, DECK, -1.0), antenna: new THREE.Vector3(-0.9, DECK, -1.0)       // iki ambarın arasındaki geçit
 };
 
 
@@ -1462,8 +1465,7 @@ export function createScene(canvas) {
 
   // Kim nerede: iş → işin yeri; akşam salonda; gece kamarasında; gündüz her biri kendi yerinde
   const DAY_LOC = { riza: s => s.gen === 'on' ? 'engine' : 'deck', hamdi: () => 'deck', yasar: () => 'mess', levan: () => 'deck', deniz: () => 'bridge', nehir: () => 'bridge', tarik: () => 'deck' };
-  const JOB_AT = { chart: ['nehir', 'bridge'], sound: ['nehir', 'deck'], wash: ['tarik', 'deck'], dishes: ['tarik', 'mess'], water: ['riza', 'engine'], gen: ['riza', 'engine'], maint: ['riza', 'engine'], fish: ['levan', 'deck'], net: ['levan', 'deck'], rain: ['deniz', 'deck'],
-    radio: ['deniz', 'bridge'], watch: ['deniz', 'bridge'], clean: ['hamdi', 'hold'], paint: ['hamdi', 'deck'], cook: ['yasar', 'mess'], bread: ['yasar', 'mess'] };
+  const JOB_AT = Object.fromEntries(Object.entries(JOBS).map(([k, d]) => [k, [d.who, d.at.split(' ')[0]]]));
   // ---------- Güvertede yürüyüş yolları: merdivenler, kapılar ----------
   // Odaya giden kişi güvertede kapıya ya da merdivenden yukarı yürür, kapı açılır, içeri girer (ve tersi).
   const L1 = DECK + 2.17, WG = DECK + 4.21;
@@ -1576,7 +1578,7 @@ export function createScene(canvas) {
   function placeFor(id, s, job) {
     if (job) {
       const [, loc] = JOB_AT[job];
-      if (loc === 'deck') return { loc, pos: WORK[{ fish: 'stern', rain: 'hatch', paint: 'paint', net: 'net', sound: 'sound', wash: 'wash' }[job]], face: JOB_FACE[job], mode: 'job' };
+      if (loc === 'deck') return { loc, pos: WORK[JOBS[job].at.split(' ')[1]], face: JOB_FACE[job] ?? 0, mode: 'job' };
       const L = LOC[loc]; return { loc, pos: L.work[job], face: L.workFace?.[job] ?? Math.PI, mode: 'job' };
     }
     // Gece: biri güvertede nöbette (her gece sırayla), ikisi salonda çay başında, diğerleri kamarada uyur
@@ -2395,7 +2397,8 @@ export function createScene(canvas) {
   const ZR = () => fpOn() ? [0.35, 1] : active === 'deck' ? [0.12, 3.5] : [0.32, 1.75];   // odada 1 = en geniş açı
   // Güvertedeki işe dokununca kamera işi yapan kişinin önüne gelir (kişi, açılan kartın üstünde kalır)
   // kamera kıç taraftan, işin yapıldığı küpeşte boyunca bakar; hedef kişinin biraz arkasında, böylece kişi ekranın üst yarısında kalır
-  const FOCUS = { fish: [-2.65, 5.6, -0.4], rain: [0.9, 9.3, 0.4], paint: [-2.6, -5.2, -0.4], net: [0.05, 9.15, 0.4], sound: [0.75, 10.35, 0.4], wash: [-1.0, 10.55, 0.4] };
+  const FOCUS = { fish: [-2.65, 5.6, -0.4], rain: [0.9, 9.3, 0.4], paint: [-2.6, -5.2, -0.4], net: [0.05, 9.15, 0.4], sound: [0.75, 10.35, 0.4], wash: [-1.0, 10.55, 0.4], rope: [0.05, 9.15, 0.4], bucket: [0.05, 9.15, 0.4], laundry: [-1.0, 10.55, 0.4], ext: [-1.0, 10.55, 0.4],
+    chain: [0.7, -10.78, -0.4, -0.75, -10.95], lash: [0.3, -10.72, -0.4, 1.7, -10.95], grease: [0.9, -1.0, -0.4, -0.55, -1.0], antenna: [-0.9, -1.0, -0.4, 0.55, -1.0] };   // son iki sayı: gözün duracağı yer
   function focusJob(id) {
     if (active !== 'deck') {                                  // odada: başı işin yapıldığı yere çevir
       const p = LOC[active]?.work?.[id], c = cam; if (!p || !c.gEye) return; const e = LOC[active].workEye?.[id]; if (e) { c.gEye.x = c.eye.x = e.x; c.gEye.z = c.eye.z = e.z; LOC[active].lastOk = null; } const dx = c.gEye.x - p.x, dz = c.gEye.z - p.z; if (Math.hypot(dx, dz) < 0.3) return;
@@ -2403,7 +2406,7 @@ export function createScene(canvas) {
     }
     const f = FOCUS[id]; if (!f) return;
     const c = deckLoc.cam;
-    if (deckWalk) { c.gEye.set(f[0] * 0.55, DECK + EYE_H, f[1] + 2.6); deckClamp(c.gEye, true); c.gYaw = Math.atan2(c.gEye.x - f[0], c.gEye.z - f[1]); c.gPitch = 0.12; return; } c.gTarget = (c.gTarget || new THREE.Vector3()).set(f[0] * 0.9, DECK + 0.8, f[1] + 3); c.gYaw = f[2]; c.gPitch = 0.55; c.gZoom = 0.37;
+    if (deckWalk) { c.gEye.set(f[3] ?? f[0] * 0.55, DECK + EYE_H, f[4] ?? f[1] + 2.6); deckClamp(c.gEye, true); c.gYaw = Math.atan2(c.gEye.x - f[0], c.gEye.z - f[1]); c.gPitch = 0.12; return; } c.gTarget = (c.gTarget || new THREE.Vector3()).set(f[0] * 0.9, DECK + 0.8, f[1] + 3); c.gYaw = f[2]; c.gPitch = 0.55; c.gZoom = 0.37;
   }
   function syncGoal(c) { c.gYaw = c.yaw; c.gPitch = c.pitch; c.gZoom = zoomOf(c); c.gTarget = (c.gTarget || new THREE.Vector3()).copy(c.target); }
   function clampYaw(y) { if (active === 'deck' || !cam.yawFree || cam.yawFree >= Math.PI) return y; const y0 = cam.yaw0 ?? 0; return Math.max(y0 - cam.yawFree, Math.min(y0 + cam.yawFree, y)); }

@@ -7,6 +7,13 @@ Azaleasan mobil oyunu. Armatörü 3.000 tonluk koster MV Azaleasan'ı sigorta pa
 - Yalnızca mobil, yalnızca dikey ekran. Web sürümü yayınlanmayacak; tarayıcı yalnızca geliştirme sırasında hızlı deneme için.
 - İlk etap yalnızca iOS (iPhone). Android şimdilik yok.
 
+## 0.48.0 — İşler ve görevler dönüşümlü
+
+- Her kişinin 3–5 işi var; panoya her gün yalnız bir kısmı çıkar (`jobs.js board`), dün yapılan bugün gelmez. Jeneratör, su, yemek, balık ve yağmur suyu her gün durur.
+- 16 yeni günlük iş ve 4 acil iş (çatlağı takozla, kapakları bağla, palet kes, kayıp parçayı ara). Acil iş yalnız gerektiğinde, listenin en üstünde çıkar.
+- 30 günlük, 10 haftalık görev; günlük görev en az bir hafta, haftalık iki hafta tekrar gelmez.
+- Yeni iş eklenince: `jobs.js` (at, who), `work.js` BUILD, `i18n.js` ve `tools/gozcu/gorev.py` BEK satırı.
+
 ## 0.47.0 — "Ne yapalım?", bilekler
 
 - "Zamanı ilerlet" yerine **Ne yapalım?**: mürettebatla otur, gemiyi dolaş, telsiz başında bekle (`engine.js passTime`, metinler `i18n.js pass`). Her seçim 2–3 saat; aynı gün tekrarı daha az işe yarar. Telsiz yarının havasını öğretir (`forecast`), öğrenilen hava değişmez. Adı geçen kişiler masada görünür (`scene.gather`).

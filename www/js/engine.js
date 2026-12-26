@@ -2,7 +2,7 @@
 // Akış: gündüz (olaylar + gerçek zamanlı işler) → "Günü bitir" → akşam payı → gece olayı → yeni gün
 import { CARDS, CARD_BY_ID } from './cards.js';
 import { makeIMO, bareName } from './countries.js';
-import { JOBS, FUEL_DAY } from './jobs.js';
+import { JOBS, JOB_IDS, FUEL_DAY, board, onBoard } from './jobs.js';
 export { FUEL_DAY };
 
 import * as SO from './social.js';
@@ -128,7 +128,7 @@ export function foodDays(s) { const n = onboard(s).length + 1; return kcalOf(s) 
 export const QUESTS = {
   // Ödüller hayatta kalmaya yarar: kumanya (kalem kalem), mazot, tatlı su
   d_cards:   { kind: 'daily',  metric: 'cards',     goal: 2, fx: { u: 1.5 } },
-  d_job:     { kind: 'daily',  metric: 'jobStart',  goal: 1, fx: { f: 1.5, fKind: 'beans' } },
+  d_job:     { kind: 'daily',  metric: 'jobStart',  goal: 2, fx: { f: 1.5, fKind: 'beans' } },
   d_fish:    { kind: 'daily',  metric: 'fish',      goal: 1, fx: { f: 2, fKind: 'cans' } },
   d_gen:     { kind: 'daily',  metric: 'genEnd',    goal: 1, days: 1, fx: { w: 3 } },
   d_equal:   { kind: 'daily',  metric: 'equal',     goal: 1, fx: { f: 2, fKind: 'pasta' } },
@@ -138,24 +138,51 @@ export const QUESTS = {
   d_mess:    { kind: 'daily',  metric: 'v_mess',    goal: 1, fx: { f: 1.5, fKind: 'oil' } },
   d_clean:   { kind: 'daily',  metric: 'clean',     goal: 1, fx: { sup: { bleach: 1.5, sponge: 2 } } },
   d_talk:    { kind: 'daily',  metric: 'talk',      goal: 2, fx: { u: 1.5 } },
-  w_jobs:    { kind: 'weekly', metric: 'jobDone',   goal: 6, fx: { u: 3, f: 3, fKind: 'cans' } },
+  d_sit: { kind: 'daily', metric: 'pass_sit', goal: 1, fx: { f: 1.5, fKind: 'flour' } },
+  d_walk: { kind: 'daily', metric: 'pass_walk', goal: 1, fx: { u: 1 } },
+  d_listen: { kind: 'daily', metric: 'pass_radio', goal: 1, fx: { w: 3 } },
+  d_all3: { kind: 'daily', metric: 'pass_kinds', goal: 3, fx: { f: 2, fKind: 'cheese' } },
+  d_hold: { kind: 'daily', metric: 'v_hold', goal: 1, fx: { sup: { sponge: 2, soap: 2 } } },
+  d_corr: { kind: 'daily', metric: 'v_corridor', goal: 1, fx: { sup: { tp: 6 } } },
+  d_capt: { kind: 'daily', metric: 'v_captain', goal: 1, fx: { u: 1 } },
+  d_work5: { kind: 'daily', metric: 'jobStart', goal: 5, fx: { f: 2, fKind: 'rice' } },
+  d_jobs3: { kind: 'daily', metric: 'jobDone', goal: 3, fx: { w: 3 } },
+  d_low: { kind: 'daily', metric: 'talkLow', goal: 1, fx: { f: 1.5, fKind: 'potato' } },
+  d_urgent: { kind: 'daily', metric: 'jobUrgent', goal: 1, fx: { u: 2, f: 1.5, fKind: 'cans' }, when: s => JOB_IDS.some(j => JOBS[j].urgent && can(s, j)) },
+  d_tea: { kind: 'daily', metric: 'job_tea', goal: 1, fx: { f: 1.5, fKind: 'sugar' }, job: 'tea' },
+  d_log: { kind: 'daily', metric: 'job_log', goal: 1, fx: { u: 1 }, job: 'log' },
+  d_meds: { kind: 'daily', metric: 'job_meds', goal: 1, fx: { sup: { soap: 3 } }, job: 'meds' },
+  d_chain: { kind: 'daily', metric: 'job_chain', goal: 1, fx: { u: 1.5 }, job: 'chain' },
+  d_laundry: { kind: 'daily', metric: 'job_laundry', goal: 1, fx: { sup: { detergent: 1.5 } }, job: 'laundry' },
+  d_bucket: { kind: 'daily', metric: 'job_bucket', goal: 1, fx: { w: 3 }, job: 'bucket' },
+  d_lamp: { kind: 'daily', metric: 'job_lamp', goal: 1, fx: { u: 1 }, job: 'lamp' },
+  d_antenna: { kind: 'daily', metric: 'job_antenna', goal: 1, fx: { f: 1.5, fKind: 'cans' }, job: 'antenna' },
+  w_sit:     { kind: 'weekly', metric: 'pass_sit',  goal: 5, fx: { f: 4, fKind: 'cans' } },
+  w_walk:    { kind: 'weekly', metric: 'pass_walk', goal: 5, fx: { u: 3, sup: { bleach: 2 } } },
+  w_kinds:   { kind: 'weekly', metric: 'jobKinds',  goal: 12, fx: { u: 3, f: 3, fKind: 'beans' } },
+  w_low:     { kind: 'weekly', metric: 'talkLow',   goal: 4, fx: { f: 4, fKind: 'rice' } },
+  w_jobs:    { kind: 'weekly', metric: 'jobDone',   goal: 20, fx: { u: 3, f: 3, fKind: 'cans' } },
   w_cards:   { kind: 'weekly', metric: 'cards',     goal: 10, fx: { f: 5, fKind: 'cheese' } },
   w_gen:     { kind: 'weekly', metric: 'genEnd',    goal: 5, days: 5, fx: { sup: { tp: 24, soap: 6 }, w: 4 } },
   w_fish:    { kind: 'weekly', metric: 'fish',      goal: 3, fx: { f: 5, fKind: 'oil' } },
   w_equal:   { kind: 'weekly', metric: 'equal',     goal: 5, fx: { f: 6, fKind: 'rice' } },
   w_talk:    { kind: 'weekly', metric: 'talk',      goal: 12, fx: { u: 3, w: 4 } }
 };
+const can = (s, j) => s.crew[JOBS[j].who].onboard && onBoard(s, j) && JOBS[j].avail(s);   // bugün yapılabilir mi (sabah, gün başlamadan bakılır)
 function rollQuests(s) {
   if (!s.quests) s.quests = { daily: [], weekly: [], week: 0 };
   // Hava uygun mu; jeneratör görevi için depoda yeterli gün mazot ve Rıza var mı (yapılamayacak görev verilmez)
-  const okWx = q => (!q.wx || q.wx === (s.weather || 'clear')) && (!q.days || (s.res.u >= q.days * FUEL_DAY && s.crew.riza.onboard));
+  const okWx = q => (!q.wx || q.wx === (s.weather || 'clear')) && (!q.days || (s.res.u >= q.days * FUEL_DAY && s.crew.riza.onboard)) && (!q.when || q.when(s)) && [q.job, { fish: 'fish', clean: 'clean' }[q.metric]].every(j => !j || can(s, j));
+  const last = s.qLast = s.qLast || {};   // aynı görev en az bir hafta sonra (haftalık: iki hafta) geri gelir
   const draw = (kind, n) => {
     let pool = Object.keys(QUESTS).filter(id => QUESTS[id].kind === kind && okWx(QUESTS[id]));
     if (kind === 'daily' && s.weather === 'rain') pool = ['d_rain', ...pool.filter(x => x !== 'd_rain')];
+    { const far = pool.filter(id => id === 'd_rain' || s.day - (last[id] ?? -99) > (kind === 'daily' ? 7 : 14)); pool = far.length >= n ? far : pool.sort((a, b) => (last[a] ?? -99) - (last[b] ?? -99)).slice(0, n); }
+    if (kind === 'daily' && pool.includes('d_urgent')) pool = ['d_urgent', ...pool.filter(x => x !== 'd_urgent')];
     const out = [];
     while (out.length < n && pool.length) {
-      const id = kind === 'daily' && s.weather === 'rain' && !out.length ? pool[0] : pool[Math.floor(rng(s) * pool.length)];
-      out.push({ id, prog: 0, claimed: false }); pool = pool.filter(x => x !== id);
+      const id = kind === 'daily' && !out.length && (pool[0] === 'd_urgent' || pool[0] === 'd_rain') ? pool[0] : pool[Math.floor(rng(s) * pool.length)];
+      last[id] = s.day; out.push({ id, prog: 0, claimed: false }); pool = pool.filter(x => x !== id);
     }
     return out;
   };
@@ -188,7 +215,7 @@ export const GIFT_DAYS = Object.keys(GIFTS).map(Number);
 export function giftState(s, d) { const g = s.gifts || {}; return g[d] ? 'claimed' : s.day >= d ? 'ready' : 'locked'; }
 export function claimGift(s, d) {
   if (giftState(s, d) !== 'ready') return null;
-  s.gifts = s.gifts || {}; s.gifts[d] = s.day; applyFx(s, GIFTS[d]); return GIFTS[d];
+  s.gifts = s.gifts || {}; s.gifts[d] = s.day; applyFx(s, GIFTS[d]); s.pantry.tea = (s.pantry.tea || 0) + 1; s.pantry.flour = (s.pantry.flour || 0) + 1.5; return GIFTS[d];   // sandıkta her zaman biraz çay ve un da var
 }
 export function giftsReady(s) { return GIFT_DAYS.filter(d => giftState(s, d) === 'ready').length; }
 export function claimable(s) { return (s.quests ? [...s.quests.daily, ...s.quests.weekly].filter(q => !q.claimed && questDone(q)).length : 0) + giftsReady(s); }
@@ -263,6 +290,7 @@ export function talkPreview(s, id, topic) {
   return {};
 }
 export function talk(s, id, topic) {
+  const isLow = onboard(s).every(x => s.crew[x].morale >= s.crew[id].morale - 0.5);   // morali en düşük kişi
   if (canTalk(s, id) !== 'ok' || !TALK_TOPICS.includes(topic)) return null;
   if (topic === 'share' && s.res.f < 2) return null;
   const p = s.crew[id], before = mood(p), ctx = topic !== 'scold' && !(topic === 'promise' && ((s.promises || {})[id] || 0) >= 2) ? talkContext(s, id, topic) : null, fx = talkPreview(s, id, topic);
@@ -286,7 +314,7 @@ export function talk(s, id, topic) {
   if (topic === 'promise') SO.remember(s, id, 'promise');
   if (topic === 'family' && warm && ctx?.k !== 'notNow') SO.remember(s, id, 'listened');
   s.talks = s.talks || {}; s.talks[id] = s.day;
-  qbump(s, 'talk');
+  qbump(s, 'talk'); if (isLow) qbump(s, 'talkLow');
   s.log.push({ day: s.day, talk: id, topic });
   return { fx, warm, mood: before, mem, fair, unfairN, ctx: ctx && !mem ? { k: ctx.k, o: ctx.o } : null };
 }
@@ -434,7 +462,10 @@ function startDay(s, before, left, forced = []) {
   }
   s.events = ev;
   s.todayCards = [...ev];
-  s.jobsToday = []; s.queue = [];
+  s.jobsToday = []; s.queue = []; board(s, () => rng(s));
+  if (s.wedgeDue === s.day - 1 && (s.jobLast?.wedge ?? -9) < s.day - 1) s.res.h = Math.max(1, s.res.h - 1);   // takozlanmayan çatlak büyür
+  if (s.sea === 'storm' && (s.jobLast?.lash ?? -9) < s.day - 2 && s.fc?.day === s.day) s.res.h = Math.max(1, s.res.h - 2);   // geleceği biliniyordu, kapaklar bağlanmadı
+  if (JOBS.wedge.need(s)) s.wedgeDue = s.day;
   rollQuests(s);
   s.phase = 'day';
   const news = s.weather === 'rain' ? ['rain'] : s.weather === 'cloudy' ? ['cloudy', 'fog', 'radio', 'silence'] : ['calm', 'gulls', 'heat', 'radio', 'silence'];
@@ -548,6 +579,7 @@ export function jobState(s, id) {
   if (s.jobs.some(j => j.id === id)) return 'running';
   if (!s.crew[def.who].onboard) return 'nocrew';
   if (def.once && s.jobsToday.includes(id)) return 'doneToday';
+  if (!onBoard(s, id)) return 'unavailable';                        // bugünün panosunda yok
   if (s.phase === 'evening' || (s.phase === 'night' && !def.night)) return 'night';
   if (busy(s, def.who)) return 'busy';
   if (!def.avail(s)) return 'unavailable';
@@ -582,7 +614,7 @@ export function supplyBoat(s) {
   s.monet = s.monet || {};
   if (s.monet.boatDay === s.day) return false;
   s.monet.boatDay = s.day;
-  applyFx(s, { f: 3, fKind: 'cans', w: 4, m: 1, sup: { soap: 3, tp: 8 } });
+  applyFx(s, { f: 3, fKind: 'cans', w: 4, m: 1, sup: { soap: 3, tp: 8 } }); s.pantry.tea = (s.pantry.tea || 0) + 0.1;
   s.log.push({ day: s.day, boat: true });
   return true;
 }
@@ -606,6 +638,7 @@ export function tick(s, now = Date.now()) {
     if (!s.jobsToday.includes(j.id)) s.jobsToday.push(j.id);
     s.stats.jobs++;
     s.log.push({ day: s.day, job: j.id, done: true });
+    { const L = s.jobLast = s.jobLast || {}, wk = Math.floor((s.day - 1) / 7), k = s.jobKinds?.wk === wk ? s.jobKinds : (s.jobKinds = { wk, ids: [] }); L[j.id] = s.day; if (!k.ids.includes(j.id)) { k.ids.push(j.id); qbump(s, 'jobKinds'); } qbump(s, 'job_' + j.id); if (def.urgent) qbump(s, 'jobUrgent'); }
     qbump(s, 'jobDone'); if (j.id === 'fish') qbump(s, 'fish'); if (j.id === 'rain') qbump(s, 'rainJob'); if (j.id === 'clean') qbump(s, 'clean');
     done.push({ id: j.id, fx });
   }
@@ -675,6 +708,8 @@ export function passTime(s, act) {
   }
   delete fx.job;
   const sum = f => who.length ? who.reduce((a, id) => a + s.crew[id][f], 0) / who.length : onboard(s).reduce((a, id) => a + s.crew[id][f], 0) / onboard(s).length;
+  if (key === 'crack') s.leakDay = s.day;                              // bulunan çatlak: acil iş çıkar
+  qbump(s, 'pass_' + act); if (n === 0) qbump(s, 'pass_kinds');
   const t0 = sum('trust'), m0 = sum('morale'); applyFx(s, fx);
   const show = { f: fx.f, fKind: fx.fKind, w: fx.w, u: fx.u, h: fx.h, sup: fx.sup, t: sum('trust') - t0, mo: sum('morale') - m0, r: fx.r ? Math.sign(Object.values(fx.r)[0]) : 0 };
   // Yolda olay: tartışma, ilginç bir an… (öğleden sonra biraz daha sık). Yapılan işe uyan kart önce gelir

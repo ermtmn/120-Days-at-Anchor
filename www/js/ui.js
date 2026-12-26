@@ -13,7 +13,7 @@ import { createScene } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.47.0';
+const VERSION = '0.48.0';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -273,7 +273,7 @@ function destroy() { if (scene) scene.dispose(); scene = null; built = false; la
 // Konuşmacı → sahnedeki yer ve bölüm
 const LOCS = ['deck', 'corridor', 'bridge', 'captain', 'mess', 'engine', 'hold'];   // kamaralar kaldırıldı (mürettebat geceleri orada uyur)
 const LOC_ICON = { cabin_riza: 'bed', cabin_hamdi: 'bed', cabin_yasar: 'bed', cabin_levan: 'bed', cabin_deniz: 'bed', cabin_nehir: 'bed', cabin_tarik: 'bed', deck: 'deck', corridor: 'door', bridge: 'wheel', captain: 'cap', cabins: 'bed', mess: 'bowl', engine: 'gear', hold: 'hold' };
-const JOB_LOC = { water: ['engine', 'evap'], gen: ['engine', 'gen'], maint: ['engine', 'bench'], fish: ['deck', 'stern'], net: ['deck', 'net'], rain: ['deck', 'hatch'], radio: ['bridge', 'radio'], watch: ['bridge', 'wheel'], clean: ['hold', 'floor'], paint: ['deck', 'paint'], cook: ['mess', 'stove'], bread: ['mess', 'counter'], chart: ['bridge', 'chart'], sound: ['deck', 'sound'], wash: ['deck', 'wash'], dishes: ['mess', 'sink'] };
+const JOB_LOC = Object.fromEntries(Object.entries(JOBS).map(([k, d]) => [k, d.at.split(' ')]));
 function anchorKey(speaker) {
   if (E.CREW.includes(speaker)) return speaker;
   return { agent: 'radio', radio: 'radio', captain: 'desk', deck: 'hatch' }[speaker] || 'radio';
@@ -321,7 +321,8 @@ function loop() {
 }
 
 // Şu an iş verilebilecek kişiler: başka işte olmayan ve yapılacak işi kalan
-const crewJobs = id => JOB_IDS.filter(j => JOBS[j].who === id);
+const crewJobs = id => JOB_IDS.filter(j => JOBS[j].who === id).sort((a, b) => !!JOBS[b].urgent - !!JOBS[a].urgent);   // acil iş en üstte
+const urgentJob = id => JOB_IDS.find(j => JOBS[j].urgent && (!id || JOBS[j].who === id) && ['ready', 'busy'].includes(E.jobState(S, j)));
 const idleCrew = () => E.onboard(S).filter(id => crewJobs(id).some(j => E.jobState(S, j) === 'ready'));
 function drawMarks(t) {
   { const w = $('#world'); if (w && (w.scrollLeft || w.scrollTop)) w.scrollLeft = w.scrollTop = 0; }   // iOS taşmadan kaydırmışsa geri al
@@ -562,16 +563,16 @@ const facing = (id, p) => { const c = 2 * Math.PI * 20; return `<span class="fc 
 const jobPart = j => Math.max(0.02, Math.min(1, 1 - E.remaining(j, now()) / Math.max(1, j.end - j.start)));
 function jobsSheet() {
   const t = T(), free = idleCrew(), rows = E.onboard(S).map(id => ({ id, j: S.jobs.find(x => JOBS[x.id].who === id), f: free.includes(id) }));
-  rows.sort((a, b) => b.f - a.f || !!b.j - !!a.j || (a.j && b.j ? a.j.end - b.j.end : 0));
+  rows.sort((a, b) => !!(b.f && urgentJob(b.id)) - !!(a.f && urgentJob(a.id)) || b.f - a.f || !!b.j - !!a.j || (a.j && b.j ? a.j.end - b.j.end : 0));
   const loc = (k) => k === 'captain' ? t.capShort : k === 'bridge' ? t.brShort : t.locs[k];
   return `<div class="sh jobs"><div class="shh"><b>${t.jobsTitle}</b><button class="x" data-act="close" aria-label="${t.close}">×</button></div>${rows.map(({ id, j, f }) =>
-    `<button class="jrow" ${j ? `data-openjob="${j.id}"` : `data-who="${id}"`}>${facing(id, j ? jobPart(j) : f ? null : 1)}<span class="jt"><b>${t.crew[id][0]}</b><small>${j ? `${t.jobs[j.id][0]} · ${loc(JOB_LOC[j.id][0])}` : f ? t.jobIdle : S.crew[id].health < 25 ? t.jobSick : t.jobRest}</small></span>${j ? `<em data-rem="${j.id}">${fmt(E.remaining(j, now()))}</em>` : f ? `<span class="give">${t.jobGive}</span>` : `<span class="okd">${icon('check')}</span>`}</button>`).join('')}</div>`;
+    `<button class="jrow" ${j ? `data-openjob="${j.id}"` : `data-who="${id}"`}>${facing(id, j ? jobPart(j) : f ? null : 1)}<span class="jt"><b>${t.crew[id][0]}</b><small>${j ? `${t.jobs[j.id][0]} · ${loc(JOB_LOC[j.id][0])}` : f ? (urgentJob(id) ? `<i class="urg">${t.urgent}</i> ${t.jobs[urgentJob(id)][0]}` : t.jobIdle) : S.crew[id].health < 25 ? t.jobSick : t.jobRest}</small></span>${j ? `<em data-rem="${j.id}">${fmt(E.remaining(j, now()))}</em>` : f ? `<span class="give">${t.jobGive}</span>` : `<span class="okd">${icon('check')}</span>`}</button>`).join('')}</div>`;
 }
 // Bir kişinin yapabileceği işler
 function whoSheet(id) {
   const t = T(), run = S.jobs.find(x => JOBS[x.id].who === id), L = crewJobs(id).map(j => [j, E.jobState(S, j)]).filter(([, st]) => st !== 'unavailable');
   return `<div class="sh jobs"><div class="shh"><button class="bk" data-act="joblist" aria-label="${t.jobsTitle}">${icon('back')}</button>${facing(id, run ? jobPart(run) : null)}<b>${t.crew[id][0]}<small>${t.crew[id][1]}</small></b><button class="x" data-act="close" aria-label="${t.close}">×</button></div>${L.map(([j, st]) =>
-    `<div class="jopt ${st}">${icon(JOBS[j].icon)}<span class="jt"><b>${t.jobs[j][0]}</b><small>${t.jobs[j][1]}</small><small class="du">${fmtDur(E.jobDur(S, j))}</small></span>${st === 'ready' ? `<button class="give" data-startjob="${j}">${t.jobStart}</button>` : `<span class="st">${t.state[st] || t.state.busy}</span>`}</div>`).join('') || `<p class="muted">${t.jobRest}</p>`}</div>`;
+    `<div class="jopt ${st}">${icon(JOBS[j].icon)}<span class="jt"><b>${JOBS[j].urgent ? `<i class="urg">${t.urgent}</i> ` : ''}${t.jobs[j][0]}</b><small>${t.jobs[j][1]}</small><small class="du">${fmtDur(E.jobDur(S, j))}</small></span>${st === 'ready' ? `<button class="give" data-startjob="${j}">${t.jobStart}</button>` : `<span class="st">${t.state[st] || t.state.busy}</span>`}</div>`).join('') || `<p class="muted">${t.jobRest}</p>`}</div>`;
 }
 function jobSheet(id) {
   const t = T(), def = JOBS[id], st = E.jobState(S, id), run = S.jobs.find(j => j.id === id);

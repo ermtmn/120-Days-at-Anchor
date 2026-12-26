@@ -603,3 +603,4 @@ details.credits { color: var(--mute); font-size: 12px; padding: 4px 6px 10px; } 
 .pfx { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; } .pfx:empty { display: none; }
 #sheet .sh p.txt { font-size: 16px; line-height: 1.42; margin: 4px 0 10px; }
 #app.deckmode .toast { top: calc(var(--st) + 166px); }   /* İşler düğmesinin altında */
+.urg { font-style: normal; font-weight: 700; font-size: 12px; color: #fff; background: #b3382c; border-radius: 6px; padding: 1px 6px; }

@@ -3,13 +3,13 @@
 import asyncio, sys
 from playwright.async_api import async_playwright
 from govde import ac
-SETLER = [['fish', 'paint', 'sound', 'wash'], ['net', 'paint', 'sound', 'wash'], ['fish', 'rain', 'sound'], ['fish', 'wash', 'sound', '<'], ['fish', 'rain', 'sound', '<<']]
+SETLER = [['chain', 'fish', 'antenna', 'laundry'], ['lash', 'rope', 'ext', 'sound'], ['grease', 'bucket', 'rain', 'ext'], ['fish', 'paint', 'sound', 'wash'], ['net', 'paint', 'sound', 'wash'], ['fish', 'rain', 'sound'], ['fish', 'wash', 'sound', '<'], ['fish', 'rain', 'sound', '<<']]
 async def main():
     sn = int(sys.argv[1]) if len(sys.argv) > 1 else 150; kotu = 0
     async with async_playwright() as p:
         for L in SETLER:
             bas = '<' in L or '<<' in L; kim = 'nehir' if '<<' in L else 'tarik'; L = [j for j in L if '<' not in j]   # '<': yıkayan baş taraftan gelir, yolunu balık tutan kapatmıştır
-            b, pg = await ac(p); await pg.evaluate("L=>import('/js/engine.js').then(E=>{const S=__dbg.S;S.phase='day';S.clock=420;S.events=[];S.weather=L.includes('rain')?'rain':'clear';for(const j of L)E.startJob(S,j,Date.now(),true);for(const j of S.jobs)j.end+=9e5;__dbg.scene.setLocation('deck');__dbg.scene.setState(S,{})})", L)
+            b, pg = await ac(p); await pg.evaluate("L=>import('/js/engine.js').then(E=>{const S=__dbg.S;S.board={day:S.day,ids:L};if(L.includes('lash'))S.day=180,S.board.day=180;S.phase='day';S.clock=420;S.events=[];S.weather=L.includes('rain')?'rain':'clear';for(const j of L)E.startJob(S,j,Date.now(),true);for(const j of S.jobs)j.end+=9e5;__dbg.scene.setLocation('deck');__dbg.scene.setState(S,{})})", L)
             if bas: await pg.wait_for_timeout(12000); await pg.evaluate("w=>{const g=__dbg.scene._walk.crew[w],l=__dbg.scene._walk.crew.levan;l.userData.path=[];l.position.copy(l.userData.target.set(-2.65,2.5,5.6));g.position.set(-2.4,2.5,5.22);const T=w==='tarik'?g.position.clone().set(-1,2.5,10.55):g.position.clone().set(.75,2.5,10.35);const P=__dbg.scene._walk.mainPath(g.position,T);g.userData.path=P.slice(1);g.userData.path.push(T);g.userData.target.copy(g.userData.path.shift())}", kim)
             for i in range(sn // 3):
                 await pg.wait_for_timeout(3000)

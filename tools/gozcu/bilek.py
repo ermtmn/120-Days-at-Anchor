@@ -8,7 +8,7 @@ FLEX, DEV = 60, 38
 async def main():
     async with async_playwright() as p:
         b, pg = await ac(p, 393, 700); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200])); bad = 0
-        for j, (l, w, *_ ) in BEK.items():
+        for j, (l, w, *_ ) in [(k, v) for k, v in BEK.items() if k in sys.argv[1:] or not sys.argv[1:]]:
             await pg.evaluate("""([j,l,w])=>{const S=__dbg.S,n=Date.now();S.phase='day';S.clock=660;S.report.seen=true;S.events=[];S.weather=j==='rain'?'rain':'clear';S.gen='on';S.jobs=[{id:j,start:n,end:n+9e6}];for(const g of Object.values(__dbg.scene._walk.crew))g.userData.nextWander=1e9;__dbg.scene.setLocation(l==='deck'?'mess':'deck');__dbg.scene.setState(S);__dbg.scene.setLocation(l);__dbg.scene.setState(S)}""", [j, l, w])
             try: await pg.wait_for_function("([w,j])=>{const u=__dbg.scene._walk.crew[w].userData;return u.job===j&&!u.path.length&&(u.act?.job===j||j==='fish'&&__dbg.scene._rod.visible)}", arg=[w, j], timeout=70000)
             except Exception: print('BULGU', j, 'kişi işe varmadı'); bad += 1; continue

@@ -8,7 +8,14 @@ BEK = {  # iş: (bölüm, kişi, kart metninde geçmesi gereken, eldeki aletler,
  'gen': ('engine', 'riza', 'Jeneratör', ['kurma kolu', 'gaz kolu'], 2), 'maint': ('engine', 'riza', 'filtre', ['filtre', 'fırça'], 2), 'water': ('engine', 'riza', 'su', ['vana'], 2),
  'clean': ('hold', 'hamdi', 'Ambar', ['süpürge'], 2), 'paint': ('deck', 'hamdi', 'boya', ['rulo', 'boya kovası'], 2), 'cook': ('mess', 'yasar', 'Yemek', ['kepçe'], 1), 'bread': ('mess', 'yasar', 'Ekmek', ['merdane'], 2),
  'chart': ('bridge', 'nehir', 'demir mevkisi', ['pergel', 'paralel cetvel'], 2), 'sound': ('deck', 'nehir', 'iskandil', ['iskandil makarası'], 2), 'wash': ('deck', 'tarik', 'güverte', ['paspas'], 2), 'dishes': ('mess', 'tarik', 'bulaşık', ['tabak', 'sünger'], 2),
- 'fish': ('deck', 'levan', 'olta', ['kamış'], 2), 'net': ('deck', 'levan', 'olta', ['olta', 'iplik'], 2), 'rain': ('deck', 'deniz', 'branda', ['branda ipi'], 2), 'radio': ('bridge', 'deniz', 'elsiz', ['telsiz mikrofonu'], 1), 'watch': ('bridge', 'deniz', 'vardiya', ['dürbün'], 2)}
+ 'fish': ('deck', 'levan', 'olta', ['kamış'], 2), 'net': ('deck', 'levan', 'olta', ['olta', 'iplik'], 2), 'rain': ('deck', 'deniz', 'branda', ['branda ipi'], 2), 'radio': ('bridge', 'deniz', 'elsiz', ['telsiz mikrofonu'], 1), 'watch': ('bridge', 'deniz', 'vardiya', ['dürbün'], 2),
+ # dönüşümlü ve acil işler
+ 'bilge': ('engine', 'riza', 'tulumba', ['tulumba kolu'], 2), 'fuel': ('engine', 'riza', 'filtre', ['kayış anahtarı', 'filtre kabı'], 2), 'chain': ('deck', 'hamdi', 'çekiç', ['uzun çekiç'], 2), 'grease': ('deck', 'hamdi', 'makara', ['makara', 'yağ fırçası'], 2),
+ 'pantry': ('mess', 'yasar', 'erzağı', ['yazı tahtası', 'kalem'], 2), 'tea': ('mess', 'yasar', 'çay', ['çaydanlık', 'bardak'], 2), 'peel': ('mess', 'yasar', 'soyar', ['soğan', 'bıçak'], 2), 'knives': ('mess', 'yasar', 'bıçak', ['bıçak', 'bileme taşı'], 2),
+ 'rope': ('deck', 'levan', 'kavela', ['halat', 'kavela'], 2), 'bucket': ('deck', 'levan', 'kova', ['kova', 'çekiç'], 2), 'antenna': ('deck', 'deniz', 'anten', ['anten', 'bez'], 2), 'lamp': ('bridge', 'deniz', 'fener', ['işaret feneri', 'bez'], 2),
+ 'log': ('bridge', 'nehir', 'jurnal', ['kalem', 'kâğıt ağırlığı'], 2), 'meds': ('bridge', 'nehir', 'ilaç', ['ilaç şişesi', 'kutu kapağı'], 2), 'laundry': ('deck', 'tarik', 'çamaşır', ['çamaşır'], 2), 'ext': ('deck', 'tarik', 'tüp', ['yangın tüpü', 'fırça'], 2),
+ 'wedge': ('hold', 'tarik', 'takoz', ['tokmak', 'yama tahtası'], 2), 'lash': ('deck', 'hamdi', 'halat', ['bağlama halatı'], 2), 'pallet': ('hold', 'yasar', 'testere', ['testere', 'palet tahtası'], 2), 'search': ('hold', 'riza', 'fener', ['el feneri'], 1)
+}
 TUTUNUR = ('cook', 'radio')   # sol el bilerek ocak rayını / raf kenarını kavrar
 OLC = """async([j,w,al])=>{const T=await import('three'),s=__dbg.scene,g=s._walk.crew[w],u=g.userData,V=()=>new T.Vector3(),o=[];const V2=V();
  if(u.job!==j)return {o:['kişi bu işi yapmıyor: '+u.job]};const tools=[];const src=j==='fish'?s._rod:g;src.updateWorldMatrix(true,true);
@@ -28,7 +35,7 @@ async def main():
             if j not in BEK: print('BULGU', j, 'beklenen tabloda yok: işe alet ve denetim ekle'); tum[j] = 1
         for j in sys.argv[2:] or J:
             l, w, soz, al, el = BEK[j]; o = []
-            await pg.evaluate("""([j,l,w])=>{const S=__dbg.S;S.phase='day';S.clock=660;S.events=[];S.jobs=[];S.jobsToday=[];S.gen=j==='gen'?'off':'on';S.weather=j==='rain'?'rain':'clear';S.res.u=60;for(const c of Object.values(S.crew)){c.health=90}for(const g of Object.values(__dbg.scene._walk.crew))g.userData.nextWander=1e9;document.querySelector('[data-tab=crew]').click();document.querySelector('[data-tab=deck]').click();document.querySelector(`#locbar [data-loc=${l}]`).click()}""", [j, l, w]); await pg.wait_for_timeout(1800)
+            await pg.evaluate("""([j,l,w])=>{const S=__dbg.S;S.testJob=j;S.phase='day';S.clock=660;S.events=[];S.jobs=[];S.jobsToday=[];S.gen=j==='gen'?'off':'on';S.weather=j==='rain'?'rain':'clear';S.res.u=60;for(const c of Object.values(S.crew)){c.health=90}for(const g of Object.values(__dbg.scene._walk.crew))g.userData.nextWander=1e9;document.querySelector('[data-tab=crew]').click();document.querySelector('[data-tab=deck]').click();document.querySelector(`#locbar [data-loc=${l}]`).click()}""", [j, l, w]); await pg.wait_for_timeout(1800)
             ok = await pg.evaluate("j=>{if(!document.querySelector('#jobpill'))return 0;__dbg.openJob(j);return 1}", j); await pg.wait_for_timeout(700)
             kart = await pg.evaluate("()=>document.querySelector('#sheet')?.innerText||''")
             if not ok: o.append('İşler düğmesi yok')
