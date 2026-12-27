@@ -7,6 +7,10 @@ Azaleasan mobil oyunu. Armatörü 3.000 tonluk koster MV Azaleasan'ı sigorta pa
 - Yalnızca mobil, yalnızca dikey ekran. Web sürümü yayınlanmayacak; tarayıcı yalnızca geliştirme sırasında hızlı deneme için.
 - İlk etap yalnızca iOS (iPhone). Android şimdilik yok.
 
+## 0.48.2 — Yağmur sesi
+
+- Yağmur sesi %40 kısıldı ve yalnız güvertedeyken duyulur; odalarda ve menü sayfalarında susar (`audio.js rainLevel`, `mood.out`).
+
 ## 0.48.1 — Kahve içenler, Hamdi'nin sigarası
 
 - Masada her öğün 2-3 kişi çay yerine kahve içer (`scene.js coffee`, fincan `interiors.js teaGlass`); sıra güne ve öğüne göre değişir.

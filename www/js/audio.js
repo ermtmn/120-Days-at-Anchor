@@ -3,7 +3,7 @@
 // Hafif gerilim: derinden nabız ve alçak bir uğultu; gece ve kıtlıkta artar. Arkada dalga sesi ve gemi gıcırtısı.
 let ctx = null, master, musicBus, ambBus, verbIn, started = false;
 let prefs = { music: true, ambience: true };
-let mood = { night: 0, tension: 0.2, rain: 0, gen: 0, loc: 'deck' };
+let mood = { night: 0, tension: 0.2, rain: 0, gen: 0, loc: 'deck', out: false };   // out: oyuncu güvertede (yağmur yalnız orada duyulur; oda ve menülerde susar)
 const timers = new Set();
 function later(fn, ms) { const id = setTimeout(() => { timers.delete(id); try { if (ctx) fn(); } catch (e) {} }, ms); timers.add(id); }
 
@@ -114,13 +114,15 @@ function startSea() {
 }
 // Yağmur: beyaz gürültü (hışırtı) + seyrek damla tıkırtıları; hava yağmurluyken açılır
 let rainGain = null;
+export const rainLevel = () => mood.out ? mood.rain * 0.13 : 0;
+export const rainNow = () => rainGain ? rainGain.gain.value : null;   // sınama için
 function startRain() {
   const n = ctx.sampleRate * 3, b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < 0.002 ? 3 : 0.35);
   const src = ctx.createBufferSource(); src.buffer = b; src.loop = true;
   const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 900;
   const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 6500;
-  rainGain = ctx.createGain(); rainGain.gain.value = mood.rain * 0.22;
+  rainGain = ctx.createGain(); rainGain.gain.value = rainLevel();
   src.connect(hp).connect(lp).connect(rainGain).connect(ambBus); src.start();
 }
 function scheduleCreak() {
@@ -246,7 +248,7 @@ export function setPrefs(p) {
 export function setMood(m) {
   mood = { ...mood, ...m };
   if (seaGain && ctx) seaGain.gain.setTargetAtTime(0.14 + mood.night * 0.06 + mood.rain * 0.04, ctx.currentTime, 2);
-  if (rainGain && ctx) rainGain.gain.setTargetAtTime(mood.rain * 0.22, ctx.currentTime, 3);
+  if (rainGain && ctx) rainGain.gain.setTargetAtTime(rainLevel(), ctx.currentTime, mood.out ? 0.6 : 0.3);
   if (ctx) setGen();
 }
 let paused = false;

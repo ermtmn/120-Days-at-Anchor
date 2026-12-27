@@ -13,7 +13,7 @@ import { createScene } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.48.1';
+const VERSION = '0.48.2';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -221,7 +221,7 @@ function render() {
   $('#world').style.display = onDeck ? '' : 'none';
   $('#tabc').style.display = onDeck ? 'none' : '';
   const low = Math.min(...E.RES.map(k => S.res[k])), trust = E.avgTrust(S);
-  Audio.setMood({ gen: S.gen === 'on' ? 1 : 0, loc: onDeck && scene ? scene.location : 'deck', rain: S.weather === 'rain' ? 1 : 0, night: S.phase === 'night' ? 1 : S.phase === 'evening' ? 0.6 : 0, tension: Math.max(0.15, Math.min(1, (40 - low) / 30 + (50 - trust) / 40)) });
+  Audio.setMood({ gen: S.gen === 'on' ? 1 : 0, loc: onDeck && scene ? scene.location : 'deck', out: !!(onDeck && scene && scene.location === 'deck'), rain: S.weather === 'rain' ? 1 : 0, night: S.phase === 'night' ? 1 : S.phase === 'evening' ? 0.6 : 0, tension: Math.max(0.15, Math.min(1, (40 - low) / 30 + (50 - trust) / 40)) });
   if (onDeck) { scene.resume(); scene.resize(); scene.setState(S, { wave: S.events.map(id => CARD_BY_ID[id].speaker) }); renderLocbar(); renderSheet(); }
   else { scene.pause(); $('#tabc').innerHTML = { crew: crewView, hold: holdView, log: logView, settings: settingsView }[tab](); bindTab(); }
   bindTabbar();
@@ -286,7 +286,7 @@ function eventLoc(c) {
 }
 function glInfo() { try { return scene ? scene.gpu : ''; } catch (e) { return ''; } }
 function goLoc(k, auto = false) {
-  if (scene.location === k) return; scene.setLocation(k); Audio.setMood({ loc: k }); $('#marks').innerHTML = ''; renderLocbar(); if (auto) return;   // olay götürdüyse gezme görevi sayılmaz
+  if (scene.location === k) return; scene.setLocation(k); Audio.setMood({ loc: k, out: k === 'deck' }); $('#marks').innerHTML = ''; renderLocbar(); if (auto) return;   // olay götürdüyse gezme görevi sayılmaz
   const before = E.claimable(S); E.visit(S, k); E.save(S);
   if (E.claimable(S) > before) { $('#tabbar').innerHTML = tabbarHtml(); bindTabbar(); const qn = T().quests[[...S.quests.daily].find(q => q.prog && E.QUESTS[q.id].metric === 'v_' + k)?.id]; if (qn) toast('✓ ' + qn); }
 }
