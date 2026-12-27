@@ -479,7 +479,7 @@ details.credits { color: var(--mute); font-size: 12px; padding: 4px 6px 10px; } 
 .gift b { font-size: 13px; } .gift small { font-size: 10.5px; color: var(--mute); } .gift .gfx { font-size: 10.5px; color: var(--mute); line-height: 1.2; }
 .gift.ready { border-color: var(--brass); background: linear-gradient(180deg, rgba(242,181,60,.18), rgba(242,181,60,.05)); animation: stpulse 2.2s ease-in-out infinite; }
 .gift.ready .gico { background: var(--brass); color: #1b1406; } .gift.claimed { opacity: .55; } .gift.claimed .gico { color: #7fd19b; }
-.gift .qbtn { padding: 5px 12px; font-size: 12.5px; }
+.gift .qbtn { padding: 5px 12px; font-size: 12.5px; min-height: 36px; min-width: 60px; }
 .quest { display: flex; align-items: center; gap: 10px; }
 .quest .qic { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.05); color: var(--mute); flex: none; }
 .quest .qic .ic { width: 18px; height: 18px; } .quest.done .qic { background: var(--brass); color: #1b1406; } .quest.claimed .qic { color: #7fd19b; }

@@ -1564,6 +1564,9 @@ export function createScene(canvas) {
     return L.cnav = base;
   }
   const roomPath = (L, a, b) => L.route ? L.route(a, b) : L.floors ? [] : crewNav(L)?.path(a, b) || [];
+  const SMOKES = { yasar: true, hamdi: true };   // gün içinde masada otururken sigara içenler (sigara sağ elde, bardak solda)
+  // Kahve içenler: her öğün (sabah–akşam–gece) sırayla değişen iki üç kişi; öbürleri çay içer
+  function coffee(id) { const s = lastState, k = CREW_ORDER.indexOf(id), n = (s?.day || 1) * 3 + (s?.phase === 'evening' ? 1 : s?.phase === 'night' ? 2 : 0); return (k * 3 + n * 2) % 7 < 2 + n % 2; }
   const seatAt = (id, relax) => ({ loc: 'mess', pos: LOC.mess.seats[id], face: (LOC.mess.seatFace?.[id] ?? (LOC.mess.seats[id].z > 0 ? Math.PI : 0)), mode: 'sit', relax });
   // Gece olayında adı geçenler olayın yerindedir
   const NIGHT_DECK = [[-2.55, 8.3], [-1.75, 9.15], [-0.7, 9.3], [0.5, 9.3], [1.7, 9.2], [-1.2, 10.3], [0.0, 10.4]], NIGHT_STAND = { n_feud: [[-1.26, 0.3], [-0.74, -0.26]], s2n_theft: [[-1.5, -0.35]], n_rats: [[-1.5, -0.35]] };
@@ -1591,10 +1594,10 @@ export function createScene(canvas) {
     }
     if (s.phase === 'evening' && LOC.mess) return { loc: 'mess', pos: LOC.mess.seats[id], face: (LOC.mess.seatFace?.[id] ?? (LOC.mess.seats[id].z > 0 ? Math.PI : 0)), mode: 'sit' };
     const w = crew[id]?.userData.wander;
-    if (w?.loc === 'mess' && s.phase === 'day' && LOC.mess) return w.snap ? { ...seatAt(id), snap: true } : seatAt(id, id === 'yasar');   // salonda boş duran ayakta beklemez, oturur
+    if (w?.loc === 'mess' && s.phase === 'day' && LOC.mess) return w.snap ? { ...seatAt(id), snap: true } : seatAt(id, SMOKES[id]);   // salonda boş duran ayakta beklemez, oturur
     if (w && s.phase === 'day') return { loc: w.loc, pos: w.pos, face: w.face, mode: 'idle' };
     const loc = DAY_LOC[id](s);
-    if (loc === 'mess' && LOC.mess) return seatAt(id, id === 'yasar');
+    if (loc === 'mess' && LOC.mess) return seatAt(id, SMOKES[id]);
     if (loc === 'deck' || !LOC[loc]) return { loc: 'deck', pos: IDLE[id], face: FACE_CAM, mode: 'idle' };
     const L = LOC[loc]; return { loc, pos: L.idle[id] || new THREE.Vector3(0, 0, 0.5), face: L.face?.[id] ?? Math.PI, mode: 'idle' };
   }
@@ -1612,7 +1615,7 @@ export function createScene(canvas) {
   }
   function pickWander(id) {
     const g = crew[id], u = g.userData;
-    let loc = id === 'yasar' && Math.random() < 0.6 ? 'mess' : Math.random() < 0.55 ? u.loc : WANDER_LOCS[Math.floor(Math.random() * WANDER_LOCS.length)];
+    let loc = SMOKES[id] && Math.random() < (id === 'yasar' ? 0.6 : 0.35) ? 'mess' : Math.random() < 0.55 ? u.loc : WANDER_LOCS[Math.floor(Math.random() * WANDER_LOCS.length)];
     if (!LOC[loc] || (loc !== 'deck' && !LOC[loc].walk)) loc = 'deck';
     // ara sıra köprü kanadına çıkıp sigara içer (aynı anda en çok bir kişi bir noktada)
     if (Math.random() < 0.16) {
@@ -2039,7 +2042,7 @@ export function createScene(canvas) {
         if (clip === 'smoke' || over) smokeStep(g);
       }
       const tea = u.seated && u.loc === 'mess' && LOC.mess.tea?.[id];         // masada: çayını gerçekten eline alır
-      if (tea) { if (!u.act || u.act.smoking !== u.relax) { u.act?.home(); u.act = sitAct(id === 'yasar' ? 'l' : 'r', { home: tea.position, inv: tea.quaternion.clone().invert(), cup: tea.userData.cup }, { smoke: u.relax, reach: id === 'nehir' ? 0.06 : 0, seed: SIT_SEED[id], thick: id === 'levan' ? 0.006 : 0 }); } u.act.step(dt, t, u.speaking); }
+      if (tea) { if (!u.act || u.act.smoking !== u.relax) { u.act?.home(); u.act = sitAct(SMOKES[id] ? 'l' : 'r', { home: tea.position, inv: tea.quaternion.clone().invert(), cup: tea.userData.cup }, { smoke: u.relax, reach: id === 'nehir' ? 0.06 : 0, seed: SIT_SEED[id], thick: id === 'levan' ? 0.006 : 0 }); } u.act.step(dt, t, u.speaking); }
       else if (dist <= 0.05 && !u.path.length && (nTool = nightTool(id, u) || (u.mode === 'job' && u.job !== 'fish' && u.job))) {      // işin aleti elinde: kartta ne yazıyorsa onu yapar
         if (!u.act || u.act.job !== nTool) { u.act?.home(); const A = u.act = workAct(nTool); if (A) { A.home = () => g.remove(A.tool); g.add(A.tool); crewLite(g, u.loc === 'deck'); } } u.act?.step(dt, t); }
       else if (u.act) { u.act.home(); u.act = null; }
@@ -2048,7 +2051,7 @@ export function createScene(canvas) {
       if (u.person && g.visible) { u.person.setClip(clip, clip === 'walk' ? 1.25 : 1, over); u.person.update(t, dt, u.gaze, u.act); }
     }
     separate(); yieldStep(t);
-    nameTags(); LOC.mess?.setTea?.(id => active === 'mess' && crew[id].visible && crew[id].userData.loc === 'mess' && crew[id].userData.seated);
+    nameTags(); LOC.mess?.setTea?.(id => active === 'mess' && crew[id].visible && crew[id].userData.loc === 'mess' && crew[id].userData.seated, coffee);
     if (active === 'deck') for (const d of DOORS) {      // yaklaşan biri varsa kapı açılır
       const near = Object.values(crew).some(c => c.visible && c.userData.loc === 'deck' && Math.hypot(c.position.x - d.at.x, c.position.z - d.at.z) < 1.0 && Math.abs(c.position.y - d.at.y) < 1.2);
       d.open += ((near ? 1 : 0) - d.open) * Math.min(1, dt * 4); d.hinge.rotation.y = -d.open * 1.75;
@@ -2200,7 +2203,7 @@ export function createScene(canvas) {
   function heldCheck(g) {
     const u = g.userData, B = u.person?.bones, o = [], CM = 146; if (!B) return o; const C = cigs[g.uuid];
     if (C?.m.visible) { const gp = B.index_02_r.getWorldPosition(new THREE.Vector3()).add(B.middle_02_r.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5); o.push(['sigara elde değil', C.m.getWorldPosition(new THREE.Vector3()).distanceTo(gp) * CM, 1.5]); if (C.mouthK > 0.97) o.push(['sigara ağza gelmiyor', u.person.root.localToWorld(u.person.poser.mouth()).distanceTo(gp) * CM, 9]); C.near = Math.min(C.near ?? 99, u.person.root.localToWorld(u.person.poser.mouth()).distanceTo(gp) * CM); }
-    if (active === 'deck' && u.job === 'fish' && !u.fishBreak && props.rod.visible && !props.fishT.brk) { const r = props.rod; r.updateMatrixWorld(true); for (const s of ['l', 'r']) for (const f of ['index_03_', 'thumb_03_']) { const p = r.worldToLocal(B[f + s].getWorldPosition(new THREE.Vector3())); o.push(['el oltaya değmiyor ' + s, Math.hypot(p.x, p.y) * CM, 4.5]); } }
+    if (active === 'deck' && u.job === 'fish' && !u.fishBreak && props.rod.visible && !props.fishT.brk) { const r = props.rod; r.updateMatrixWorld(true); for (const s of ['l', 'r']) for (const f of ['index_03_', 'thumb_03_']) { const p = r.worldToLocal(B[f + s].getWorldPosition(new THREE.Vector3())); o.push(['el oltaya değmiyor ' + s, Math.hypot(p.x, p.y) * CM, 5]); } }
     return o;
   }
   function makeCig() {

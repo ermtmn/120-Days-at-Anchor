@@ -7,6 +7,12 @@ Azaleasan mobil oyunu. Armatörü 3.000 tonluk koster MV Azaleasan'ı sigorta pa
 - Yalnızca mobil, yalnızca dikey ekran. Web sürümü yayınlanmayacak; tarayıcı yalnızca geliştirme sırasında hızlı deneme için.
 - İlk etap yalnızca iOS (iPhone). Android şimdilik yok.
 
+## 0.48.1 — Kahve içenler, Hamdi'nin sigarası
+
+- Masada her öğün 2-3 kişi çay yerine kahve içer (`scene.js coffee`, fincan `interiors.js teaGlass`); sıra güne ve öğüne göre değişir.
+- Hamdi de Yaşar gibi gündüz salonda otururken sigara içer (`SMOKES`), salona daha sık uğrar.
+- Hediye "Aç" düğmesi büyüdü; İngilizce ihtiyaç satırı düzeltildi. Oyuncu: HIZ=1 hızlı akış, DOK kayıt dökümü, İngilizce oyunda Türkçe metin denetimi.
+
 ## 0.48.0 — İşler ve görevler dönüşümlü
 
 - Her kişinin 3–5 işi var; panoya her gün yalnız bir kısmı çıkar (`jobs.js board`), dün yapılan bugün gelmez. Jeneratör, su, yemek, balık ve yağmur suyu her gün durur.

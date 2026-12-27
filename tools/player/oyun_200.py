@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 from temas import LIB, LOOK, EL, CANLI
 from govde import YUZEY
 from gorev import BEK
-TIP = os.environ.get('TIP', 'ozenli'); GUN = int(os.environ.get('GUN', '200'))
+TIP = os.environ.get('TIP', 'ozenli'); GUN = int(os.environ.get('GUN', '200')); HIZ = os.environ.get('HIZ') == '1'   # HIZ=1: yalnız kart, metin ve düğme akışı; odalara ve işlere yakından bakmaz
 IGNORE = [r'GPU stall', r'favicon', r'context lost', r'CONTEXT_LOST']
 LOC = {k: v[0] for k, v in BEK.items()}; WHO = {k: v[1] for k, v in BEK.items()}   # iş listesi tek yerde: tools/gozcu/gorev.py
 AD = dict(riza='Rıza', hamdi='Hamdi', yasar='Yaşar', levan='Levan', deniz='Deniz', nehir='Nehir', tarik='Tarık')
@@ -98,7 +98,7 @@ def kapat(r):
     if has(r, '#sheet.on [data-act=close]'): tap(r, '#sheet [data-act=close]', 'kartı kapat'); r.wait(.2)
 def isine_bak(r, j):   # başlattığı işin yanına gidip bakar: karakter kartta yazan işi, o işin aletiyle mi yapıyor
     l, w, _, al, _ = BEK[j]
-    if Z.setdefault('isg', {}).get(j, 0) >= 3: return
+    if HIZ or Z.setdefault('isg', {}).get(j, 0) >= 3: return
     r.page.evaluate("l=>{__dbg.scene.setLocation(l);__dbg.scene.setState(__dbg.S)}", l)
     for _ in range(200):
         r.page.wait_for_timeout(300)
@@ -123,7 +123,7 @@ def tempo(r):
         for m, n in sorted(Z.get(k, {}).items(), key=lambda q: -q[1])[:10]: r.log('TOPLAM', f'{n}× {t}: {m}')
 CL = None
 def gozle(r):   # oynarken etrafına da bakar: el-eşya teması, bakışlar, masaya giren beden (tools/gozcu/temas.py); üç kez üst üste görülen bildirilir
-    if not r.page.evaluate("()=>!!window.__dbg?.scene?._walk?.crew.yasar.userData.person"): return
+    if HIZ or not r.page.evaluate("()=>!!window.__dbg?.scene?._walk?.crew.yasar.userData.person"): return
     if not r.page.evaluate("()=>!!window.__tm"): r.page.evaluate(LIB); r.page.evaluate(YUZEY)
     L = set(r.page.evaluate(LOOK)[0]) | set(r.page.evaluate(EL)) | set(r.page.evaluate(CANLI)) | {x for x in r.page.evaluate('__govde()') if 'baldır' not in x and not ('yasar' in x or 'deniz' in x) or 'gövde' in x or 'baş' in x}; G = Z.setdefault('goz', {}); Z['bakis'] = Z.get('bakis', 0) + 1
     for k in list(G):
@@ -134,7 +134,7 @@ def gozle(r):   # oynarken etrafına da bakar: el-eşya teması, bakışlar, mas
 def play(r):
     global CL
     if 'w0' not in Z:   # 5. günden sonra düğmeler arası oyalanma kısalır (reklam süresi hariç), 200 gün makul sürede bitsin
-        Z['w0'] = r.wait; r.wait = lambda sn: Z['w0'](sn if sn >= 3 or Z['day'] <= 5 else sn * .4)
+        Z['w0'] = r.wait; r.wait = lambda sn: Z['w0'](sn * .2 if HIZ else sn if sn >= 3 or Z['day'] <= 5 else sn * .4)
     import __main__; CL = __main__.COLLECT; r.js(JS)
     if Z['over']: r.t0 = -1e9; return True            # bitti: ana döngü dursun
     if not Z['boot']:
@@ -146,6 +146,9 @@ def play(r):
         if r.a.dil.startswith('en') and not has(r, '[data-l=en].on'): r.log('HATA', 'telefon İngilizce ama oyun Türkçe açıldı')
         tap(r, '#cap', 'ad kutusu'); r.page.keyboard.type('Ermet', delay=50); r.page.keyboard.press('Enter'); tap(r, '#go', 'Başla')
         r.page.wait_for_function('()=>window.__dbg&&window.__dbg.scene&&window.__dbg.scene.ready', timeout=60000); r.wait(1.5); Z['boot'] = True; Z['c0'] = {k: Z[k] for k in ('taps', 'looks', 'wait', 'read', 'ads')}; return True
+    if r.a.dil.startswith('en'):   # İngilizce oyunda Türkçe kalmış metin
+        for t in r.page.evaluate("()=>[...document.querySelectorAll('body *')].filter(e=>e.offsetParent&&![...e.children].length).map(e=>e.innerText||'').filter(t=>/[ğışİĞŞçöüÇÖÜ]/.test(t.replace(/Yaşar|Rıza|Tarık|İstanbul|Türkçe/g,'')))"):
+            if t not in Z.setdefault('tr', set()): Z['tr'].add(t); r.log('DİL', 'İngilizce oyunda Türkçe metin: ' + t[:120]); shot(r, f"dil_{len(Z['tr'])}")
     gozle(r); clear(r); st = S(r, "({d:S.day,p:S.phase,c:S.clock,e:S.events.length,j:S.jobs.length,n:S.nightCard,s:S.report&&S.report.seen,k:S.stats.cards})")
     if has(r, '.journalv'):
         aud(r, 'son_ekrani'); r.log('MAÇ', 'SON: ' + r.page.inner_text('.jhead').replace('\n', ' · ')[:230]); shot(r, 'son_ust'); r.page.evaluate("()=>document.querySelector('.journalv').scrollTo(0,9999)"); shot(r, 'son_alt'); tempo(r); Z['over'] = True; return True
@@ -153,6 +156,7 @@ def play(r):
     if st['d'] != Z['day']:
         now = {k: Z[k] for k in Z['c0']}; Z['days'].append({k: now[k] - Z['c0'][k] for k in now} | dict(d=Z['day'])); Z['c0'] = now; Z['day'] = st['d']
         if st['d'] % 10 == 0 or st['d'] == 5: r.log('MAÇ', f"{st['d']}. gün " + S(r, "Object.entries(S.res).map(([k,v])=>k+Math.round(v)).join(' ')+' | '+Object.entries(S.crew).map(([k,p])=>k+(p.onboard?' '+[p.trust,p.morale,p.health].map(Math.round).join('/'):' GİTTİ')).join(', ')"))
+        if os.environ.get('DOK'): open(os.environ['DOK'], 'w').write(r.page.evaluate("()=>JSON.stringify(__dbg.S)"))   # koşu yarıda kalırsa buradan sürdürülür
         if st['d'] > GUN: tempo(r); Z['over'] = True; return True
     key = json.dumps(st) + str(Z['wait']) + str(len(Z['done'])); Z['idle'] = Z['idle'] + 1 if key == Z['last'] else 0; Z['last'] = key
     if Z['idle'] == 8: r.log('HATA', 'oyun ilerlemiyor: ' + key); shot(r, f"takildi_{st['d']}")
@@ -160,7 +164,7 @@ def play(r):
     d, one = st['d'], lambda n: (n, st['d']) not in Z['done'] and not Z['done'].add((n, st['d']))
     if not has(r, '#tabbar'): return False
     tab(r, 'deck')
-    if one('goz_' + st['p']) and (st['p'] != 'day' or d % 2):   # her akşam ve gece salona, gün aşırı başka bir bölüme uğrayıp insanlara bakar
+    if not HIZ and one('goz_' + st['p']) and (st['p'] != 'day' or d % 2):   # her akşam ve gece salona, gün aşırı başka bir bölüme uğrayıp insanlara bakar
         was = S(r, '__dbg.scene.location'); r.page.evaluate("l=>{__dbg.scene.setLocation(l);__dbg.scene.setState(__dbg.S)}", 'mess' if st['p'] != 'day' else ['mess', 'bridge', 'engine', 'mess', 'hold'][d // 2 % 5])
         for _ in range(7): r.page.wait_for_timeout(350); gozle(r)
         r.page.evaluate("l=>{__dbg.scene.setLocation(l);__dbg.scene.setState(__dbg.S)}", was)

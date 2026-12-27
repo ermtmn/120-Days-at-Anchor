@@ -417,7 +417,15 @@ function teaGlass() {
   const cup = new THREE.Group(); cup.name = 'cup'; g.add(cup); g.userData.cup = cup;   // elde kalkan bardak; tabak ve kaşık masada kalır
   cup.add(new THREE.Mesh(new THREE.LatheGeometry(v([[0, 0.006], [0.0155, 0.007], [0.0185, 0.018], [0.0135, 0.034], [0.0175, 0.05], [0, 0.05]]), 20), M(0x9a2f0c, { roughness: 0.15 })));
   const o = new THREE.Mesh(new THREE.LatheGeometry(v([[0.017, 0.005], [0.02, 0.018], [0.0148, 0.034], [0.02, 0.06]]), 20), glass); cup.add(o);
-  const sp = box(0.05, 0.002, 0.005, M(0xc9cdcb, { metalness: 0.9, roughness: 0.25 }), 0.012, 0.0105, 0.029); sp.rotation.y = 0.35; g.add(sp); return g;
+  const sp = box(0.05, 0.002, 0.005, M(0xc9cdcb, { metalness: 0.9, roughness: 0.25 }), 0.012, 0.0105, 0.029); sp.rotation.y = 0.35; g.add(sp);
+  // Kahve: aynı tabakta, aynı tutuş ölçüsünde kulplu beyaz fincan (boğazı bardakla aynı, el değişmeden oturur); hangisi içiliyorsa o görünür
+  const por = M(0xf4f1ea, { roughness: 0.28, side: THREE.DoubleSide }), cof = new THREE.Group(), glassTea = cup.children.slice(); cof.name = 'kahve';
+  cof.add(new THREE.Mesh(new THREE.LatheGeometry(v([[0, 0.006], [0.012, 0.006], [0.0158, 0.016], [0.0172, 0.034], [0.0186, 0.05], [0.02, 0.06], [0.0186, 0.06], [0.0172, 0.05], [0.0158, 0.034]]), 26), por));
+  cof.add(new THREE.Mesh(new THREE.LatheGeometry(v([[0.0176, 0.0525], [0.0145, 0.0528], [0, 0.0528]]), 24), M(0x2a150a, { roughness: 0.25 })));
+  cof.add(new THREE.Mesh(new THREE.TorusGeometry(0.0163, 0.0012, 6, 26), M(0x8a5a33, { roughness: 0.6 }))); { const f = cof.children[2]; f.rotation.x = Math.PI / 2; f.position.y = 0.0526; }   // köpük halkası
+  cof.add(new THREE.Mesh(new THREE.TorusGeometry(0.0095, 0.0022, 8, 18, Math.PI * 1.15), por)); { const h = cof.children[3]; h.rotation.z = -Math.PI * 0.575; h.position.set(0.0165, 0.03, 0); }
+  cof.visible = false; cup.add(cof);
+  g.userData.drink = c => { cof.visible = c; for (const m of glassTea) m.visible = !c; }; return g;
 }
 function bridge() {
   const BDZ = 0.2;   // kapı: konsolun ve telsiz rafının arkasında, önü açık
@@ -657,10 +665,10 @@ function mess() {
   const exitAt = V(-W / 2 + 0.15, 1.2, -0.45);   // koridora çıkış kapısı
   const SEATS = { riza: V(0.86, 0, -0.23), hamdi: V(1.3, 0, -0.23), levan: V(1.75, 0, -0.23), deniz: V(0.86, 0, 0.71), yasar: V(1.3, 0, 0.74), nehir: V(1.75, 0, 0.72), tarik: V(2.19, 0, 0.24) }, tea = {};
   { const c = swivelChair(); c.scale.setScalar(S); c.position.set(2.215, 0, 0.24); c.rotation.y = -Math.PI / 2; g.add(c); }   // masanın başı: Tarık
-  for (const [id, p] of Object.entries(SEATS)) { const q = teaGlass(); const S = p.z > 0 ? -1 : 1, L = id === 'yasar'; if (id === 'tarik') q.position.set(p.x - 0.315, 0.514, p.z - 0.095); else q.position.set(p.x + (L ? 1 : -1) * S * 0.095, 0.514, p.z + S * (L ? 0.335 : 0.315)); q.rotation.y = p.x * 3; q.visible = false; q.userData.noWear = true; g.add(q); tea[id] = q; }   // oturanın önünde çayı
+  for (const [id, p] of Object.entries(SEATS)) { const q = teaGlass(); const S = p.z > 0 ? -1 : 1, L = id === 'yasar' || id === 'hamdi'; if (id === 'tarik') q.position.set(p.x - 0.315, 0.514, p.z - 0.095); else q.position.set(p.x + (L ? 1 : -1) * S * 0.095, 0.514, p.z + S * (id === 'yasar' ? 0.335 : 0.315)); q.rotation.y = p.x * 3; q.visible = false; q.userData.noWear = true; g.add(q); tea[id] = q; }   // oturanın önünde çayı
   const tray = fullAshtray(); tray.position.set(1.57, 0.512, 0.27); g.add(tray);
   return {
-    tea, setTea(f) { for (const id in tea) tea[id].visible = !!f(id); },
+    tea, setTea(f, coffee) { for (const id in tea) { const on = !!f(id); if (on && !tea[id].visible) tea[id].userData.drink(!!coffee?.(id)); tea[id].visible = on; } },   // içecek masaya otururken seçilir, elindeyken değişmez
     exit: { floor: 1, at: exitAt }, scene, cam: Object.assign(rig(V(0, 0.75, 0), 6.2, 0.62, 0.28, 5.0), { yaw: -0.5 }), eye0: V(0.35, 1.12, 1.22),   // bölmenin ucunda: hem kuzine hem salon görünür
     walk: [V(-1.2, 0, 0.3), V(-0.5, 0, 0.85), V(0.42, 0, 0.9), V(0.42, 0, -0.75), V(-1.5, 0, -0.35)], fitH: H, fitD: D,
     // Bölmenin ve masanın içinden geçmesinler: kuzineden salona bölmenin ucundaki geçitten (z≈0.85) geçilir,

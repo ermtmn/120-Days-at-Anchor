@@ -481,7 +481,7 @@ export const STR = {
     whereL: 'Now', doingL: 'Working on', moodL: 'Mood', needL: 'Needs',
     statHelp: { trust: 'Trust in you. If it drops too far, they leave the ship.', morale: 'Morale. When low, trust erodes too.', health: 'Health. At zero, an evacuation is needed.' },
     moods: { hopeful: 'Hopeful', tired: 'Tired but holding on', tense: 'Tense', angry: 'Angry', sick: 'Sick' },
-    needs: { health: 'Needs rest and a proper meal', trust: 'Waiting for a sign from you', morale: 'Needs something to lift him', none: 'Fine for now' },
+    needs: { health: 'Rest and a proper meal', trust: 'A sign from you', morale: 'Something to lift the spirits', none: 'Nothing for now' },
     topics: {
       ask: ['How are you?', 'Ask how he is doing'],
       family: ['Tell me about your family', 'Ask about his past and loved ones'],
