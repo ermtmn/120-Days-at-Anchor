@@ -387,16 +387,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #coach .cbtn button { background: none; border: 0; font: inherit; font-size: 14px; padding: 6px 4px; color: #6b7a88; }
 #coach .cbtn .cok { color: #b07b12; font-weight: 700; padding: 6px 10px; }
 
-/* Gelir: Tam Sürüm, reklamlar, geri al (0.27) */
-.fakead { position: fixed; inset: 0; z-index: 120; background: rgba(4, 10, 16, .82); display: grid; place-items: center; }
-.fakead-c { width: 78%; background: #f4efe3; color: #1b2a3a; border-radius: 18px; padding: 22px; text-align: center; }
-.fakead-c small { display: block; font-size: 11px; letter-spacing: .1em; opacity: .6; }
-.fakead-c b { display: block; font-size: 20px; margin: 8px 0; }
-.fakead-c i { display: block; font-style: normal; font-size: 28px; height: 36px; }
-.fakead-c button { margin-top: 10px; border: 0; background: #1b2a3a; color: #fff; padding: 10px 18px; border-radius: 12px; font: inherit; }
-.undo { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 150px); z-index: 30; display: flex; align-items: center; gap: 6px;
-  background: rgba(15, 28, 42, .92); color: #eef3f7; border: 1px solid rgba(227, 176, 75, .5); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 14px; }
-.undo svg { width: 18px; height: 18px; } .undo small { background: #e3b04b; color: #1b2a3a; border-radius: 999px; padding: 0 7px; font-weight: 700; }
+/* Gelir: Tam Sürüm (0.27) */
 .sh.pay p { line-height: 1.45; }
 .paylist { margin: 6px 0 12px; padding-left: 20px; line-height: 1.6; font-size: 14.5px; }
 .sh.pay .cta { width: 100%; margin-top: 8px; }
@@ -502,10 +493,10 @@ details.credits { color: var(--mute); font-size: 12px; padding: 4px 6px 10px; } 
 /* dokunuş her zaman düğmenin kendisine gelsin (içerik güncellenirken dokunuş kaybolmasın) */
 #endday *, .mk *, .tmr *, .cta *, .locbar button * { pointer-events: none; }
 .sh .acts.one { grid-template-columns: 1fr; }
-.sh .acts .adbtn { display: flex; align-items: center; gap: 12px; justify-content: center; background: linear-gradient(#e9b949,#c9952c); color: #1b1408; border-color: #f3d27a; }
-.sh .acts .adbtn svg { width: 26px; height: 26px; }
-.sh .acts .adbtn small { color: #3b2a0c; }
-.sh .acts .adbtn[disabled] { opacity: .45; }
+.sh .acts .boostbtn { display: flex; align-items: center; gap: 12px; justify-content: center; background: linear-gradient(#e9b949,#c9952c); color: #1b1408; border-color: #f3d27a; }
+.sh .acts .boostbtn svg { width: 26px; height: 26px; }
+.sh .acts .boostbtn small { color: #3b2a0c; }
+.sh .acts .boostbtn[disabled] { opacity: .45; }
 .topic.unfair small { color: #e7a08f; }
 
 /* ---- Giriş ekranı (tek ekran, kaydırmasız) ---- */
@@ -566,7 +557,7 @@ details.credits { color: var(--mute); font-size: 12px; padding: 4px 6px 10px; } 
 .intro .shipinfo span { white-space: normal; }
 .setwrap .stlink { min-height: 40px; }
 
-.sh .acts .adbtn { flex-direction: row; } .sh .acts .adbtn span { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.sh .acts .boostbtn { flex-direction: row; } .sh .acts .boostbtn span { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .ration b { color: var(--ink); }
 .card2 .acts button small.warn { color: #a3341f; font-weight: 600; } .card2.nightc .acts button small.warn { color: #f0a08c; }
 #endday { max-width: calc(100% - 140px); }

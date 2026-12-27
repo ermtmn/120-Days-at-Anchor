@@ -255,7 +255,7 @@ let paused = false;
 export function pause() { paused = true; if (ctx && ctx.state === 'running') ctx.suspend(); }
 export function resume() { paused = false; if (ctx && started && ctx.state !== 'running') ctx.resume().catch(() => {}); }
 
-// iOS sesi zaman zaman keser: reklam, bildirim, arama, ekran kilidi ya da WebKit'in "interrupted" durumu.
+// iOS sesi zaman zaman keser: bildirim, arama, ekran kilidi ya da WebKit'in "interrupted" durumu.
 // Bekçi: oyun görünürken bağlam durmuşsa yeniden başlatır; saat ilerlemiyorsa bağlamı baştan kurar. Böylece müzik ve ortam sesi hiç bitmez.
 let lastT = -1, stall = 0;
 function rebuild() {

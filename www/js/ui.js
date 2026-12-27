@@ -13,7 +13,7 @@ import { createScene } from './scene.js';
 import * as Audio from './audio.js';
 import { sortedCountries, flagEmoji, countryName, defaultFlag, mvName } from './countries.js';
 
-const VERSION = '0.48.2';
+const VERSION = '0.49.0';
 const app = document.getElementById('app');
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 // Yalnızca tarayıcıda geliştirme için: ?ts=60 süreleri 60 kat hızlandırır
@@ -96,36 +96,7 @@ function fmt(ms) {
 }
 function fmtDur(sec) { if (sec < 90) return lang === 'tr' ? `${sec} sn` : `${sec} s`; const m = Math.round(sec / 60); return lang === 'tr' ? `${m} dk` : `${m} min`; }
 
-// ---------- Gelir: reklam, satın alma, geri alma ----------
-// Web'de (tarayıcı testi) sahte reklam: 3 sn'lik kart
-M.setFakeAd(kind => new Promise(res => {
-  const t = T(), el = document.createElement('div'); el.className = 'fakead';
-  el.innerHTML = `<div class="fakead-c"><small>${t.adTest}</small><b>${kind === 'rewarded' ? t.adRewarded : t.adInter}</b><i></i><button>${t.close}</button></div>`;
-  document.body.appendChild(el); let ok = false; setTimeout(() => { ok = true; el.querySelector('i').textContent = '✓'; }, 3000);
-  el.querySelector('button').onclick = () => { el.remove(); res(ok ? 'rewarded' : 'dismissed'); };
-}));
-async function watchAd(onReward) {
-  if (S && E.onboard(S)) {}
-  const r = await M.rewarded();
-  if (r === 'rewarded') { onReward(); return true; }
-  toast(r === 'unavailable' ? T().adNone : T().adSkipped); return false;
-}
-// Kararı geri al: her karardan hemen önceki durum (oyun başına 3 kez, ödüllü reklamla)
-let undoSnap = null, undoUntil = 0;
-const UNDO_MAX = 3;
-function snapUndo() { undoSnap = JSON.stringify(S); undoUntil = performance.now() + 15000; }
-function undoLeft() { return UNDO_MAX - (S?.monet?.undo || 0); }
-function renderUndo() {
-  let el = document.getElementById('undo');
-  const show = S && tab === 'deck' && undoSnap && performance.now() < undoUntil && undoLeft() > 0 && S.phase !== 'end' && !$('#sheet.on');
-  if (!show) { if (el) el.remove(); return; }
-  if (!el) {
-    const host = document.getElementById('dk') || app; host.insertAdjacentHTML('beforeend', `<button id="undo" class="undo"></button>`); el = document.getElementById('undo');
-    el.onclick = () => { haptic(); const snap = undoSnap; const used = (S.monet?.undo || 0) + 1;
-      watchAd(() => { S = JSON.parse(snap); S.monet = S.monet || {}; S.monet.undo = used; undoSnap = null; E.save(S); if (scene) scene.setState(S); render(); toast(T().undone); }); };
-  }
-  el.innerHTML = `${icon('undo')}${T().undo} <small>${undoLeft()}</small>`;
-}
+// ---------- Gelir: Tam Sürüm ----------
 // Devam et: kötü sona düşülen günün sabahına dön (oyun başına 1 kez)
 const MORNING = 'anchor120.morning';
 function saveMorning() { try { localStorage.setItem(MORNING, JSON.stringify(S)); } catch (e) {} }
@@ -248,12 +219,8 @@ function build() {
   $('#endday').onclick = () => {
     const st = edState(); if (!st) return;
     const t = T();
-    if (st.act === 'sleep') { haptic('medium'); Audio.sfx('bell'); undoSnap = null;
-      // Geçiş reklamı yalnız gece → sabah arasında, dokunuşun hemen ardından: kart açıkken gelip yanlış dokunuşa yol açmasın.
-      // Yalnız ücretsiz bölümde, rehber günlerinden sonra, en fazla 3 günde bir
-      S.monet = S.monet || {}; const ad = !M.isFull() && S.day > 3 && S.day <= M.FREE_DAYS && S.day - (S.monet.lastInter || 0) >= 3;
-      if (ad) S.monet.lastInter = S.day;
-      E.sleep(S); render(); if (ad && S.phase !== 'end') M.interstitial(); return; }
+    if (st.act === 'sleep') { haptic('medium'); Audio.sfx('bell');
+      E.sleep(S); render(); return; }
     if (st.act === 'event') {
       // Bekleyen ilk olayın bölümüne git ve kartı aç
       haptic(); const id = S.events[0]; goLoc(eventLoc(CARD_BY_ID[id])); sheet = { type: 'event', id }; renderSheet(); { const w = CARD_BY_ID[id].speaker; if (E.CREW.includes(w)) setTimeout(() => scene?.focusCast(w), 60); } return;
@@ -264,7 +231,7 @@ function build() {
     if (st.act === 'jobs') { haptic(); toast(t.waitJobs); sheet = { type: 'jobs' }; renderSheet(); return; }
     if (st.act === 'crew') { haptic(); sheet = { type: 'jobs' }; renderSheet(); return; }
     if (S.day >= M.FREE_DAYS && !M.isFull()) { haptic(); sheet = { type: 'pay' }; M.price().then(p => { payPrice = p; if (sheet?.type === 'pay') renderSheet(); }); renderSheet(); return; }
-    haptic('medium'); Audio.sfx('bell'); sheet = null; undoSnap = null; E.endDay(S); render();
+    haptic('medium'); Audio.sfx('bell'); sheet = null; E.endDay(S); render();
   };
   requestAnimationFrame(loop);
 }
@@ -308,7 +275,7 @@ function loop() {
   if (!S || S.phase === 'end' || tab !== 'deck') return;
   const t = now();
   if (t - lastTick > 500) {
-    lastTick = t; coachCheck(); renderUndo(); if (tab === 'deck') updateEndday();
+    lastTick = t; coachCheck(); if (tab === 'deck') updateEndday();
     const done = E.tick(S, t);
     for (const j of S.jobs) if (j.queued) { j.queued = false; scheduleJobNotif(j); }   // sıradaki emir başladı
     if (done.length) {
@@ -581,7 +548,7 @@ function jobSheet(id) {
   if (run) {
     foot = `<div class="timer" id="jobtimer" data-rem="${id}">${fmt(E.remaining(run, now()))}</div>
       ${JOB_LOC[id][0] !== scene.location || !sheet.seen ? `<button class="cta ghost" data-act="seejob">${t.jobSee(who)}</button>` : ''}
-      <div class="acts one"><button data-act="boost" class="adbtn" ${run.boosted ? 'disabled' : ''}>${icon('play')}<span><b>${t.boost[0]}</b><small>${t.boost[1]}</small></span></button></div>`;
+      <div class="acts one"><button data-act="boost" class="boostbtn" ${E.canBoost(S, id) ? '' : 'disabled'}>${icon('fast')}<span><b>${t.boost[0]}</b><small>${t.boost[E.canBoost(S, id) ? 1 : 2]}</small></span></button></div>`;
   } else if (st === 'ready') foot = `<button class="cta" data-act="start" data-id="${id}">${t.start2} · ${fmtDur(E.jobDur(S, id))}</button>`;
   else foot = `<p class="muted">${t.state[st] || ''}</p>`;
   return `<div class="sh"><div class="shh">${icon(def.icon)}<b>${name}</b><button class="x" data-act="close" aria-label="${t.close}">×</button></div>
@@ -629,7 +596,7 @@ function bindSheet() {
   const box = $('#sheet');
   box.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
     const a = b.dataset.act; haptic();
-    if (a === 'report') { S.report.seen = true; E.save(S); saveMorning(); if (S.day >= 4) M.startAds(); }
+    if (a === 'report') { S.report.seen = true; E.save(S); saveMorning(); }
     if (a === 'buy') { doBuy(); return; }
     if (a === 'restore') { doRestore(); return; }
     if (a === 'testunlock') { M.testUnlock(); toast(T().bought); sheet = null; render(); return; }
@@ -643,7 +610,7 @@ function bindSheet() {
       if (r?.accident) toast(T().accident(T().crew[JOBS[sheet.id].who][0]));
       const j = S.jobs.find(x => x.id === sheet.id); if (j) scheduleJobNotif(j);
     }
-    if (a === 'boost') { const id = sheet.id; watchAd(() => { E.boost(S, id, now()); const j = S.jobs.find(x => x.id === id); if (j) scheduleJobNotif(j); E.save(S); render(); }); return; }
+    if (a === 'boost') { const id = sheet.id; if (E.boost(S, id, now())) { const j = S.jobs.find(x => x.id === id); if (j) scheduleJobNotif(j); E.save(S); } render(); return; }
     render();
   });
   box.querySelectorAll('[data-pass]').forEach(b => b.onclick = () => doPass(b.dataset.pass));
@@ -806,7 +773,7 @@ function holdView() {
 function boatHtml() {
   const t = T(), used = S.monet?.boatDay === S.day;
   return `<div class="boat ${used ? 'used' : ''}">${icon('boat')}<div class="grow"><b>${t.boatTitle}</b><small>${used ? t.boatUsed : t.boatText(rewardText({ f: 3, fKind: 'cans', w: 4, sup: { soap: 3, tp: 8 } }).replace(/<[^>]+>/g, ''))}</small></div>
-    ${used ? '' : `<button class="qbtn" data-boat="1">${M.isFull() ? t.boatCall : t.boatAd}</button>`}</div>`;
+    ${used ? '' : `<button class="qbtn" data-boat="1">${t.boatCall}</button>`}</div>`;
 }
 // Görev ödülü: hayatta kalma kaynağı, miktar ve birimiyle (ör. "4 kg pirinç", "160 lt mazot")
 function rewardText(fx) {
@@ -868,7 +835,6 @@ function settingsView() {
     <h4 class="sethd">${t.setMore}</h4>
     <div class="pane slim">
       ${full ? `<button class="setrow" data-pay="restore"><span>${t.restore}</span><b>›</b></button>` : ''}
-      <button class="setrow" data-pay="privacy"><span>${t.adPriv}</span><b>›</b></button>
       <a class="setrow" href="https://azaleasan.com" target="_blank" rel="noopener"><span>${t.privacy}</span><b>›</b></a>
       ${M.canTestUnlock() ? `<button class="setrow" data-pay="${full ? 'testlock' : 'testunlock'}"><span>${t.testLabel}</span><b>${full ? t.testLockB : t.testUnlockB}</b></button>` : ''}
     </div>
@@ -886,9 +852,9 @@ function bindTab() {
     const id = b.dataset.who, sf = E.shownFx(S, id, E.talkPreview(S, id, b.dataset.topic)), r = E.talk(S, id, b.dataset.topic); if (!r) return; r.fx = sf;
     talkRes = { id, topic: b.dataset.topic, ...r }; talkOpen = null; E.save(S); haptic(); render();
   });
-  app.querySelectorAll('[data-boat]').forEach(b => b.onclick = () => { haptic(); watchAd(() => { if (E.supplyBoat(S)) { E.save(S); Audio.sfx('coin'); toast(T().boatCame); render(); } }); });
+  app.querySelectorAll('[data-boat]').forEach(b => b.onclick = () => { haptic(); if (E.supplyBoat(S)) { E.save(S); Audio.sfx('coin'); toast(T().boatCame); render(); } });
   app.querySelectorAll('[data-pay]').forEach(b => b.onclick = () => { haptic(); const a = b.dataset.pay;
-    if (a === 'buy') doBuy(); else if (a === 'restore') doRestore(); else if (a === 'privacy') M.privacyOptions().then(ok => { if (!ok) toast(T().adPrivNone); });
+    if (a === 'buy') doBuy(); else if (a === 'restore') doRestore();
     else if (a === 'testlock') { M.testLock(); render(); } else if (a === 'testunlock') { M.testUnlock(); render(); } });
   app.querySelectorAll('[data-gift]').forEach(b => b.onclick = () => { const fx = E.claimGift(S, +b.dataset.gift); if (fx) { E.save(S); haptic('heavy'); Audio.sfx('coin'); Audio.sfx('bell'); render(); toast(T().giftGot + ' ' + rewardText(fx).replace(/<[^>]+>/g, '')); } });
   app.querySelectorAll('[data-claim]').forEach(b => b.onclick = () => { const fx = E.claimQuest(S, b.dataset.claim); if (fx) { E.save(S); haptic('medium'); Audio.sfx('coin'); render(); toast('+ ' + rewardText(fx).replace(/<[^>]+>/g, '')); } });
@@ -986,7 +952,7 @@ function endView() {
   $('#again').onclick = () => { E.clearSave(); try { localStorage.removeItem(MORNING); } catch (e) {} S = null; render(); };
   const cb = $('#cont1');
   if (cb) cb.onclick = () => { haptic(); const snap = morningSnap();
-    watchAd(() => { S = snap; S.monet = S.monet || {}; S.monet.cont = true; S.report.seen = true; E.save(S); saveMorning(); render(); toast(T().contDone); }); };
+    S = snap; S.monet = S.monet || {}; S.monet.cont = true; S.report.seen = true; E.save(S); saveMorning(); render(); toast(T().contDone); };
   // Dünya istatistiği: bu sonla bitirenlerin oranı ve en uzun dayanan kaptanlar
   if (ST.statsOn()) (async () => {
     if (await ST.submit(S, J)) E.save(S);

@@ -13,7 +13,7 @@ TIP = os.environ.get('TIP', 'ozenli'); GUN = int(os.environ.get('GUN', '200')); 
 IGNORE = [r'GPU stall', r'favicon', r'context lost', r'CONTEXT_LOST']
 LOC = {k: v[0] for k, v in BEK.items()}; WHO = {k: v[1] for k, v in BEK.items()}   # iş listesi tek yerde: tools/gozcu/gorev.py
 AD = dict(riza='Rıza', hamdi='Hamdi', yasar='Yaşar', levan='Levan', deniz='Deniz', nehir='Nehir', tarik='Tarık')
-Z = dict(boot=False, day=1, taps=0, looks=0, wait=0, read=0, ads=0, days=[], find={}, aud=set(), last='', idle=0, done=set(), over=False)
+Z = dict(boot=False, day=1, taps=0, looks=0, wait=0, read=0, days=[], find={}, aud=set(), last='', idle=0, done=set(), over=False)
 JS = r"""()=>{ if(window.__o) return; let off=0; const n0=Date.now.bind(Date); Date.now=()=>n0()+off; window.__ileri=ms=>{off+=ms};
  const vis=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>1&&r.height>1&&s.visibility!=='hidden'&&s.display!=='none'&&+s.opacity>.05&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth};
  const T='button,a.setrow,select,input,.vstick', nm=e=>(e.innerText||e.getAttribute('aria-label')||e.className||e.id||e.tagName).toString().trim().replace(/\s+/g,' ').slice(0,32);
@@ -57,8 +57,7 @@ def tap(r, sel, what, chk=None):
     return True
 def clear(r):
     for _ in range(8):
-        if has(r, '.fakead'): Z['ads'] += 1; r.wait(3.2); tap(r, '.fakead button', 'reklamı kapat')
-        elif has(r, '#coach .cok'):
+        if has(r, '#coach .cok'):
             n = r.js("document.querySelector('#coach').dataset.id"); aud(r, 'rehber_' + n); txt(r, '#coach'); r.log('AKIŞ', f"rehber adımı: {n} ({Z['day']}. gün)"); tap(r, '#coach .cok', 'rehber Tamam ' + n); r.wait(.25)
         else: return
 def tab(r, t):
@@ -117,7 +116,7 @@ def tempo(r):
         L = [d for d in Z['days'] if a <= d['d'] <= b]
         if L:
             m = lambda k: sum(d[k] for d in L) / len(L)
-            r.log('TEMPO', f"{n} ({len(L)} gün): dokunuş {m('taps'):.0f}, etrafa bakma {m('looks'):.1f}, bekleme {m('wait') / 60:.1f} dk, okuma {m('read'):.0f} harf, reklam {m('ads'):.1f}, elde ≈{(m('taps') * 1.6 + m('looks') * 1.2 + m('read') / 18) / 60:.1f} dk")
+            r.log('TEMPO', f"{n} ({len(L)} gün): dokunuş {m('taps'):.0f}, etrafa bakma {m('looks'):.1f}, bekleme {m('wait') / 60:.1f} dk, okuma {m('read'):.0f} harf, elde ≈{(m('taps') * 1.6 + m('looks') * 1.2 + m('read') / 18) / 60:.1f} dk")
     for j, v in sorted(Z['find'].items(), key=lambda q: -sum(q[1]) / len(q[1])): r.log('ARAMA', f'"{j}" işareti: {len(v)} kez arandı, ortalama {sum(v) / len(v):.1f} kaydırma')
     for k, t in (('ort', 'ÖRTÜLÜ'), ('olu', 'ÖLÜ'), ('kayip', 'KAYIP'), ('gor', 'GÖZCÜ')):
         for m, n in sorted(Z.get(k, {}).items(), key=lambda q: -q[1])[:10]: r.log('TOPLAM', f'{n}× {t}: {m}')
@@ -133,7 +132,7 @@ def gozle(r):   # oynarken etrafına da bakar: el-eşya teması, bakışlar, mas
         if G[k] == 3: r.log('GÖZCÜ', f"{Z['day']}. gün, {S(r, 'S.phase')}, {S(r, 'S.nightCard')}: {x}"); Z.setdefault('gor', {}).setdefault(k, 0); Z['gor'][k] += 1; shot(r, 'goz_' + re.sub(r'[^a-z]', '', k.lower())[:24])
 def play(r):
     global CL
-    if 'w0' not in Z:   # 5. günden sonra düğmeler arası oyalanma kısalır (reklam süresi hariç), 200 gün makul sürede bitsin
+    if 'w0' not in Z:   # 5. günden sonra düğmeler arası oyalanma kısalır, 200 gün makul sürede bitsin
         Z['w0'] = r.wait; r.wait = lambda sn: Z['w0'](sn * .2 if HIZ else sn if sn >= 3 or Z['day'] <= 5 else sn * .4)
     import __main__; CL = __main__.COLLECT; r.js(JS)
     if Z['over']: r.t0 = -1e9; return True            # bitti: ana döngü dursun
@@ -141,11 +140,11 @@ def play(r):
         if os.environ.get('KAYIT'):
             r.page.evaluate("t=>localStorage.setItem('anchor120.save.v2',t)", open(os.environ['KAYIT']).read()); r.page.reload(); r.wait(2); r.js(JS)
             r.page.wait_for_function('()=>window.__dbg&&window.__dbg.scene&&window.__dbg.scene.ready', timeout=60000); r.wait(1.5); r.js(JS)
-            Z['day'] = S(r, 'S.day'); Z['boot'] = True; Z['c0'] = {k: Z[k] for k in ('taps', 'looks', 'wait', 'read', 'ads')}; return True
+            Z['day'] = S(r, 'S.day'); Z['boot'] = True; Z['c0'] = {k: Z[k] for k in ('taps', 'looks', 'wait', 'read')}; return True
         aud(r, 'giris')
         if r.a.dil.startswith('en') and not has(r, '[data-l=en].on'): r.log('HATA', 'telefon İngilizce ama oyun Türkçe açıldı')
         tap(r, '#cap', 'ad kutusu'); r.page.keyboard.type('Ermet', delay=50); r.page.keyboard.press('Enter'); tap(r, '#go', 'Başla')
-        r.page.wait_for_function('()=>window.__dbg&&window.__dbg.scene&&window.__dbg.scene.ready', timeout=60000); r.wait(1.5); Z['boot'] = True; Z['c0'] = {k: Z[k] for k in ('taps', 'looks', 'wait', 'read', 'ads')}; return True
+        r.page.wait_for_function('()=>window.__dbg&&window.__dbg.scene&&window.__dbg.scene.ready', timeout=60000); r.wait(1.5); Z['boot'] = True; Z['c0'] = {k: Z[k] for k in ('taps', 'looks', 'wait', 'read')}; return True
     if r.a.dil.startswith('en'):   # İngilizce oyunda Türkçe kalmış metin
         for t in r.page.evaluate("()=>[...document.querySelectorAll('body *')].filter(e=>e.offsetParent&&![...e.children].length).map(e=>e.innerText||'').filter(t=>/[ğışİĞŞçöüÇÖÜ]/.test(t.replace(/Yaşar|Rıza|Tarık|İstanbul|Türkçe/g,'')))"):
             if t not in Z.setdefault('tr', set()): Z['tr'].add(t); r.log('DİL', 'İngilizce oyunda Türkçe metin: ' + t[:120]); shot(r, f"dil_{len(Z['tr'])}")
@@ -213,7 +212,7 @@ def play(r):
             tap(r, '#jobpill', 'İşler düğmesi'); bekle(r, '#sheet.on [data-openjob]', 2)
             if not has(r, '#sheet [data-openjob]'): kapat(r); return True
             sc(r, '#sheet [data-openjob]'); tap(r, '#sheet [data-openjob]', 'süren iş')
-            if has(r, '#sheet [data-act=boost]:not([disabled])'): aud(r, 'hizlandir'); tap(r, '#sheet [data-act=boost]', 'reklamla hızlandır'); r.wait(.2); clear(r)
+            if has(r, '#sheet [data-act=boost]:not([disabled])'): aud(r, 'hizlandir'); tap(r, '#sheet [data-act=boost]', 'hızlandır'); r.wait(.2); clear(r)
             if has(r, '#sheet [data-act=close]'): tap(r, '#sheet [data-act=close]', 'kartı kapat')
             return True
         Z['wait'] += sec; r.page.evaluate('ms=>__ileri(ms)', sec * 1000); r.wait(1.1); return True

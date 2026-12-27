@@ -608,8 +608,7 @@ export function rush(s, id, now = Date.now()) {
   if (accident) { applyFx(s, { hp: { [JOBS[id].who]: -15 }, m: -3 }, now); markFault(s, JOBS[id].who, 'accident'); }
   return { accident };
 }
-// Ödüllü reklam karşılığı hızlandırma: risksiz, iş başına bir kez
-// Ödüllü reklam karşılığı erzak teknesi: günde bir kez küçük yiyecek ve su takviyesi
+// Erzak teknesi: günde bir kez küçük yiyecek ve su takviyesi
 export function supplyBoat(s) {
   s.monet = s.monet || {};
   if (s.monet.boatDay === s.day) return false;
@@ -618,8 +617,11 @@ export function supplyBoat(s) {
   s.log.push({ day: s.day, boat: true });
   return true;
 }
+// İşi hızlandır: risksiz, günde bir iş
+export const canBoost = (s, id) => { const j = s.jobs.find(x => x.id === id); return !!j && !j.boosted && s.monet?.boostDay !== s.day; };
 export function boost(s, id, now = Date.now()) {
-  const j = s.jobs.find(x => x.id === id); if (!j || j.boosted) return false;
+  if (!canBoost(s, id)) return false;
+  const j = s.jobs.find(x => x.id === id); s.monet = s.monet || {}; s.monet.boostDay = s.day;
   j.end = now + remaining(j, now) / 2; j.boosted = true;
   return true;
 }

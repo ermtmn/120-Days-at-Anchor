@@ -7,6 +7,12 @@ Azaleasan mobil oyunu. Armatörü 3.000 tonluk koster MV Azaleasan'ı sigorta pa
 - Yalnızca mobil, yalnızca dikey ekran. Web sürümü yayınlanmayacak; tarayıcı yalnızca geliştirme sırasında hızlı deneme için.
 - İlk etap yalnızca iOS (iPhone). Android şimdilik yok.
 
+## 0.49.0 — Reklamsız sürüm
+
+- Reklamla ilgili her şey kaldırıldı: AdMob eklentisi, izleme izni (ATT) ve SKAdNetwork listesi, geçiş ve ödüllü reklamlar, izin formu, ayar satırı ve metinler. Tek gelir Tam Sürüm.
+- Reklama bağlı yardımlar herkese ücretsiz: erzak teknesi günde 1, işi hızlandır günde 1 iş (`engine.js canBoost`), kötü sondan bir gün geri dön oyun başına 1.
+- Reklam ileride istenirse son reklamlı sürüm: 0.48.2 (commit 4e65990).
+
 ## 0.48.2 — Yağmur sesi
 
 - Yağmur sesi %40 kısıldı ve yalnız güvertedeyken duyulur; odalarda ve menü sayfalarında susar (`audio.js rainLevel`, `mood.out`).
@@ -212,7 +218,7 @@ npm run simulate     # denge testi (Node gerekir)
 
 ## Sıradaki adımlar
 
-1. Faz 6: Tam Sürüm + ödüllü reklam · Faz 7: yayın
+1. Faz 6: Tam Sürüm · Faz 7: yayın
 
 ### 0.45.6
 - Kilerde yakalanan Levan kaptana bakar; elinde telefon olan Tarık telefonuna bakar.
